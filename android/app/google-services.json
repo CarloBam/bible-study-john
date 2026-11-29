@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1010423308502",
+    "project_id": "bible-study-john",
+    "storage_bucket": "bible-study-john.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010423308502:android:30cf7402f4badb7a5e6977",
+        "android_client_info": {
+          "package_name": "com.example.bible_study"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbBJs3HWb8kHMjPPzZUt3wCYRR-UkEYgI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010423308502:android:ab401bbd113c973d5e6977",
+        "android_client_info": {
+          "package_name": "com.kovalabs.bible_study"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbBJs3HWb8kHMjPPzZUt3wCYRR-UkEYgI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
