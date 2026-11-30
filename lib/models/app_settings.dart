@@ -1,0 +1,125 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Four app-wide text size levels persisted on device.
+///
+/// Even at [small], body text is 18 logical pixels and reading content is 20
+/// logical pixels. Android system text scaling is always applied on top.
+enum AppTextSize {
+  small(
+    storageKey: 'small',
+    label: 'Small',
+    bodyFontSize: 18.0,
+    readingFontSize: 20.0,
+    passageReferenceFontSize: 22.0,
+    headlineMediumSize: 26.0,
+    headlineSmallSize: 22.0,
+    titleLargeSize: 21.0,
+    titleMediumSize: 19.0,
+  ),
+  medium(
+    storageKey: 'medium',
+    label: 'Medium',
+    bodyFontSize: 20.0,
+    readingFontSize: 22.0,
+    passageReferenceFontSize: 24.0,
+    headlineMediumSize: 28.0,
+    headlineSmallSize: 24.0,
+    titleLargeSize: 23.0,
+    titleMediumSize: 21.0,
+  ),
+  large(
+    storageKey: 'large',
+    label: 'Large',
+    bodyFontSize: 22.0,
+    readingFontSize: 24.0,
+    passageReferenceFontSize: 26.0,
+    headlineMediumSize: 30.0,
+    headlineSmallSize: 26.0,
+    titleLargeSize: 25.0,
+    titleMediumSize: 23.0,
+  ),
+  extraLarge(
+    storageKey: 'extraLarge',
+    label: 'Extra large',
+    bodyFontSize: 24.0,
+    readingFontSize: 27.0,
+    passageReferenceFontSize: 29.0,
+    headlineMediumSize: 33.0,
+    headlineSmallSize: 29.0,
+    titleLargeSize: 27.0,
+    titleMediumSize: 25.0,
+  );
+
+  const AppTextSize({
+    required this.storageKey,
+    required this.label,
+    required this.bodyFontSize,
+    required this.readingFontSize,
+    required this.passageReferenceFontSize,
+    required this.headlineMediumSize,
+    required this.headlineSmallSize,
+    required this.titleLargeSize,
+    required this.titleMediumSize,
+  });
+
+  final String storageKey;
+  final String label;
+  final double bodyFontSize;
+  final double readingFontSize;
+  final double passageReferenceFontSize;
+  final double headlineMediumSize;
+  final double headlineSmallSize;
+  final double titleLargeSize;
+  final double titleMediumSize;
+
+  static AppTextSize fromStorageKey(String? key) {
+    for (final value in AppTextSize.values) {
+      if (value.storageKey == key) {
+        return value;
+      }
+    }
+    return AppTextSize.small;
+  }
+}
+
+/// Device-local wall-clock time for the daily study reminder.
+@immutable
+class ReminderTime {
+  const ReminderTime({required this.hour, required this.minute})
+    : assert(hour >= 0 && hour <= 23),
+      assert(minute >= 0 && minute <= 59);
+
+  factory ReminderTime.fromTimeOfDay(TimeOfDay time) {
+    return ReminderTime(hour: time.hour, minute: time.minute);
+  }
+
+  static const ReminderTime defaultTime = ReminderTime(hour: 7, minute: 0);
+
+  final int hour;
+  final int minute;
+
+  TimeOfDay toTimeOfDay() => TimeOfDay(hour: hour, minute: minute);
+
+  /// Formats as `HH:mm` (e.g. `07:00`).
+  String format24Hour() {
+    final h = hour.toString().padLeft(2, '0');
+    final m = minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ReminderTime &&
+        other.hour == hour &&
+        other.minute == minute;
+  }
+
+  @override
+  int get hashCode => Object.hash(hour, minute);
+
+  @override
+  String toString() => 'ReminderTime(${format24Hour()})';
+}
+
+/// Outcome of attempting to enable the daily local reminder.
+enum ReminderEnableResult { enabled, permissionDenied, unsupported, closed }

@@ -1,11 +1,40 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/app_settings.dart';
 import '../models/study_progress.dart';
+
+/// Theme extension carrying the active [AppTextSize] metrics across the app.
+class AppTextMetrics extends ThemeExtension<AppTextMetrics> {
+  const AppTextMetrics({required this.textSize});
+
+  final AppTextSize textSize;
+
+  double get bodyFontSize => textSize.bodyFontSize;
+  double get readingFontSize => textSize.readingFontSize;
+  double get passageReferenceFontSize => textSize.passageReferenceFontSize;
+
+  @override
+  AppTextMetrics copyWith({AppTextSize? textSize}) {
+    return AppTextMetrics(textSize: textSize ?? this.textSize);
+  }
+
+  @override
+  AppTextMetrics lerp(
+    covariant ThemeExtension<AppTextMetrics>? other,
+    double t,
+  ) {
+    if (other is! AppTextMetrics) {
+      return this;
+    }
+    return t < 0.5 ? this : other;
+  }
+}
 
 /// High-contrast, accessible theme for John: 25 Days.
 ///
-/// Body text starts at 18 logical pixels and reading content starts at 20
-/// logical pixels. System text scaling is never clamped.
+/// Supports four app-wide text levels with body starting at 18 logical pixels
+/// and reading content starting at 20 logical pixels. System text scaling is
+/// never clamped.
 class AppTheme {
   AppTheme._();
 
@@ -26,27 +55,37 @@ class AppTheme {
   static const Color errorContainer = Color(0xFFFDECEC);
   static const Color onErrorContainer = Color(0xFF5C110E);
 
-  /// Reading text size (>= 20 logical pixels per accessibility rules).
+  /// Minimum reading text size (>= 20 logical pixels per accessibility rules).
   static const double readingFontSize = 20.0;
 
-  /// Body text size (>= 18 logical pixels per accessibility rules).
+  /// Minimum body text size (>= 18 logical pixels per accessibility rules).
   static const double bodyFontSize = 18.0;
 
+  static AppTextMetrics metricsOf(BuildContext context) {
+    return Theme.of(context).extension<AppTextMetrics>() ??
+        const AppTextMetrics(textSize: AppTextSize.small);
+  }
+
   static TextStyle readingStyle(BuildContext context) {
-    return Theme.of(context).textTheme.bodyLarge!
-        .copyWith(fontSize: readingFontSize, height: 1.55, color: onSurface);
+    final metrics = metricsOf(context);
+    return Theme.of(context).textTheme.bodyLarge!.copyWith(
+      fontSize: metrics.readingFontSize,
+      height: 1.55,
+      color: onSurface,
+    );
   }
 
   static TextStyle passageReferenceStyle(BuildContext context) {
+    final metrics = metricsOf(context);
     return Theme.of(context).textTheme.headlineSmall!.copyWith(
-      fontSize: 22.0,
+      fontSize: metrics.passageReferenceFontSize,
       fontWeight: FontWeight.w700,
       height: 1.35,
       color: onSurface,
     );
   }
 
-  static ThemeData light() {
+  static ThemeData light({AppTextSize textSize = AppTextSize.small}) {
     const colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: primary,
@@ -68,45 +107,48 @@ class AppTheme {
       outlineVariant: subtleBorder,
     );
 
-    const baseTextTheme = TextTheme(
+    final bodySize = textSize.bodyFontSize;
+    final navLabelSize = bodySize > 20 ? 18.0 : 16.0;
+
+    final baseTextTheme = TextTheme(
       headlineMedium: TextStyle(
-        fontSize: 26,
+        fontSize: textSize.headlineMediumSize,
         fontWeight: FontWeight.w700,
         height: 1.25,
         color: onSurface,
       ),
       headlineSmall: TextStyle(
-        fontSize: 22,
+        fontSize: textSize.headlineSmallSize,
         fontWeight: FontWeight.w700,
         height: 1.3,
         color: onSurface,
       ),
       titleLarge: TextStyle(
-        fontSize: 21,
+        fontSize: textSize.titleLargeSize,
         fontWeight: FontWeight.w700,
         height: 1.35,
         color: onSurface,
       ),
       titleMedium: TextStyle(
-        fontSize: 19,
+        fontSize: textSize.titleMediumSize,
         fontWeight: FontWeight.w700,
         height: 1.35,
         color: onSurface,
       ),
       bodyLarge: TextStyle(
-        fontSize: bodyFontSize,
+        fontSize: bodySize,
         fontWeight: FontWeight.w400,
         height: 1.45,
         color: onSurface,
       ),
       bodyMedium: TextStyle(
-        fontSize: bodyFontSize,
+        fontSize: bodySize,
         fontWeight: FontWeight.w400,
         height: 1.45,
         color: onSurface,
       ),
       labelLarge: TextStyle(
-        fontSize: bodyFontSize,
+        fontSize: bodySize,
         fontWeight: FontWeight.w600,
         height: 1.3,
         color: onSurface,
@@ -118,15 +160,16 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: surface,
       textTheme: baseTextTheme,
+      extensions: [AppTextMetrics(textSize: textSize)],
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: cardSurface,
         foregroundColor: onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 1,
         titleTextStyle: TextStyle(
-          fontSize: 21,
+          fontSize: textSize.titleLargeSize,
           fontWeight: FontWeight.w700,
           color: onSurface,
         ),
@@ -146,10 +189,7 @@ class AppTheme {
           foregroundColor: onPrimary,
           minimumSize: const Size(48, 54),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          textStyle: const TextStyle(
-            fontSize: bodyFontSize,
-            fontWeight: FontWeight.w700,
-          ),
+          textStyle: TextStyle(fontSize: bodySize, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -161,10 +201,7 @@ class AppTheme {
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           side: const BorderSide(color: primary, width: 2),
-          textStyle: const TextStyle(
-            fontSize: bodyFontSize,
-            fontWeight: FontWeight.w700,
-          ),
+          textStyle: TextStyle(fontSize: bodySize, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -179,7 +216,7 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 16,
+            fontSize: navLabelSize,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             color: selected ? primary : onSurface,
           );
@@ -192,14 +229,14 @@ class AppTheme {
           );
         }),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         backgroundColor: onSurface,
         contentTextStyle: TextStyle(
-          fontSize: bodyFontSize,
+          fontSize: bodySize,
           color: cardSurface,
           height: 1.4,
         ),
-        actionTextColor: Color(0xFF9CD0FF),
+        actionTextColor: const Color(0xFF9CD0FF),
         behavior: SnackBarBehavior.floating,
       ),
     );

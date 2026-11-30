@@ -1,0 +1,249 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/reminder_service.dart';
+import 'app_settings.dart';
+
+/// Persists device-local settings (app-wide text size and daily reminder
+/// preferences) via [SharedPreferences] and coordinates Android local reminder
+/// scheduling through [ReminderService].
+class LocalSettingsController extends ChangeNotifier {
+  LocalSettingsController({
+    ReminderService? reminderService,
+    Future<SharedPreferences> Function()? preferencesLoader,
+  }) : _reminderService = reminderService ?? AndroidLocalReminderService(),
+       _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
+
+  static const String textSizeKey = 'app_text_size';
+  static const String reminderEnabledKey = 'reminder_enabled';
+  static const String reminderHourKey = 'reminder_hour';
+  static const String reminderMinuteKey = 'reminder_minute';
+  static const String reminderTimeZoneKey = 'reminder_timezone';
+
+  final ReminderService _reminderService;
+  final Future<SharedPreferences> Function() _preferencesLoader;
+
+  SharedPreferences? _prefs;
+  bool _initialized = false;
+
+  AppTextSize _textSize = AppTextSize.small;
+  bool _reminderEnabled = false;
+  ReminderTime _reminderTime = ReminderTime.defaultTime;
+  bool _permissionDenied = false;
+  String? _lastScheduledTimeZone;
+
+  bool get isInitialized => _initialized;
+
+  bool get remindersSupported => _reminderService.isSupported;
+
+  AppTextSize get textSize => _textSize;
+
+  bool get reminderEnabled => _reminderEnabled;
+
+  ReminderTime get reminderTime => _reminderTime;
+
+  bool get permissionDenied => _permissionDenied;
+
+  /// Loads persisted settings, initializes local notifications on supported
+  /// platforms, and refreshes any active reminder schedule.
+  ///
+  /// Returns `true` if the app was launched from a reminder notification tap.
+  Future<bool> initialize({
+    required VoidCallback onReminderTap,
+    required int remainingActiveDays,
+  }) async {
+    final prefs = await _getPrefs();
+    _textSize = AppTextSize.fromStorageKey(prefs.getString(textSizeKey));
+    _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
+
+    final savedHour = prefs.getInt(reminderHourKey);
+    final savedMinute = prefs.getInt(reminderMinuteKey);
+    if (savedHour != null &&
+        savedMinute != null &&
+        savedHour >= 0 &&
+        savedHour <= 23 &&
+        savedMinute >= 0 &&
+        savedMinute <= 59) {
+      _reminderTime = ReminderTime(hour: savedHour, minute: savedMinute);
+    } else {
+      _reminderTime = ReminderTime.defaultTime;
+    }
+    _lastScheduledTimeZone = prefs.getString(reminderTimeZoneKey);
+
+    var launchedFromReminder = false;
+    if (remindersSupported) {
+      launchedFromReminder = await _reminderService.initialize(
+        onReminderTap: onReminderTap,
+      );
+      if (_reminderEnabled) {
+        await _syncActiveReminder(remainingActiveDays: remainingActiveDays);
+      }
+    }
+
+    _initialized = true;
+    notifyListeners();
+    return launchedFromReminder;
+  }
+
+  Future<void> setTextSize(AppTextSize value) async {
+    if (_textSize == value) {
+      return;
+    }
+    _textSize = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setString(textSizeKey, value.storageKey);
+  }
+
+  Future<ReminderEnableResult> setReminderEnabled(
+    bool enabled, {
+    required int remainingActiveDays,
+  }) async {
+    if (!remindersSupported) {
+      return ReminderEnableResult.unsupported;
+    }
+
+    final prefs = await _getPrefs();
+    if (!enabled) {
+      _reminderEnabled = false;
+      _permissionDenied = false;
+      notifyListeners();
+      await prefs.setBool(reminderEnabledKey, false);
+      await _reminderService.cancelReminders();
+      return ReminderEnableResult.enabled;
+    }
+
+    if (remainingActiveDays <= 0) {
+      _reminderEnabled = false;
+      _permissionDenied = false;
+      notifyListeners();
+      await prefs.setBool(reminderEnabledKey, false);
+      await _reminderService.cancelReminders();
+      return ReminderEnableResult.closed;
+    }
+
+    final granted = await _reminderService.requestPermission();
+    if (!granted) {
+      _reminderEnabled = false;
+      _permissionDenied = true;
+      notifyListeners();
+      await prefs.setBool(reminderEnabledKey, false);
+      return ReminderEnableResult.permissionDenied;
+    }
+
+    _permissionDenied = false;
+    _reminderEnabled = true;
+    notifyListeners();
+
+    await prefs.setBool(reminderEnabledKey, true);
+    await prefs.setInt(reminderHourKey, _reminderTime.hour);
+    await prefs.setInt(reminderMinuteKey, _reminderTime.minute);
+    await _scheduleAndSaveTimeZone(remainingActiveDays: remainingActiveDays);
+    return ReminderEnableResult.enabled;
+  }
+
+  Future<void> setReminderTime(
+    ReminderTime time, {
+    required int remainingActiveDays,
+  }) async {
+    _reminderTime = time;
+    notifyListeners();
+
+    final prefs = await _getPrefs();
+    await prefs.setInt(reminderHourKey, time.hour);
+    await prefs.setInt(reminderMinuteKey, time.minute);
+
+    if (remindersSupported && _reminderEnabled) {
+      await _scheduleAndSaveTimeZone(remainingActiveDays: remainingActiveDays);
+    }
+  }
+
+  /// Refreshes reminder schedule on app resume to handle time zone changes,
+  /// OS permission changes, and group closure boundaries.
+  Future<void> refreshOnResume({required int remainingActiveDays}) async {
+    if (!remindersSupported) {
+      return;
+    }
+    if (_permissionDenied) {
+      final nowEnabled = await _reminderService.areNotificationsEnabled();
+      if (nowEnabled) {
+        _permissionDenied = false;
+        notifyListeners();
+      }
+    }
+    if (!_reminderEnabled) {
+      return;
+    }
+    await _syncActiveReminder(
+      remainingActiveDays: remainingActiveDays,
+      onlyIfTimeZoneChangedOrClosed: true,
+    );
+  }
+
+  Future<void> openNotificationSettings() {
+    return _reminderService.openNotificationSettings();
+  }
+
+  /// Cancels all reminders and clears reminder enabled state (used on sign out
+  /// or account deletion in later milestones).
+  Future<void> cancelAllReminders() async {
+    _reminderEnabled = false;
+    _permissionDenied = false;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(reminderEnabledKey, false);
+    if (remindersSupported) {
+      await _reminderService.cancelReminders();
+    }
+  }
+
+  Future<void> _syncActiveReminder({
+    required int remainingActiveDays,
+    bool onlyIfTimeZoneChangedOrClosed = false,
+  }) async {
+    if (remainingActiveDays <= 0) {
+      await _reminderService.cancelReminders();
+      return;
+    }
+
+    final permitted = await _reminderService.areNotificationsEnabled();
+    if (!permitted) {
+      _reminderEnabled = false;
+      _permissionDenied = true;
+      final prefs = await _getPrefs();
+      await prefs.setBool(reminderEnabledKey, false);
+      await _reminderService.cancelReminders();
+      notifyListeners();
+      return;
+    }
+
+    final currentTz = await _reminderService.getCurrentTimeZone();
+    if (onlyIfTimeZoneChangedOrClosed && currentTz == _lastScheduledTimeZone) {
+      return;
+    }
+
+    await _scheduleAndSaveTimeZone(
+      remainingActiveDays: remainingActiveDays,
+      resolvedTimeZone: currentTz,
+    );
+  }
+
+  Future<void> _scheduleAndSaveTimeZone({
+    required int remainingActiveDays,
+    String? resolvedTimeZone,
+  }) async {
+    await _reminderService.scheduleDailyReminders(
+      time: _reminderTime,
+      remainingActiveDays: remainingActiveDays,
+    );
+    final tzName =
+        resolvedTimeZone ?? await _reminderService.getCurrentTimeZone();
+    _lastScheduledTimeZone = tzName;
+    final prefs = await _getPrefs();
+    await prefs.setString(reminderTimeZoneKey, tzName);
+  }
+
+  Future<SharedPreferences> _getPrefs() async {
+    return _prefs ??= await _preferencesLoader();
+  }
+}

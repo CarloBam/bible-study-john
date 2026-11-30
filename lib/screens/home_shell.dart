@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../widgets/passage_reader.dart';
@@ -9,18 +11,30 @@ import 'study_screen.dart';
 import 'today_screen.dart';
 
 /// Main 3-tab shell providing labelled Today, Progress, and Settings
-/// navigation with clean Android Back handling.
+/// navigation with clean Android Back handling and reminder-tap routing.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
     required this.studies,
     required this.progressController,
+    required this.settingsController,
     required this.passageReaderAdapter,
+    this.openTodaySignal,
+    this.timePickerBuilder,
   });
 
   final List<Study> studies;
   final LocalStudyProgressController progressController;
+  final LocalSettingsController settingsController;
   final PassageReaderAdapter passageReaderAdapter;
+
+  /// Incremented whenever the user taps a reminder notification so the shell
+  /// returns to the root Today tab from anywhere in the app.
+  final ValueListenable<int>? openTodaySignal;
+
+  /// Optional test hook forwarded to [SettingsScreen].
+  final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
+  timePickerBuilder;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -30,6 +44,36 @@ class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
   static const _titles = ['John: 25 Days', 'Progress', 'Settings'];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.openTodaySignal?.addListener(_handleOpenTodaySignal);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.openTodaySignal != widget.openTodaySignal) {
+      oldWidget.openTodaySignal?.removeListener(_handleOpenTodaySignal);
+      widget.openTodaySignal?.addListener(_handleOpenTodaySignal);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.openTodaySignal?.removeListener(_handleOpenTodaySignal);
+    super.dispose();
+  }
+
+  void _handleOpenTodaySignal() {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _selectTab(0);
+  }
 
   void _openStudy(Study study) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -48,6 +92,7 @@ class _HomeShellState extends State<HomeShell> {
     if (_selectedIndex == index) {
       return;
     }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() {
       _selectedIndex = index;
     });
@@ -79,7 +124,11 @@ class _HomeShellState extends State<HomeShell> {
                 progressController: widget.progressController,
                 onOpenStudy: _openStudy,
               ),
-              SettingsScreen(progressController: widget.progressController),
+              SettingsScreen(
+                progressController: widget.progressController,
+                settingsController: widget.settingsController,
+                timePickerBuilder: widget.timePickerBuilder,
+              ),
             ],
           ),
         ),

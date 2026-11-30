@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bible_study/main.dart';
+import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/theme/app_theme.dart';
@@ -8,6 +9,9 @@ import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'local_settings_test.dart';
 
 /// Deterministic [AssetBundle] backed by the real `assets/studies/john_studies.json`
 /// file so widget tests exercise actual study wording without wall-clock flakiness.
@@ -33,6 +37,18 @@ class _LocalFileAssetBundle extends CachingAssetBundle {
 
 void main() {
   final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  LocalSettingsController makeSettingsController() {
+    final settings = LocalSettingsController(
+      reminderService: FakeReminderService(supported: false),
+    );
+    addTearDown(settings.dispose);
+    return settings;
+  }
 
   testWidgets('Loads john_studies.json through default rootBundle asset', (
     WidgetTester tester,
@@ -63,6 +79,7 @@ void main() {
         BibleStudyApp(
           studyRepository: testRepository,
           progressController: controller,
+          settingsController: makeSettingsController(),
           passageReaderAdapter: adapter,
         ),
       );
@@ -185,6 +202,7 @@ void main() {
         BibleStudyApp(
           studyRepository: testRepository,
           progressController: controller,
+          settingsController: makeSettingsController(),
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),
@@ -265,6 +283,7 @@ void main() {
       BibleStudyApp(
         studyRepository: testRepository,
         progressController: beforeStart,
+        settingsController: makeSettingsController(),
       ),
     );
     await tester.pumpAndSettle();
@@ -281,6 +300,7 @@ void main() {
         key: UniqueKey(),
         studyRepository: testRepository,
         progressController: complete,
+        settingsController: makeSettingsController(),
       ),
     );
     await tester.pumpAndSettle();
@@ -297,6 +317,7 @@ void main() {
         key: UniqueKey(),
         studyRepository: testRepository,
         progressController: closed,
+        settingsController: makeSettingsController(),
       ),
     );
     await tester.pumpAndSettle();
@@ -323,6 +344,7 @@ void main() {
         child: BibleStudyApp(
           studyRepository: testRepository,
           progressController: controller,
+          settingsController: makeSettingsController(),
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),

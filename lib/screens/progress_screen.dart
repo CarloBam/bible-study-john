@@ -73,14 +73,17 @@ class ProgressScreen extends StatelessWidget {
       listenable: progressController,
       builder: (context, _) {
         final theme = Theme.of(context);
-        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+        final bodySize = AppTheme.metricsOf(context).bodyFontSize;
+        final effectiveScale =
+            MediaQuery.textScalerOf(context).scale(bodySize) / 18.0;
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            // Switch to a single column on small handsets or high text scaling
-            // (e.g. 200%) so every tile stays readable with zero overflow.
+            // Switch to a single column on small handsets, larger app text
+            // levels, or high system text scaling (e.g. 200%) so every tile
+            // stays readable with zero overflow.
             final useTwoColumns =
-                constraints.maxWidth >= 380 && textScale < 1.4;
+                constraints.maxWidth >= 380 && effectiveScale < 1.35;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),

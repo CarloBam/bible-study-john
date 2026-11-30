@@ -121,6 +121,15 @@ class LocalStudyProgressController extends ChangeNotifier {
 
   bool get isClosed => schedule.isClosed(today);
 
+  /// Active days remaining before group closure (`0` when closed).
+  int get remainingActiveDays {
+    if (isClosed) {
+      return 0;
+    }
+    final days = schedule.closesAt.difference(today).inDays;
+    return days > 0 ? days : 0;
+  }
+
   /// Earliest incomplete unlocked study (1-based), or `null` if none is
   /// currently available to complete.
   int? get nextStudyNumber {
