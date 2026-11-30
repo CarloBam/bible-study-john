@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bible_study/main.dart';
 import 'package:bible_study/models/app_settings.dart';
+import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth_consent_test.dart';
 import 'local_settings_test.dart';
 
 class _LocalFileAssetBundle extends CachingAssetBundle {
@@ -37,6 +39,28 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  FakeAuthService makeSignedInAuth() {
+    return FakeAuthService(
+      user: const AuthUser(
+        uid: 'test-uid',
+        displayName: 'Test Reader',
+        email: 'reader@example.com',
+      ),
+    );
+  }
+
+  FakeConsentRepository makeAcceptedConsentRepo() {
+    return FakeConsentRepository(
+      policyVersion: '1.0',
+      initialRecords: {
+        'test-uid': UserConsentRecord(
+          policyVersion: '1.0',
+          acceptedAt: DateTime.utc(2026, 6, 1),
+        ),
+      },
+    );
+  }
+
   testWidgets(
     'Settings changes text size app-wide with live preview and persists across restarts',
     (WidgetTester tester) async {
@@ -51,6 +75,8 @@ void main() {
           studyRepository: testRepository,
           progressController: progress,
           settingsController: settings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),
@@ -115,6 +141,8 @@ void main() {
           studyRepository: testRepository,
           progressController: restoredProgress,
           settingsController: restoredSettings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),
@@ -153,6 +181,8 @@ void main() {
           studyRepository: testRepository,
           progressController: progress,
           settingsController: settings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),
@@ -269,6 +299,8 @@ void main() {
           studyRepository: testRepository,
           progressController: progress,
           settingsController: settings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),
@@ -314,6 +346,8 @@ void main() {
             studyRepository: testRepository,
             progressController: progress,
             settingsController: settings,
+            authService: makeSignedInAuth(),
+            consentRepository: makeAcceptedConsentRepo(),
             passageReaderAdapter: EsvPassageReaderAdapter(
               launcher: (_) async => true,
             ),

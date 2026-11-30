@@ -1,0 +1,258 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/auth_consent_controller.dart';
+import '../theme/app_theme.dart';
+import 'policy_document_screen.dart';
+
+/// Consent gate shown before Google sign-in (and re-shown whenever
+/// `config/policy` changes).
+///
+/// The "I'm 18 or older and agree" checkbox always starts unticked, and
+/// Continue is enabled only when ticked.
+class ConsentScreen extends StatefulWidget {
+  const ConsentScreen({super.key, required this.controller});
+
+  final AuthConsentController controller;
+
+  @override
+  State<ConsentScreen> createState() => _ConsentScreenState();
+}
+
+class _ConsentScreenState extends State<ConsentScreen> {
+  bool _agreed = false;
+
+  @override
+  void didUpdateWidget(covariant ConsentScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller.currentPolicyVersion !=
+        widget.controller.currentPolicyVersion) {
+      _agreed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final readingStyle = AppTheme.readingStyle(context);
+        final controller = widget.controller;
+        final isPolicyUpdate = controller.isPolicyUpdatePrompt;
+        final signedInUser = controller.currentUser;
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('John: 25 Days')),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    isPolicyUpdate
+                        ? 'Updated Privacy Policy & Terms'
+                        : 'Before you sign in',
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  if (isPolicyUpdate) ...[
+                    Container(
+                      key: const Key('policy_updated_banner'),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.primary, width: 1.5),
+                      ),
+                      child: Text(
+                        'Our Privacy Policy or Terms have been updated to version ${controller.currentPolicyVersion}. Please review and agree to continue.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (signedInUser != null) ...[
+                    Text(
+                      'Signed in as ${signedInUser.email ?? signedInUser.displayName ?? 'your Google account'}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppTheme.secondaryInk,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'What this app collects',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _BulletItem(
+                            text: 'Your Google name and email address to identify your account when you sign in.',
+                            style: readingStyle,
+                          ),
+                          const SizedBox(height: 10),
+                          _BulletItem(
+                            text: 'Your study progress and completion dates so you can pick up where you left off.',
+                            style: readingStyle,
+                          ),
+                          const SizedBox(height: 10),
+                          _BulletItem(
+                            text: 'Later usage analytics (sign-in, study completed, and reminder opened) once enabled in a future update, without personal details or study text.',
+                            style: readingStyle,
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'No ads, payments, or member directory. Bible passages open externally on ESV.org in your browser.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppTheme.secondaryInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Read our policies',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            key: const Key('consent_privacy_button'),
+                            onPressed: () => PolicyDocumentScreen.open(
+                              context,
+                              type: PolicyDocumentType.privacy,
+                              policyVersion: controller.currentPolicyVersion,
+                            ),
+                            icon: const Icon(Icons.privacy_tip_outlined),
+                            label: const Text('Read Privacy Policy'),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            key: const Key('consent_terms_button'),
+                            onPressed: () => PolicyDocumentScreen.open(
+                              context,
+                              type: PolicyDocumentType.terms,
+                              policyVersion: controller.currentPolicyVersion,
+                            ),
+                            icon: const Icon(Icons.description_outlined),
+                            label: const Text('Read Terms of Use'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: CheckboxListTile(
+                      key: const Key('consent_checkbox'),
+                      value: _agreed,
+                      onChanged: controller.isBusy
+                          ? null
+                          : (checked) {
+                              setState(() {
+                                _agreed = checked ?? false;
+                              });
+                            },
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      title: Text(
+                        "I'm 18 or older and agree",
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ),
+                  ),
+                  if (controller.errorMessage != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      key: const Key('consent_error_notice'),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.error, width: 1.5),
+                      ),
+                      child: Text(
+                        controller.errorMessage!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    key: const Key('consent_continue_button'),
+                    onPressed: (_agreed && !controller.isBusy)
+                        ? controller.acceptConsent
+                        : null,
+                    child: Text(controller.isBusy ? 'Saving…' : 'Continue'),
+                  ),
+                  if (signedInUser != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      key: const Key('consent_sign_out_button'),
+                      onPressed: controller.isBusy ? null : controller.signOut,
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BulletItem extends StatelessWidget {
+  const _BulletItem({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '• ',
+          style: style.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppTheme.primary,
+          ),
+        ),
+        Expanded(child: Text(text, style: style)),
+      ],
+    );
+  }
+}

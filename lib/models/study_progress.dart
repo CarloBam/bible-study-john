@@ -90,6 +90,7 @@ class LocalStudyProgressController extends ChangeNotifier {
          initialCompletedCount >= 0 &&
              initialCompletedCount <= schedule.totalStudies,
        ),
+       _initialCompletedCount = initialCompletedCount,
        _completedCount = initialCompletedCount;
 
   /// Default M1 development state: Group Day 3 with Study 1 completed,
@@ -104,6 +105,7 @@ class LocalStudyProgressController extends ChangeNotifier {
 
   final StudyGroupSchedule schedule;
   final StudyClock clock;
+  final int _initialCompletedCount;
 
   int _completedCount;
 
@@ -199,5 +201,15 @@ class LocalStudyProgressController extends ChangeNotifier {
     _completedCount = studyNumber;
     notifyListeners();
     return true;
+  }
+
+  /// Resets in-memory local progress so progress is never carried from one
+  /// Google account to another on sign out or account switch.
+  void resetForAccountChange() {
+    if (_completedCount == _initialCompletedCount) {
+      return;
+    }
+    _completedCount = _initialCompletedCount;
+    notifyListeners();
   }
 }

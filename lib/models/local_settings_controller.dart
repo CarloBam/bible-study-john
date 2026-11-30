@@ -188,14 +188,20 @@ class LocalSettingsController extends ChangeNotifier {
     return _reminderService.openAppSettings();
   }
 
-  /// Cancels all reminders and clears reminder enabled state (used on sign out
-  /// or account deletion in later milestones).
+  /// Cancels all reminders and clears reminder preferences so reminder state
+  /// is never carried from one Google account to another on sign out, deletion,
+  /// or account switch.
   Future<void> cancelAllReminders() async {
     _reminderEnabled = false;
+    _reminderTime = ReminderTime.defaultTime;
     _permissionDenied = false;
+    _lastScheduledTimeZone = null;
     notifyListeners();
     final prefs = await _getPrefs();
-    await prefs.setBool(reminderEnabledKey, false);
+    await prefs.remove(reminderEnabledKey);
+    await prefs.remove(reminderHourKey);
+    await prefs.remove(reminderMinuteKey);
+    await prefs.remove(reminderTimeZoneKey);
     if (remindersSupported) {
       await _reminderService.cancelReminders();
     }

@@ -1,22 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
+import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
+import 'policy_document_screen.dart';
 
 /// Settings tab providing app-wide text size controls with live preview,
-/// Android-only daily local reminders (hidden on web), and source credit.
+/// Android-only daily local reminders (hidden on web), Privacy & Terms,
+/// account Sign out, and source credit.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.progressController,
     required this.settingsController,
+    required this.authConsentController,
     this.timePickerBuilder,
   });
 
   final LocalStudyProgressController progressController;
   final LocalSettingsController settingsController;
+  final AuthConsentController authConsentController;
 
   /// Optional override used by tests to simulate picking a time without
   /// interacting with the modal clock dial.
@@ -162,10 +167,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       listenable: Listenable.merge([
         widget.settingsController,
         widget.progressController,
+        widget.authConsentController,
       ]),
       builder: (context, _) {
         final theme = Theme.of(context);
         final settings = widget.settingsController;
+        final auth = widget.authConsentController;
+        final user = auth.currentUser;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
@@ -189,6 +197,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onOpenAppSettings: settings.openAppSettings,
                 ),
               ],
+              const SizedBox(height: 16),
+              Card(
+                key: const Key('account_section'),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Account',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (user?.displayName != null &&
+                          user!.displayName!.trim().isNotEmpty)
+                        Text(
+                          user.displayName!,
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      if (user?.email != null &&
+                          user!.email!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          user.email!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.secondaryInk,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        key: const Key('settings_sign_out_button'),
+                        onPressed: auth.isBusy ? null : auth.signOut,
+                        icon: const Icon(Icons.logout),
+                        label: Text(auth.isBusy ? 'Signing out…' : 'Sign out'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Privacy and Terms',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('settings_privacy_button'),
+                        onPressed: () => PolicyDocumentScreen.open(
+                          context,
+                          type: PolicyDocumentType.privacy,
+                          policyVersion: auth.currentPolicyVersion,
+                        ),
+                        icon: const Icon(Icons.privacy_tip_outlined),
+                        label: const Text('Privacy Policy'),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('settings_terms_button'),
+                        onPressed: () => PolicyDocumentScreen.open(
+                          context,
+                          type: PolicyDocumentType.terms,
+                          policyVersion: auth.currentPolicyVersion,
+                        ),
+                        icon: const Icon(Icons.description_outlined),
+                        label: const Text('Terms of Use'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 16),
               Card(
                 child: Padding(
@@ -228,14 +323,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Local reader preview',
+                        'Local progress preview',
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: AppTheme.primary,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Running locally on Group day ${widget.progressController.groupCalendarDay} of ${widget.progressController.totalStudies} with sample progress and no cloud services initialised.',
+                        'Running on Group day ${widget.progressController.groupCalendarDay} of ${widget.progressController.totalStudies} with local sample progress until server sync is added.',
                         style: theme.textTheme.bodyLarge,
                       ),
                     ],

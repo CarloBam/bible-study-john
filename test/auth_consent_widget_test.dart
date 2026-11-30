@@ -1,0 +1,346 @@
+import 'dart:io';
+
+import 'package:bible_study/main.dart';
+import 'package:bible_study/models/auth_models.dart';
+import 'package:bible_study/models/local_settings_controller.dart';
+import 'package:bible_study/models/study.dart';
+import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_consent_test.dart';
+import 'local_settings_test.dart';
+
+class _LocalFileAssetBundle extends CachingAssetBundle {
+  _LocalFileAssetBundle()
+    : _json = File(StudyRepository.defaultAssetPath).readAsStringSync();
+
+  final String _json;
+
+  @override
+  Future<ByteData> load(String key) async {
+    throw UnimplementedError('Unused: $key');
+  }
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    return _json;
+  }
+}
+
+void main() {
+  final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets(
+    'Full M3 flow: Consent (draft Privacy/Terms + unticked checkbox) -> Google sign-in cancel/retry -> Today',
+    (WidgetTester tester) async {
+      const accountA = AuthUser(
+        uid: 'uid-a',
+        displayName: 'Reader One',
+        email: 'one@example.com',
+      );
+      final authService = FakeAuthService(nextOutcome: const SignInCancelled());
+      final consentRepo = FakeConsentRepository(policyVersion: '1.0');
+      final reminderService = FakeReminderService(supported: true);
+      final settings = LocalSettingsController(
+        reminderService: reminderService,
+      );
+      final progress = LocalStudyProgressController.m1Development();
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Starts on Consent screen with plain-language collection summary.
+      expect(find.text('Before you sign in'), findsOneWidget);
+      expect(find.textContaining('Google name and email'), findsOneWidget);
+      expect(find.textContaining('study progress'), findsOneWidget);
+      expect(find.textContaining('usage analytics'), findsOneWidget);
+
+      // Privacy Policy draft opens and returns cleanly.
+      await tester.ensureVisible(
+        find.byKey(const Key('consent_privacy_button')),
+      );
+      await tester.tap(find.byKey(const Key('consent_privacy_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy Policy (Draft)'), findsOneWidget);
+      expect(find.textContaining('carlobam7@gmail.com'), findsWidgets);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Terms of Use draft opens and returns cleanly.
+      await tester.ensureVisible(find.byKey(const Key('consent_terms_button')));
+      await tester.tap(find.byKey(const Key('consent_terms_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Terms of Use (Draft)'), findsOneWidget);
+      expect(
+        find.textContaining(
+          "Study questions by St Luke's, used with permission.",
+        ),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Checkbox is initially unticked and Continue is disabled.
+      final continueFinder = find.byKey(const Key('consent_continue_button'));
+      await tester.scrollUntilVisible(continueFinder, 250);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(continueFinder).onPressed, isNull);
+
+      // Tick "I'm 18 or older and agree" -> Continue becomes enabled.
+      final checkboxFinder = find.byKey(const Key('consent_checkbox'));
+      await tester.ensureVisible(checkboxFinder);
+      await tester.tap(checkboxFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(continueFinder).onPressed, isNotNull);
+
+      // Continue advances to Google sign-in.
+      await tester.ensureVisible(continueFinder);
+      await tester.tap(continueFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in with Google'), findsOneWidget);
+
+      // Cancel Google sign-in -> stays on Sign-in with clear message.
+      final googleButton = find.byKey(const Key('google_sign_in_button'));
+      await tester.tap(googleButton);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sign_in_cancelled_notice')), findsOneWidget);
+      expect(consentRepo.savedWrites, isEmpty);
+
+      // Succeed Google sign-in -> writes users/uid-a and lands on Today.
+      authService.nextOutcome = const SignInSuccess(accountA);
+      await tester.tap(googleButton);
+      await tester.pumpAndSettle();
+
+      expect(consentRepo.savedWrites, [(uid: 'uid-a', policyVersion: '1.0')]);
+      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text("Start today's study"), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Sign out clears progress and cancels reminders, and Account B gets fresh unticked Consent',
+    (WidgetTester tester) async {
+      const accountA = AuthUser(
+        uid: 'uid-a',
+        displayName: 'Account A',
+        email: 'a@example.com',
+      );
+      const accountB = AuthUser(
+        uid: 'uid-b',
+        displayName: 'Account B',
+        email: 'b@example.com',
+      );
+      final authService = FakeAuthService(
+        user: accountA,
+        nextOutcome: const SignInSuccess(accountB),
+      );
+      final consentRepo = FakeConsentRepository(
+        policyVersion: '1.0',
+        initialRecords: {
+          'uid-a': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 1),
+          ),
+        },
+      );
+      final reminderService = FakeReminderService(
+        supported: true,
+        permissionGrantResult: true,
+        notificationsEnabled: true,
+      );
+      final settings = LocalSettingsController(
+        reminderService: reminderService,
+      );
+      final progress = LocalStudyProgressController.m1Development();
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+          timePickerBuilder: (_, initial) async =>
+              const TimeOfDay(hour: 8, minute: 0),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Account A completes Day 2 (progress becomes 2) and enables reminder.
+      progress.markStudyDone(2);
+      await tester.pumpAndSettle();
+      expect(progress.completedCount, 2);
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final reminderSwitch = find.byKey(const Key('daily_reminder_switch'));
+      await tester.scrollUntilVisible(reminderSwitch, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(reminderSwitch);
+      await tester.pumpAndSettle();
+      expect(settings.reminderEnabled, isTrue);
+
+      // Sign out from Settings.
+      final signOutButton = find.byKey(const Key('settings_sign_out_button'));
+      await tester.scrollUntilVisible(signOutButton, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(signOutButton);
+      await tester.pumpAndSettle();
+
+      // Progress reset, reminders cancelled & disabled, back on unticked Consent!
+      expect(progress.completedCount, 1);
+      expect(settings.reminderEnabled, isFalse);
+      expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
+      expect(find.text('Before you sign in'), findsOneWidget);
+
+      final continueButton = find.byKey(const Key('consent_continue_button'));
+      await tester.scrollUntilVisible(continueButton, 250);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
+
+      // Account B agrees & signs in -> starts cleanly on Today with reminders off.
+      await tester.ensureVisible(find.byKey(const Key('consent_checkbox')));
+      await tester.tap(find.byKey(const Key('consent_checkbox')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(continueButton);
+      await tester.tap(continueButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('google_sign_in_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 2 of 25'), findsOneWidget);
+      expect(settings.reminderEnabled, isFalse);
+      expect(consentRepo.records['uid-b']?.policyVersion, '1.0');
+    },
+  );
+
+  testWidgets(
+    'Policy version change re-prompts signed-in user with unticked checkbox',
+    (WidgetTester tester) async {
+      const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
+      final authService = FakeAuthService(user: accountA);
+      final consentRepo = FakeConsentRepository(
+        policyVersion: '2.0',
+        initialRecords: {
+          'uid-a': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 1),
+          ),
+        },
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final progress = LocalStudyProgressController.m1Development();
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('policy_updated_banner')), findsOneWidget);
+      expect(find.text('Updated Privacy Policy & Terms'), findsOneWidget);
+
+      final continueFinder = find.byKey(const Key('consent_continue_button'));
+      await tester.scrollUntilVisible(continueFinder, 250);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(continueFinder).onPressed, isNull);
+
+      await tester.ensureVisible(find.byKey(const Key('consent_checkbox')));
+      await tester.tap(find.byKey(const Key('consent_checkbox')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(continueFinder);
+      await tester.tap(continueFinder);
+      await tester.pumpAndSettle();
+
+      expect(consentRepo.records['uid-a']?.policyVersion, '2.0');
+      expect(find.text('Group day 3 of 25'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Consent and Sign-in handle 200% text scaling on 320x568 without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final authService = FakeAuthService(nextOutcome: const SignInCancelled());
+      final consentRepo = FakeConsentRepository(policyVersion: '1.0');
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final progress = LocalStudyProgressController.m1Development();
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: BibleStudyApp(
+            studyRepository: testRepository,
+            progressController: progress,
+            settingsController: settings,
+            authService: authService,
+            consentRepository: consentRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final checkboxFinder = find.byKey(const Key('consent_checkbox'));
+      await tester.scrollUntilVisible(checkboxFinder, 200);
+      await tester.tap(checkboxFinder);
+      await tester.pumpAndSettle();
+
+      final continueFinder = find.byKey(const Key('consent_continue_button'));
+      await tester.scrollUntilVisible(continueFinder, 200);
+      await tester.tap(continueFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in with Google'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

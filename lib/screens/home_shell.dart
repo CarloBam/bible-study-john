@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
@@ -18,6 +19,7 @@ class HomeShell extends StatefulWidget {
     required this.studies,
     required this.progressController,
     required this.settingsController,
+    required this.authConsentController,
     required this.passageReaderAdapter,
     this.openTodaySignal,
     this.timePickerBuilder,
@@ -26,6 +28,7 @@ class HomeShell extends StatefulWidget {
   final List<Study> studies;
   final LocalStudyProgressController progressController;
   final LocalSettingsController settingsController;
+  final AuthConsentController authConsentController;
   final PassageReaderAdapter passageReaderAdapter;
 
   /// Incremented whenever the user taps a reminder notification so the shell
@@ -127,6 +130,7 @@ class _HomeShellState extends State<HomeShell> {
               SettingsScreen(
                 progressController: widget.progressController,
                 settingsController: widget.settingsController,
+                authConsentController: widget.authConsentController,
                 timePickerBuilder: widget.timePickerBuilder,
               ),
             ],
