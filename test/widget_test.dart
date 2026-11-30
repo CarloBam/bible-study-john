@@ -1,30 +1,357 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:io';
 
+import 'package:bible_study/main.dart';
+import 'package:bible_study/models/study.dart';
+import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/theme/app_theme.dart';
+import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bible_study/main.dart';
+/// Deterministic [AssetBundle] backed by the real `assets/studies/john_studies.json`
+/// file so widget tests exercise actual study wording without wall-clock flakiness.
+class _LocalFileAssetBundle extends CachingAssetBundle {
+  _LocalFileAssetBundle()
+    : _json = File(StudyRepository.defaultAssetPath).readAsStringSync();
+
+  final String _json;
+
+  @override
+  Future<ByteData> load(String key) async {
+    throw UnimplementedError('Unused in study loader tests: $key');
+  }
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    if (key == StudyRepository.defaultAssetPath) {
+      return _json;
+    }
+    throw FlutterError('Unexpected asset key: $key');
+  }
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('Loads john_studies.json through default rootBundle asset', (
+    WidgetTester tester,
+  ) async {
+    final studies = await tester.runAsync(
+      () => const StudyRepository().loadStudies(),
+    );
+    expect(studies, isNotNull);
+    expect(studies!.length, 25);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets(
+    'Today, Study section order, ESV launch/retry, and Mark as done flow',
+    (WidgetTester tester) async {
+      final launchedUris = <Uri>[];
+      var shouldSucceed = false;
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      final adapter = EsvPassageReaderAdapter(
+        launcher: (uri) async {
+          launchedUris.add(uri);
+          return shouldSucceed;
+        },
+      );
+      final controller = LocalStudyProgressController.m1Development();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: controller,
+          passageReaderAdapter: adapter,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Today distinguishes group day 3 from next study (Day 2).
+      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 2 of 25'), findsOneWidget);
+      expect(find.text('The Lamb of God'), findsOneWidget);
+      expect(find.text('John 1:29–34'), findsOneWidget);
+      expect(
+        find.text('What do you think it costs to forgive someone?'),
+        findsOneWidget,
+      );
+      expect(find.text("Start today's study"), findsOneWidget);
+
+      // Verify primary button meets >= 48dp touch target.
+      final startSize = tester.getSize(
+        find.byKey(const Key('start_today_study_button')),
+      );
+      expect(startSize.height, greaterThanOrEqualTo(48));
+
+      // Open Study 2.
+      await tester.tap(find.byKey(const Key('start_today_study_button')));
+      await tester.pumpAndSettle();
+
+      // Verify zero written answer inputs.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(EditableText), findsNothing);
+
+      // Verify exact Study section order:
+      // Read -> Pray -> Intro -> What does it say? -> What does it mean?
+      // -> So what? (both questions) -> Mark as done.
+      final readY = tester.getTopLeft(find.text('Read')).dy;
+      final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
+      final prayY = tester.getTopLeft(find.text('Pray')).dy;
+      final introY = tester.getTopLeft(find.text('Intro')).dy;
+      final sayY = tester.getTopLeft(find.text('What does it say?')).dy;
+      final meanY = tester.getTopLeft(find.text('What does it mean?')).dy;
+      final soWhatY = tester.getTopLeft(find.text('So what?')).dy;
+      final soWhat1Y = tester
+          .getTopLeft(find.text('What does this show us about why Jesus came?'))
+          .dy;
+      final soWhat2Y = tester
+          .getTopLeft(find.text('What should you do with your own sin?'))
+          .dy;
+
+      expect(readY, lessThan(esvButtonY));
+      expect(esvButtonY, lessThan(prayY));
+      expect(prayY, lessThan(introY));
+      expect(introY, lessThan(sayY));
+      expect(sayY, lessThan(meanY));
+      expect(meanY, lessThan(soWhatY));
+      expect(soWhatY, lessThan(soWhat1Y));
+      expect(soWhat1Y, lessThan(soWhat2Y));
+
+      // Verify reading text size >= 20 lp.
+      final introWidget = tester.widget<Text>(
+        find.text('What do you think it costs to forgive someone?'),
+      );
+      expect(
+        introWidget.style?.fontSize,
+        greaterThanOrEqualTo(AppTheme.readingFontSize),
+      );
+
+      // First ESV launch fails -> inline error + Retry shown.
+      await tester.tap(find.text('Read on ESV.org'));
+      await tester.pumpAndSettle();
+
+      expect(launchedUris, [Uri.parse('https://www.esv.org/John+1:29-34/')]);
+      expect(find.text('Retry'), findsOneWidget);
+
+      // Retry succeeds and clears error.
+      shouldSucceed = true;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(launchedUris.length, 2);
+      expect(find.text('Retry'), findsNothing);
+
+      // Scroll to Mark as done and verify it sits below both So what? questions.
+      final markDoneFinder = find.byKey(const Key('mark_as_done_button'));
+      await tester.scrollUntilVisible(markDoneFinder, 300);
+      await tester.pumpAndSettle();
+
+      final markDoneY = tester.getTopLeft(markDoneFinder).dy;
+      expect(
+        markDoneY,
+        greaterThan(tester.getTopLeft(find.text('So what?')).dy),
+      );
+      expect(tester.getSize(markDoneFinder).height, greaterThanOrEqualTo(48));
+
+      // Mark Day 2 done -> returns to Today, which advances to Day 3.
+      await tester.tap(markDoneFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Day 3 of 25'), findsOneWidget);
+      expect(find.text('Come and See'), findsOneWidget);
+      expect(find.text('John 1:35–51'), findsOneWidget);
+
+      // Complete Day 3 -> Today enters caught-up state.
+      await tester.tap(find.byKey(const Key('start_today_study_button')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(markDoneFinder, 300);
+      await tester.pumpAndSettle();
+      await tester.tap(markDoneFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('All caught up for today'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Progress shows 25 labelled tiles, reread, order check, and Back',
+    (WidgetTester tester) async {
+      final controller = LocalStudyProgressController.m1Development();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: controller,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Progress tab.
+      await tester.tap(find.text('Progress'));
+      await tester.pumpAndSettle();
+
+      // Verify all 25 tiles exist and first 4 tile states are labelled.
+      expect(find.byKey(const Key('study_tile_1')), findsOneWidget);
+      expect(find.byKey(const Key('study_tile_2')), findsOneWidget);
+      expect(find.byKey(const Key('study_tile_3')), findsOneWidget);
+      expect(find.byKey(const Key('study_tile_4')), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('study_tile_25')),
+        400,
+      );
+      expect(find.byKey(const Key('study_tile_25')), findsOneWidget);
+
+      // Scroll back to top of Progress.
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, 3000),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Missed'), findsOneWidget);
+      expect(find.text('Today'), findsWidgets);
+      expect(find.text('Locked'), findsWidgets);
+
+      // Tapping Study 3 while Study 2 is incomplete enforces order.
+      await tester.tap(find.byKey(const Key('study_tile_3')));
+      await tester.pumpAndSettle();
+      expect(find.text('Finish Day 2 first to stay in order.'), findsOneWidget);
+
+      // Tapping Study 1 opens reread mode without Mark as done button.
+      await tester.tap(find.byKey(const Key('study_tile_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('The Word Became a Man'), findsOneWidget);
+      expect(find.text('Completed — reading again'), findsOneWidget);
+      expect(find.byKey(const Key('mark_as_done_button')), findsNothing);
+
+      // Back button returns cleanly to Progress tab.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('All 25 studies'), findsOneWidget);
+
+      // Settings shows source credit.
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Study questions by [church name], used with permission.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('Renders beforeStart, complete, and closed states on Today', (
+    WidgetTester tester,
+  ) async {
+    final schedule = StudyGroupSchedule(
+      startsAt: DateTime(2026, 6, 1),
+      closesAt: DateTime(2026, 7, 15),
+    );
+
+    final beforeStart = LocalStudyProgressController(
+      schedule: schedule,
+      clock: FixedStudyClock(DateTime(2026, 5, 28)),
+      initialCompletedCount: 0,
+    );
+    addTearDown(beforeStart.dispose);
+    await tester.pumpWidget(
+      BibleStudyApp(
+        studyRepository: testRepository,
+        progressController: beforeStart,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Study starts soon'), findsOneWidget);
+
+    final complete = LocalStudyProgressController(
+      schedule: schedule,
+      clock: FixedStudyClock(DateTime(2026, 6, 25)),
+      initialCompletedCount: 25,
+    );
+    addTearDown(complete.dispose);
+    await tester.pumpWidget(
+      BibleStudyApp(
+        key: UniqueKey(),
+        studyRepository: testRepository,
+        progressController: complete,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('All 25 studies completed'), findsOneWidget);
+
+    final closed = LocalStudyProgressController(
+      schedule: schedule,
+      clock: FixedStudyClock(DateTime(2026, 7, 20)),
+      initialCompletedCount: 12,
+    );
+    addTearDown(closed.dispose);
+    await tester.pumpWidget(
+      BibleStudyApp(
+        key: UniqueKey(),
+        studyRepository: testRepository,
+        progressController: closed,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Study group closed'), findsOneWidget);
+  });
+
+  testWidgets('Handles 200% text scaling on a small handset without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = LocalStudyProgressController.m1Development();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(320, 568),
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: controller,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Navigate to Study screen at 200% scale.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('start_today_study_button')),
+      200,
+    );
+    await tester.tap(find.byKey(const Key('start_today_study_button')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Navigate to Progress at 200% scale.
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Navigate to Settings at 200% scale.
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
