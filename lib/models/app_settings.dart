@@ -1,10 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Four app-wide text size levels persisted on device.
+/// Five app-wide text size levels persisted on device.
 ///
-/// Even at [small], body text is 18 logical pixels and reading content is 20
-/// logical pixels. Android system text scaling is always applied on top.
+/// Minimum level ([extraSmall]) uses 16 logical pixels for body text and 18
+/// logical pixels for reading content. [medium] is the default for new users.
+/// Android system text scaling is always applied on top.
 enum AppTextSize {
+  extraSmall(
+    storageKey: 'extraSmall',
+    label: 'Extra small',
+    bodyFontSize: 16.0,
+    readingFontSize: 18.0,
+    passageReferenceFontSize: 20.0,
+    headlineMediumSize: 24.0,
+    headlineSmallSize: 20.0,
+    titleLargeSize: 19.0,
+    titleMediumSize: 17.5,
+  ),
   small(
     storageKey: 'small',
     label: 'Small',
@@ -62,6 +74,8 @@ enum AppTextSize {
     required this.titleMediumSize,
   });
 
+  static const AppTextSize defaultSize = AppTextSize.medium;
+
   final String storageKey;
   final String label;
   final double bodyFontSize;
@@ -78,7 +92,7 @@ enum AppTextSize {
         return value;
       }
     }
-    return AppTextSize.small;
+    return defaultSize;
   }
 }
 

@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 
 /// Today tab showing Day X of 25, title, passage reference, intro, and the
 /// single primary action "Start today's study", plus before-start, caught-up,
-/// complete, and closed states.
+/// complete, and closed states and streak summary.
 class TodayScreen extends StatelessWidget {
   const TodayScreen({
     super.key,
@@ -17,7 +17,7 @@ class TodayScreen extends StatelessWidget {
   });
 
   final List<Study> studies;
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final ValueChanged<Study> onOpenStudy;
   final VoidCallback onOpenProgress;
 
@@ -27,6 +27,7 @@ class TodayScreen extends StatelessWidget {
       listenable: progressController,
       builder: (context, _) {
         final state = progressController.journeyState;
+        final schedule = progressController.schedule;
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           child: Column(
@@ -38,8 +39,9 @@ class TodayScreen extends StatelessWidget {
                 StudyJourneyState.beforeStart => _StateCard(
                   icon: Icons.event_outlined,
                   title: 'Study starts soon',
-                  message:
-                      'Your group begins on ${_formatDate(progressController.schedule.startsAt)}. Day 1 will unlock automatically on the start date.',
+                  message: schedule != null
+                      ? 'Your group begins on ${_formatDate(schedule.startsAt)}. Day 1 will unlock automatically on the start date.'
+                      : 'Your group has not started yet. Day 1 will unlock automatically on the start date.',
                 ),
                 StudyJourneyState.closed => _StateCard(
                   icon: Icons.lock_clock,
@@ -108,11 +110,12 @@ class TodayScreen extends StatelessWidget {
 class _GroupCalendarBanner extends StatelessWidget {
   const _GroupCalendarBanner({required this.progressController});
 
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final groupName = progressController.group?.name;
     final String label;
     if (progressController.isBeforeStart) {
       label = 'Group has not started yet';
@@ -135,6 +138,16 @@ class _GroupCalendarBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (groupName != null) ...[
+            Text(
+              groupName,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppTheme.onPrimaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
           Text(
             label,
             style: theme.textTheme.labelLarge?.copyWith(
@@ -166,7 +179,7 @@ class _ActiveStudyCard extends StatelessWidget {
   });
 
   final Study study;
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final VoidCallback onStart;
 
   @override
@@ -283,17 +296,46 @@ class _StateCard extends StatelessWidget {
 class _ProgressSummaryFooter extends StatelessWidget {
   const _ProgressSummaryFooter({required this.progressController});
 
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text(
-        '${progressController.completedCount} of ${progressController.totalStudies} studies completed',
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: AppTheme.secondaryInk,
+    final streak = progressController.streak;
+    final streakDays = streak.currentStreak;
+    final streakLabel = streakDays == 1 ? '1 day' : '$streakDays days';
+
+    return Card(
+      key: const Key('today_streak_summary'),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Streak: $streakLabel',
+              key: const Key('today_streak_value'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: AppTheme.primary,
+              ),
+            ),
+            if (streak.graceUsedThisWeek) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Grace day used this week (1 missed day bridged).',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.secondaryInk,
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              '${progressController.completedCount} of ${progressController.totalStudies} studies completed',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppTheme.secondaryInk,
+              ),
+            ),
+          ],
         ),
       ),
     );

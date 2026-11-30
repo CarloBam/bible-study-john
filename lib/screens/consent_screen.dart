@@ -222,6 +222,51 @@ class _ConsentScreenState extends State<ConsentScreen> {
                       onPressed: controller.isBusy ? null : controller.signOut,
                       child: const Text('Sign out'),
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const Key('consent_delete_account_button'),
+                      onPressed: controller.isBusy
+                          ? null
+                          : () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text(
+                                    'Delete my account and data',
+                                  ),
+                                  content: const Text(
+                                    'This sends a request to permanently delete your account and personal records within 30 days. Your access will be disabled right away and you will be signed out.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext)
+                                              .pop(false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: AppTheme.error,
+                                        foregroundColor: AppTheme.onError,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(true),
+                                      child: const Text('Delete my account'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed == true) {
+                                await controller.requestAccountDeletion();
+                              }
+                            },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.error,
+                        side: const BorderSide(color: AppTheme.error, width: 2),
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete my account and data'),
+                    ),
                   ],
                 ],
               ),

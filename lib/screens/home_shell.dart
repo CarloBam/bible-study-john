@@ -5,6 +5,7 @@ import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
+import '../services/feedback_repository.dart';
 import '../widgets/passage_reader.dart';
 import 'progress_screen.dart';
 import 'settings_screen.dart';
@@ -21,15 +22,17 @@ class HomeShell extends StatefulWidget {
     required this.settingsController,
     required this.authConsentController,
     required this.passageReaderAdapter,
+    required this.feedbackRepository,
     this.openTodaySignal,
     this.timePickerBuilder,
   });
 
   final List<Study> studies;
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final LocalSettingsController settingsController;
   final AuthConsentController authConsentController;
   final PassageReaderAdapter passageReaderAdapter;
+  final FeedbackRepository feedbackRepository;
 
   /// Incremented whenever the user taps a reminder notification so the shell
   /// returns to the root Today tab from anywhere in the app.
@@ -86,6 +89,7 @@ class _HomeShellState extends State<HomeShell> {
           study: study,
           progressController: widget.progressController,
           passageReaderAdapter: widget.passageReaderAdapter,
+          feedbackRepository: widget.feedbackRepository,
         ),
       ),
     );
@@ -131,6 +135,7 @@ class _HomeShellState extends State<HomeShell> {
                 progressController: widget.progressController,
                 settingsController: widget.settingsController,
                 authConsentController: widget.authConsentController,
+                feedbackRepository: widget.feedbackRepository,
                 timePickerBuilder: widget.timePickerBuilder,
               ),
             ],

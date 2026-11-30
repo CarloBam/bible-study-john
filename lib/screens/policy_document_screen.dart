@@ -112,7 +112,7 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'What we collect',
-      body: 'When you sign in with Google, Firebase Authentication holds your Google account identifier, display name, and email address. In Firestore we store your accepted policy version and acceptance timestamp under your private user record. In upcoming milestones we will also store your group membership and up to 25 study completion dates, and enable three basic usage events (sign-in, study completed, and reminder opened) with no personal details, invite codes, or study text. No ads or advertising IDs are used.',
+      body: 'When you sign in with Google, Firebase Authentication holds your Google account identifier, display name, and email address. In Firestore we store your accepted policy version and acceptance timestamp under your private user record, along with your group membership and up to 25 study completion dates. If you send in-app feedback, we save only your selected category, message, app version, and submission timestamp, with no name, email, or device identifiers. In a later update we plan to enable three basic usage events (sign-in, study completed, and reminder opened) with no personal details, invite codes, or study text. No ads or advertising IDs are used.',
     ),
     (
       heading: 'Why we use this information',

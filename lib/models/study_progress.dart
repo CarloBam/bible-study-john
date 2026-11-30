@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../services/membership_repository.dart';
 
 /// Tile state for each of the 25 studies on the Progress screen.
 enum StudyTileStatus { done, today, missed, locked }
@@ -6,20 +10,257 @@ enum StudyTileStatus { done, today, missed, locked }
 /// High-level state shown on the Today screen.
 enum StudyJourneyState { beforeStart, active, caughtUp, complete, closed }
 
-/// Provides the current Cape Town (Africa/Johannesburg) calendar date.
-abstract interface class StudyClock {
-  DateTime todayCapeTown();
+/// Load state for the signed-in member's group membership and progress.
+enum MembershipLoadStatus { signedOut, loading, needsGroup, ready, error }
+
+/// Result of attempting to save a study completion to Firestore.
+enum MarkStudyDoneResult { completed, alreadyCompleted, notAllowed, failed }
+
+/// South Africa Standard Time (Africa/Johannesburg) is fixed at UTC+2 with no
+/// daylight saving time transitions.
+const Duration capeTownUtcOffset = Duration(hours: 2);
+
+/// Converts any instant into a UTC date-only value representing the calendar
+/// date in `Africa/Johannesburg` (UTC+2).
+DateTime toCapeTownDate(DateTime instant) {
+  final sast = instant.toUtc().add(capeTownUtcOffset);
+  return DateTime.utc(sast.year, sast.month, sast.day);
 }
 
-/// Fixed development/test clock returning a date-only Cape Town calendar day.
+/// Normalizes a date-only [DateTime] into a UTC midnight date key so day
+/// arithmetic is never affected by local device DST transitions.
+DateTime capeTownDateOnly(DateTime value) =>
+    DateTime.utc(value.year, value.month, value.day);
+
+/// Returns the Monday (UTC date-only) of the Monday–Sunday week containing
+/// [capeTownDate].
+DateTime mondayOfWeek(DateTime capeTownDate) {
+  final date = capeTownDateOnly(capeTownDate);
+  return date.subtract(Duration(days: date.weekday - DateTime.monday));
+}
+
+/// Computes the duration from [nowUtc] until the next midnight in
+/// `Africa/Johannesburg` (plus a 1-second buffer).
+Duration durationUntilNextCapeTownMidnight(DateTime nowUtc) {
+  final sastNow = nowUtc.toUtc().add(capeTownUtcOffset);
+  final nextMidnightSast = DateTime.utc(
+    sastNow.year,
+    sastNow.month,
+    sastNow.day + 1,
+    0,
+    0,
+    1,
+  );
+  final diff = nextMidnightSast.difference(sastNow);
+  return diff.isNegative ? const Duration(seconds: 1) : diff;
+}
+
+/// Provides the current Cape Town (`Africa/Johannesburg`) calendar date.
+abstract interface class StudyClock {
+  DateTime todayCapeTown();
+
+  DateTime nowUtc();
+}
+
+/// Production clock returning the device's current UTC instant converted to
+/// `Africa/Johannesburg` (UTC+2).
+class SystemCapeTownClock implements StudyClock {
+  const SystemCapeTownClock();
+
+  @override
+  DateTime nowUtc() => DateTime.now().toUtc();
+
+  @override
+  DateTime todayCapeTown() => toCapeTownDate(nowUtc());
+}
+
+/// Fixed clock for deterministic unit and widget testing.
 class FixedStudyClock implements StudyClock {
   FixedStudyClock(DateTime capeTownDate)
-    : _date = DateTime(capeTownDate.year, capeTownDate.month, capeTownDate.day);
+    : _date = capeTownDateOnly(capeTownDate);
 
-  final DateTime _date;
+  DateTime _date;
+
+  void setDate(DateTime capeTownDate) {
+    _date = capeTownDateOnly(capeTownDate);
+  }
+
+  @override
+  DateTime nowUtc() => DateTime.utc(
+    _date.year,
+    _date.month,
+    _date.day,
+    10,
+    0,
+  ).subtract(capeTownUtcOffset);
 
   @override
   DateTime todayCapeTown() => _date;
+}
+
+/// Parsed components of a pasteable `groupId.secret` invite code.
+@immutable
+class InviteCodeParts {
+  const InviteCodeParts({required this.groupId, required this.secret});
+
+  final String groupId;
+  final String secret;
+
+  /// Parses `groupId.secret`. Returns `null` if malformed or containing path
+  /// separators or whitespace.
+  static InviteCodeParts? tryParse(String raw) {
+    final trimmed = raw.trim();
+    final dotIndex = trimmed.indexOf('.');
+    if (dotIndex <= 0 || dotIndex >= trimmed.length - 1) {
+      return null;
+    }
+    final groupId = trimmed.substring(0, dotIndex).trim();
+    final secret = trimmed.substring(dotIndex + 1).trim();
+    if (groupId.isEmpty || secret.isEmpty) {
+      return null;
+    }
+    final invalidChars = RegExp(r'[\s/]');
+    if (invalidChars.hasMatch(groupId) || invalidChars.hasMatch(secret)) {
+      return null;
+    }
+    if (groupId == '.' || groupId == '..' || secret == '.' || secret == '..') {
+      return null;
+    }
+    return InviteCodeParts(groupId: groupId, secret: secret);
+  }
+}
+
+/// Authorized metadata read from `groups/{gid}`.
+@immutable
+class GroupMetadata {
+  const GroupMetadata({
+    required this.id,
+    required this.startsAt,
+    required this.closesAt,
+    this.name,
+    this.enabled = true,
+  });
+
+  final String id;
+  final String? name;
+  final DateTime startsAt;
+  final DateTime closesAt;
+  final bool enabled;
+
+  StudyGroupSchedule toSchedule({int totalStudies = 25}) {
+    return StudyGroupSchedule(
+      startsAt: toCapeTownDate(startsAt),
+      closesAt: toCapeTownDate(closesAt),
+      totalStudies: totalStudies,
+    );
+  }
+}
+
+/// Private membership & completion record read from `members/{uid}`.
+@immutable
+class MemberProgressRecord {
+  const MemberProgressRecord({
+    required this.uid,
+    required this.groupId,
+    required this.joinCode,
+    required this.priorDoneAt,
+    required this.lastDoneAt,
+  });
+
+  final String uid;
+  final String groupId;
+  final String joinCode;
+  final List<DateTime> priorDoneAt;
+  final DateTime? lastDoneAt;
+
+  /// All completion timestamps in order (at most 25).
+  List<DateTime> get completionInstants {
+    if (lastDoneAt == null) {
+      return List<DateTime>.unmodifiable(priorDoneAt);
+    }
+    return List<DateTime>.unmodifiable([...priorDoneAt, lastDoneAt!]);
+  }
+
+  /// Total completed studies (0..25), independent of streak.
+  int get completedCount => completionInstants.length;
+}
+
+/// Result of computing a member's Cape Town streak with one grace day per
+/// Monday–Sunday week.
+@immutable
+class StreakCalculation {
+  const StreakCalculation({
+    required this.currentStreak,
+    required this.graceUsedThisWeek,
+    required this.completedToday,
+  });
+
+  final int currentStreak;
+  final bool graceUsedThisWeek;
+  final bool completedToday;
+}
+
+/// Computes the member's streak from distinct `Africa/Johannesburg` completion
+/// dates.
+///
+/// Rules:
+/// - Each distinct Cape Town completion date earns 1 streak day.
+/// - The first missed date per Monday–Sunday week bridges an established
+///   streak (`streak > 0`) without earning a day.
+/// - A second missed date in the same Monday–Sunday week breaks the streak.
+/// - The current Cape Town date is not missed until midnight.
+StreakCalculation calculateCapeTownStreak({
+  required Iterable<DateTime> completionInstants,
+  required DateTime todayCapeTown,
+}) {
+  final today = capeTownDateOnly(todayCapeTown);
+  final distinctDates = completionInstants.map(toCapeTownDate).toSet().toList()
+    ..sort();
+
+  if (distinctDates.isEmpty) {
+    return const StreakCalculation(
+      currentStreak: 0,
+      graceUsedThisWeek: false,
+      completedToday: false,
+    );
+  }
+
+  // If a server timestamp is slightly ahead of the device clock right around
+  // midnight, include it as the effective current day so fresh completions count.
+  final effectiveToday = distinctDates.last.isAfter(today)
+      ? distinctDates.last
+      : today;
+  final dateSet = distinctDates.toSet();
+
+  var streak = 0;
+  final graceUsedWeeks = <DateTime>{};
+
+  var day = distinctDates.first;
+  while (day.isBefore(effectiveToday)) {
+    if (dateSet.contains(day)) {
+      streak++;
+    } else if (streak > 0) {
+      final weekStart = mondayOfWeek(day);
+      if (!graceUsedWeeks.contains(weekStart)) {
+        graceUsedWeeks.add(weekStart);
+      } else {
+        streak = 0;
+      }
+    }
+    day = day.add(const Duration(days: 1));
+  }
+
+  final completedToday = dateSet.contains(effectiveToday);
+  if (completedToday) {
+    streak++;
+  }
+
+  final currentWeekStart = mondayOfWeek(effectiveToday);
+  return StreakCalculation(
+    currentStreak: streak,
+    graceUsedThisWeek: streak > 0 && graceUsedWeeks.contains(currentWeekStart),
+    completedToday: completedToday,
+  );
 }
 
 /// Group calendar boundaries in Africa/Johannesburg date-only coordinates.
@@ -28,32 +269,22 @@ class StudyGroupSchedule {
     required DateTime startsAt,
     required DateTime closesAt,
     this.totalStudies = 25,
-  }) : startsAt = DateTime(startsAt.year, startsAt.month, startsAt.day),
-       closesAt = DateTime(closesAt.year, closesAt.month, closesAt.day);
-
-  /// Development schedule for M1 where the fixed clock lands on Group Day 3.
-  factory StudyGroupSchedule.m1Development() {
-    return StudyGroupSchedule(
-      startsAt: DateTime(2026, 6, 1),
-      closesAt: DateTime(2026, 7, 15),
-    );
-  }
-
-  /// Fixed development date matching Group Day 3 of [m1Development].
-  static final DateTime m1DevelopmentDate = DateTime(2026, 6, 3);
+  }) : startsAt = capeTownDateOnly(startsAt),
+       closesAt = capeTownDateOnly(closesAt);
 
   final DateTime startsAt;
   final DateTime closesAt;
   final int totalStudies;
 
-  bool isBeforeStart(DateTime today) => _dateOnly(today).isBefore(startsAt);
+  bool isBeforeStart(DateTime today) =>
+      capeTownDateOnly(today).isBefore(startsAt);
 
-  bool isClosed(DateTime today) => !_dateOnly(today).isBefore(closesAt);
+  bool isClosed(DateTime today) => !capeTownDateOnly(today).isBefore(closesAt);
 
-  /// 1-based group calendar day (0 before start, capped at [totalStudies] once
-  /// all 25 days have unlocked).
+  /// 1-based group calendar day (`0` before start, capped at [totalStudies]
+  /// once all 25 days have unlocked).
   int groupCalendarDay(DateTime today) {
-    final current = _dateOnly(today);
+    final current = capeTownDateOnly(today);
     if (current.isBefore(startsAt)) {
       return 0;
     }
@@ -72,60 +303,77 @@ class StudyGroupSchedule {
     }
     return groupCalendarDay(today);
   }
-
-  static DateTime _dateOnly(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
 }
 
-/// Local in-memory progress controller for Milestone M1.
-///
-/// Tracks sequential completions (`1..completedCount`) so later unlocked
-/// studies are caught up in order and finished studies can be reread.
-class LocalStudyProgressController extends ChangeNotifier {
-  LocalStudyProgressController({
-    required this.schedule,
-    required this.clock,
-    int initialCompletedCount = 1,
-  }) : assert(
-         initialCompletedCount >= 0 &&
-             initialCompletedCount <= schedule.totalStudies,
-       ),
-       _initialCompletedCount = initialCompletedCount,
-       _completedCount = initialCompletedCount;
+/// Firestore-backed membership, progress, daily unlock, and streak controller
+/// for Milestone M4.
+class StudyProgressController extends ChangeNotifier {
+  StudyProgressController({
+    required this.repository,
+    this.clock = const SystemCapeTownClock(),
+    this.totalStudies = 25,
+    this.scheduleMidnightTimer = true,
+  });
 
-  /// Default M1 development state: Group Day 3 with Study 1 completed,
-  /// Study 2 missed (next to catch up), Study 3 today, and Studies 4-25 locked.
-  factory LocalStudyProgressController.m1Development() {
-    return LocalStudyProgressController(
-      schedule: StudyGroupSchedule.m1Development(),
-      clock: FixedStudyClock(StudyGroupSchedule.m1DevelopmentDate),
-      initialCompletedCount: 1,
-    );
-  }
+  static const String genericInviteError =
+      "We couldn't join with that code. Check that you pasted the full invite code and that it hasn't expired.";
 
-  final StudyGroupSchedule schedule;
+  final MembershipRepository repository;
   final StudyClock clock;
-  final int _initialCompletedCount;
+  final int totalStudies;
+  final bool scheduleMidnightTimer;
 
-  int _completedCount;
+  MembershipLoadStatus _status = MembershipLoadStatus.signedOut;
+  String? _activeUid;
+  MemberProgressRecord? _member;
+  GroupMetadata? _group;
+  StudyGroupSchedule? _schedule;
+  StreamSubscription<MemberProgressRecord?>? _memberSubscription;
+  Timer? _midnightTimer;
+
+  bool _isBusy = false;
+  String? _errorMessage;
+  String? _joinErrorMessage;
+
+  MembershipLoadStatus get status => _status;
+  bool get isBusy => _isBusy;
+  String? get errorMessage => _errorMessage;
+  String? get joinErrorMessage => _joinErrorMessage;
+  MemberProgressRecord? get member => _member;
+  GroupMetadata? get group => _group;
+  StudyGroupSchedule? get schedule => _schedule;
 
   DateTime get today => clock.todayCapeTown();
 
-  int get totalStudies => schedule.totalStudies;
+  int get completedCount => _member?.completedCount ?? 0;
 
-  int get completedCount => _completedCount;
+  List<DateTime> get completionInstants =>
+      _member?.completionInstants ?? const [];
 
-  int get groupCalendarDay => schedule.groupCalendarDay(today);
+  StreakCalculation get streak => calculateCapeTownStreak(
+    completionInstants: completionInstants,
+    todayCapeTown: today,
+  );
 
-  int get unlockedCount => schedule.unlockedCount(today);
+  int get groupCalendarDay => _schedule?.groupCalendarDay(today) ?? 0;
 
-  bool get isBeforeStart => schedule.isBeforeStart(today);
+  int get unlockedCount => _schedule?.unlockedCount(today) ?? 0;
 
-  bool get isClosed => schedule.isClosed(today);
+  bool get isBeforeStart => _schedule?.isBeforeStart(today) ?? false;
 
-  /// Active days remaining before group closure (`0` when closed).
+  bool get isClosed {
+    final group = _group;
+    final schedule = _schedule;
+    if (group == null || schedule == null) {
+      return false;
+    }
+    return !group.enabled || schedule.isClosed(today);
+  }
+
+  /// Active days remaining before group closure (`0` when closed or no group).
   int get remainingActiveDays {
-    if (isClosed) {
+    final schedule = _schedule;
+    if (schedule == null || isClosed) {
       return 0;
     }
     final days = schedule.closesAt.difference(today).inDays;
@@ -135,13 +383,13 @@ class LocalStudyProgressController extends ChangeNotifier {
   /// Earliest incomplete unlocked study (1-based), or `null` if none is
   /// currently available to complete.
   int? get nextStudyNumber {
-    if (isBeforeStart || isClosed) {
+    if (_status != MembershipLoadStatus.ready || isBeforeStart || isClosed) {
       return null;
     }
-    if (_completedCount >= totalStudies) {
+    if (completedCount >= totalStudies) {
       return null;
     }
-    final candidate = _completedCount + 1;
+    final candidate = completedCount + 1;
     if (candidate > unlockedCount) {
       return null;
     }
@@ -164,7 +412,7 @@ class LocalStudyProgressController extends ChangeNotifier {
     if (isClosed) {
       return StudyJourneyState.closed;
     }
-    if (_completedCount >= totalStudies) {
+    if (completedCount >= totalStudies) {
       return StudyJourneyState.complete;
     }
     if (nextStudyNumber == null) {
@@ -175,7 +423,7 @@ class LocalStudyProgressController extends ChangeNotifier {
 
   StudyTileStatus statusForStudy(int studyNumber) {
     assert(studyNumber >= 1 && studyNumber <= totalStudies);
-    if (studyNumber <= _completedCount) {
+    if (studyNumber <= completedCount) {
       return StudyTileStatus.done;
     }
     if (isBeforeStart || studyNumber > unlockedCount) {
@@ -187,29 +435,246 @@ class LocalStudyProgressController extends ChangeNotifier {
     return StudyTileStatus.missed;
   }
 
-  bool isCompleted(int studyNumber) => studyNumber <= _completedCount;
+  bool isCompleted(int studyNumber) => studyNumber <= completedCount;
 
   /// Only the member's earliest incomplete unlocked study can be marked done.
   bool canMarkDone(int studyNumber) => nextStudyNumber == studyNumber;
 
-  /// Marks the specified study as done if it is the member's next unlocked
-  /// study. Returns `true` if state changed, `false` otherwise.
-  bool markStudyDone(int studyNumber) {
-    if (!canMarkDone(studyNumber)) {
-      return false;
-    }
-    _completedCount = studyNumber;
+  /// Loads the signed-in user's `members/{uid}` and `groups/{gid}` documents
+  /// and begins listening for progress updates.
+  Future<void> loadForUser(String uid) async {
+    await _cancelSubscriptionAndTimer();
+    _activeUid = uid;
+    _member = null;
+    _group = null;
+    _schedule = null;
+    _errorMessage = null;
+    _joinErrorMessage = null;
+    _status = MembershipLoadStatus.loading;
     notifyListeners();
-    return true;
+
+    try {
+      final member = await repository.fetchMember(uid);
+      if (_activeUid != uid) {
+        return;
+      }
+
+      if (member == null) {
+        _status = MembershipLoadStatus.needsGroup;
+        notifyListeners();
+        return;
+      }
+
+      await _loadGroupAndStartListening(uid, member);
+    } catch (_) {
+      if (_activeUid != uid) {
+        return;
+      }
+      _errorMessage = 'Could not load your study group right now. Check your connection and try again.';
+      _status = MembershipLoadStatus.error;
+      notifyListeners();
+    }
   }
 
-  /// Resets in-memory local progress so progress is never carried from one
-  /// Google account to another on sign out or account switch.
-  void resetForAccountChange() {
-    if (_completedCount == _initialCompletedCount) {
+  /// Joins a group using a single pasteable `groupId.secret` invite code.
+  ///
+  /// Any invalid, expired, disabled, or malformed code displays one generic
+  /// error message so invalid codes cannot be enumerated.
+  Future<bool> joinGroupWithCode(String rawCode) async {
+    final uid = _activeUid;
+    if (uid == null || _isBusy) {
+      return false;
+    }
+
+    _joinErrorMessage = null;
+    final parsed = InviteCodeParts.tryParse(rawCode);
+    if (parsed == null) {
+      _joinErrorMessage = genericInviteError;
+      notifyListeners();
+      return false;
+    }
+
+    _isBusy = true;
+    notifyListeners();
+
+    try {
+      await repository.joinGroup(
+        uid: uid,
+        groupId: parsed.groupId,
+        joinCode: parsed.secret,
+      );
+      if (_activeUid != uid) {
+        return false;
+      }
+
+      final member = await repository.fetchMember(uid);
+      if (_activeUid != uid || member == null) {
+        _joinErrorMessage = genericInviteError;
+        return false;
+      }
+
+      await _loadGroupAndStartListening(uid, member);
+      return _status == MembershipLoadStatus.ready;
+    } catch (_) {
+      if (_activeUid == uid) {
+        _joinErrorMessage = genericInviteError;
+      }
+      return false;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Saves completion of the specifically displayed [studyNumber] once via
+  /// Firestore transaction using `FieldValue.serverTimestamp()`.
+  Future<MarkStudyDoneResult> markStudyDone(int studyNumber) async {
+    final uid = _activeUid;
+    if (uid == null || _isBusy) {
+      return MarkStudyDoneResult.notAllowed;
+    }
+    if (isCompleted(studyNumber)) {
+      return MarkStudyDoneResult.alreadyCompleted;
+    }
+    if (!canMarkDone(studyNumber)) {
+      return MarkStudyDoneResult.notAllowed;
+    }
+
+    _isBusy = true;
+    notifyListeners();
+    try {
+      final result = await repository.completeStudy(
+        uid: uid,
+        studyNumber: studyNumber,
+      );
+      if (_activeUid != uid) {
+        return MarkStudyDoneResult.notAllowed;
+      }
+
+      // Refresh member record immediately so UI reflects the server timestamp
+      // even before the snapshot stream delivers the echo.
+      final updated = await repository.fetchMember(uid);
+      if (_activeUid == uid && updated != null) {
+        _member = updated;
+      }
+
+      return switch (result) {
+        CompleteStudyResult.completed => MarkStudyDoneResult.completed,
+        CompleteStudyResult.alreadyCompleted =>
+          MarkStudyDoneResult.alreadyCompleted,
+      };
+    } catch (_) {
+      return MarkStudyDoneResult.failed;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Re-evaluates group calendar day and streak (called on midnight rollover or
+  /// app resume).
+  void refreshForCurrentDate() {
+    if (_status != MembershipLoadStatus.ready) {
       return;
     }
-    _completedCount = _initialCompletedCount;
+    _armMidnightTimer();
     notifyListeners();
+  }
+
+  /// Closes active listeners and clears all account-scoped membership and
+  /// progress state on sign out, deletion, or account switch.
+  Future<void> clearForSignOut() async {
+    _activeUid = null;
+    _midnightTimer?.cancel();
+    _midnightTimer = null;
+    final sub = _memberSubscription;
+    _memberSubscription = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    _member = null;
+    _group = null;
+    _schedule = null;
+    _isBusy = false;
+    _errorMessage = null;
+    _joinErrorMessage = null;
+    _status = MembershipLoadStatus.signedOut;
+    notifyListeners();
+  }
+
+  Future<void> _loadGroupAndStartListening(
+    String uid,
+    MemberProgressRecord member,
+  ) async {
+    final group = await repository.fetchGroup(member.groupId);
+    if (_activeUid != uid) {
+      return;
+    }
+    if (group == null) {
+      _errorMessage = 'Your study group could not be loaded. Please try again or contact support.';
+      _status = MembershipLoadStatus.error;
+      notifyListeners();
+      return;
+    }
+
+    _member = member;
+    _group = group;
+    _schedule = group.toSchedule(totalStudies: totalStudies);
+    _errorMessage = null;
+    _joinErrorMessage = null;
+    _status = MembershipLoadStatus.ready;
+    _armMidnightTimer();
+
+    _memberSubscription = repository
+        .watchMember(uid)
+        .listen(
+          (updated) {
+            if (_activeUid != uid) {
+              return;
+            }
+            if (updated == null) {
+              _member = null;
+              _group = null;
+              _schedule = null;
+              _status = MembershipLoadStatus.needsGroup;
+              notifyListeners();
+              return;
+            }
+            _member = updated;
+            notifyListeners();
+          },
+          onError: (_) {
+            // Keep last known good state on transient stream errors; writes
+            // and explicit retries still surface errors clearly.
+          },
+        );
+    notifyListeners();
+  }
+
+  void _armMidnightTimer() {
+    _midnightTimer?.cancel();
+    _midnightTimer = null;
+    if (!scheduleMidnightTimer) {
+      return;
+    }
+    final wait = durationUntilNextCapeTownMidnight(clock.nowUtc());
+    _midnightTimer = Timer(wait, refreshForCurrentDate);
+  }
+
+  Future<void> _cancelSubscriptionAndTimer() async {
+    _midnightTimer?.cancel();
+    _midnightTimer = null;
+    final sub = _memberSubscription;
+    _memberSubscription = null;
+    if (sub != null) {
+      await sub.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _midnightTimer?.cancel();
+    unawaited(_memberSubscription?.cancel());
+    super.dispose();
   }
 }

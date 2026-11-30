@@ -32,9 +32,9 @@ class AppTextMetrics extends ThemeExtension<AppTextMetrics> {
 
 /// High-contrast, accessible theme for John: 25 Days.
 ///
-/// Supports four app-wide text levels with body starting at 18 logical pixels
-/// and reading content starting at 20 logical pixels. System text scaling is
-/// never clamped.
+/// Supports five app-wide text levels with body starting at 16 logical pixels
+/// and reading content starting at 18 logical pixels (default Medium). System
+/// text scaling is never clamped.
 class AppTheme {
   AppTheme._();
 
@@ -55,15 +55,15 @@ class AppTheme {
   static const Color errorContainer = Color(0xFFFDECEC);
   static const Color onErrorContainer = Color(0xFF5C110E);
 
-  /// Minimum reading text size (>= 20 logical pixels per accessibility rules).
-  static const double readingFontSize = 20.0;
+  /// Minimum reading text size (>= 18 logical pixels at Extra small).
+  static const double readingFontSize = 18.0;
 
-  /// Minimum body text size (>= 18 logical pixels per accessibility rules).
-  static const double bodyFontSize = 18.0;
+  /// Minimum body text size (>= 16 logical pixels at Extra small).
+  static const double bodyFontSize = 16.0;
 
   static AppTextMetrics metricsOf(BuildContext context) {
     return Theme.of(context).extension<AppTextMetrics>() ??
-        const AppTextMetrics(textSize: AppTextSize.small);
+        const AppTextMetrics(textSize: AppTextSize.defaultSize);
   }
 
   static TextStyle readingStyle(BuildContext context) {
@@ -85,7 +85,7 @@ class AppTheme {
     );
   }
 
-  static ThemeData light({AppTextSize textSize = AppTextSize.small}) {
+  static ThemeData light({AppTextSize textSize = AppTextSize.defaultSize}) {
     const colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: primary,

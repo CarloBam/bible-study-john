@@ -12,8 +12,9 @@ class PolicyConfigException implements Exception {
   String toString() => message;
 }
 
-/// Reads the active policy version (`config/policy`) and reads/writes each
-/// user's private consent record (`users/{uid}`).
+/// Reads the active policy version (`config/policy`), reads/writes each
+/// user's private consent record (`users/{uid}`), and manages private deletion
+/// requests (`deletions/{uid}`).
 abstract interface class ConsentRepository {
   Future<String> fetchCurrentPolicyVersion();
 
@@ -23,9 +24,14 @@ abstract interface class ConsentRepository {
     required String uid,
     required String policyVersion,
   });
+
+  Future<bool> hasDeletionRequest(String uid);
+
+  Future<void> createDeletionRequest(String uid);
 }
 
-/// Firestore implementation backed by `config/policy` and `users/{uid}`.
+/// Firestore implementation backed by `config/policy`, `users/{uid}`, and
+/// `deletions/{uid}`.
 class FirestoreConsentRepository implements ConsentRepository {
   FirestoreConsentRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -33,9 +39,13 @@ class FirestoreConsentRepository implements ConsentRepository {
   static const String configCollection = 'config';
   static const String policyDocumentId = 'policy';
   static const String usersCollection = 'users';
+  static const String deletionsCollection = 'deletions';
 
   static const String policyVersionField = 'policyVersion';
   static const String acceptedAtField = 'acceptedAt';
+  static const String requestedAtField = 'requestedAt';
+  static const String statusField = 'status';
+  static const String pendingStatus = 'pending';
 
   final FirebaseFirestore _firestore;
 
@@ -101,6 +111,28 @@ class FirestoreConsentRepository implements ConsentRepository {
     await _firestore.collection(usersCollection).doc(uid).set({
       policyVersionField: policyVersion,
       acceptedAtField: FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<bool> hasDeletionRequest(String uid) async {
+    final snapshot = await _firestore
+        .collection(deletionsCollection)
+        .doc(uid)
+        .get();
+    return snapshot.exists;
+  }
+
+  @override
+  Future<void> createDeletionRequest(String uid) async {
+    final docRef = _firestore.collection(deletionsCollection).doc(uid);
+    final existing = await docRef.get();
+    if (existing.exists) {
+      return;
+    }
+    await docRef.set({
+      requestedAtField: FieldValue.serverTimestamp(),
+      statusField: pendingStatus,
     });
   }
 }

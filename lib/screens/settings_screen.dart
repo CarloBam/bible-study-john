@@ -4,24 +4,28 @@ import '../models/app_settings.dart';
 import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study_progress.dart';
+import '../services/feedback_repository.dart';
 import '../theme/app_theme.dart';
+import 'feedback_screen.dart';
 import 'policy_document_screen.dart';
 
 /// Settings tab providing app-wide text size controls with live preview,
 /// Android-only daily local reminders (hidden on web), Privacy & Terms,
-/// account Sign out, and source credit.
+/// Send feedback, account Sign out / Delete, and source credit.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.progressController,
     required this.settingsController,
     required this.authConsentController,
+    required this.feedbackRepository,
     this.timePickerBuilder,
   });
 
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final LocalSettingsController settingsController;
   final AuthConsentController authConsentController;
+  final FeedbackRepository feedbackRepository;
 
   /// Optional override used by tests to simulate picking a time without
   /// interacting with the modal clock dial.
@@ -161,6 +165,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _handleDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete my account and data'),
+        content: const Text(
+          'This sends a request to permanently delete your account, consent record, and study progress within 30 days. Your access will be disabled right away, reminders will be cancelled, and you will be signed out.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('cancel_delete_account_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm_delete_account_button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.error,
+              foregroundColor: AppTheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete my account'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) {
+      return;
+    }
+
+    final ok = await widget.authConsentController.requestAccountDeletion();
+    if (!mounted || ok) {
+      return;
+    }
+
+    final message =
+        widget.authConsentController.errorMessage ??
+        'Could not submit your deletion request. Please try again.';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -238,6 +285,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         icon: const Icon(Icons.logout),
                         label: Text(auth.isBusy ? 'Signing out…' : 'Sign out'),
                       ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('settings_delete_account_button'),
+                        onPressed: auth.isBusy ? null : _handleDeleteAccount,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.error,
+                          side: const BorderSide(
+                            color: AppTheme.error,
+                            width: 2,
+                          ),
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Delete my account and data'),
+                      ),
                     ],
                   ),
                 ),
@@ -286,6 +347,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 16),
               Card(
+                key: const Key('feedback_section'),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Feedback',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Spotted a bug or have an idea? Send anonymous feedback without personal details.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.secondaryInk,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('settings_send_feedback_button'),
+                        onPressed: () => FeedbackScreen.open(
+                          context,
+                          repository: widget.feedbackRepository,
+                        ),
+                        icon: const Icon(Icons.feedback_outlined),
+                        label: const Text('Send feedback'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -310,28 +409,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: AppTheme.secondaryInk,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Local progress preview',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppTheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Running on Group day ${widget.progressController.groupCalendarDay} of ${widget.progressController.totalStudies} with local sample progress until server sync is added.',
-                        style: theme.textTheme.bodyLarge,
                       ),
                     ],
                   ),

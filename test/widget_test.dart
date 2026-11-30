@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_consent_test.dart';
 import 'local_settings_test.dart';
+import 'study_progress_test.dart';
 
 /// Deterministic [AssetBundle] backed by the real `assets/studies/john_studies.json`
 /// file so widget tests exercise actual study wording without wall-clock flakiness.
@@ -74,6 +75,26 @@ void main() {
     );
   }
 
+  StudyProgressController makeDay3Progress({
+    int completedCount = 1,
+    DateTime? clockDate,
+  }) {
+    final clock = FixedStudyClock(clockDate ?? DateTime.utc(2026, 6, 3));
+    final repo = FakeMembershipRepository.day3Sample(
+      uid: 'test-uid',
+      completedCount: completedCount,
+      clock: clock,
+    );
+    addTearDown(repo.dispose);
+    final controller = StudyProgressController(
+      repository: repo,
+      clock: clock,
+      scheduleMidnightTimer: false,
+    );
+    addTearDown(controller.dispose);
+    return controller;
+  }
+
   testWidgets('Loads john_studies.json through default rootBundle asset', (
     WidgetTester tester,
   ) async {
@@ -96,8 +117,7 @@ void main() {
           return shouldSucceed;
         },
       );
-      final controller = LocalStudyProgressController.m1Development();
-      addTearDown(controller.dispose);
+      final controller = makeDay3Progress();
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -162,7 +182,7 @@ void main() {
       expect(soWhatY, lessThan(soWhat1Y));
       expect(soWhat1Y, lessThan(soWhat2Y));
 
-      // Verify reading text size >= 20 lp.
+      // Verify reading text size >= minimum reading size.
       final introWidget = tester.widget<Text>(
         find.text('What do you think it costs to forgive someone?'),
       );
@@ -172,6 +192,7 @@ void main() {
       );
 
       // First ESV launch fails -> inline error + Retry shown.
+      await tester.ensureVisible(find.text('Read on ESV.org'));
       await tester.tap(find.text('Read on ESV.org'));
       await tester.pumpAndSettle();
 
@@ -209,6 +230,9 @@ void main() {
       expect(find.text('John 1:35–51'), findsOneWidget);
 
       // Complete Day 3 -> Today enters caught-up state.
+      await tester.ensureVisible(
+        find.byKey(const Key('start_today_study_button')),
+      );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(markDoneFinder, 300);
@@ -223,8 +247,7 @@ void main() {
   testWidgets(
     'Progress shows 25 labelled tiles, reread, order check, and Back',
     (WidgetTester tester) async {
-      final controller = LocalStudyProgressController.m1Development();
-      addTearDown(controller.dispose);
+      final controller = makeDay3Progress();
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -259,7 +282,7 @@ void main() {
       // Scroll back to top of Progress.
       await tester.drag(
         find.byType(SingleChildScrollView).last,
-        const Offset(0, 3000),
+        const Offset(0, 4000),
       );
       await tester.pumpAndSettle();
 
@@ -269,11 +292,13 @@ void main() {
       expect(find.text('Locked'), findsWidgets);
 
       // Tapping Study 3 while Study 2 is incomplete enforces order.
+      await tester.ensureVisible(find.byKey(const Key('study_tile_3')));
       await tester.tap(find.byKey(const Key('study_tile_3')));
       await tester.pumpAndSettle();
       expect(find.text('Finish Day 2 first to stay in order.'), findsOneWidget);
 
       // Tapping Study 1 opens reread mode without Mark as done button.
+      await tester.ensureVisible(find.byKey(const Key('study_tile_1')));
       await tester.tap(find.byKey(const Key('study_tile_1')));
       await tester.pumpAndSettle();
       expect(find.text('The Word Became a Man'), findsOneWidget);
@@ -285,30 +310,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('All 25 studies'), findsOneWidget);
 
-      // Settings shows source credit.
+      // Settings shows St Luke's source credit.
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(
-        find.text("Study questions by St Luke's, used with permission."),
-        findsOneWidget,
+      final creditFinder = find.text(
+        "Study questions by St Luke's, used with permission.",
       );
+      await tester.scrollUntilVisible(creditFinder, 300);
+      expect(creditFinder, findsOneWidget);
     },
   );
 
   testWidgets('Renders beforeStart, complete, and closed states on Today', (
     WidgetTester tester,
   ) async {
-    final schedule = StudyGroupSchedule(
-      startsAt: DateTime(2026, 6, 1),
-      closesAt: DateTime(2026, 7, 15),
+    final beforeStart = makeDay3Progress(
+      completedCount: 0,
+      clockDate: DateTime.utc(2026, 5, 28),
     );
-
-    final beforeStart = LocalStudyProgressController(
-      schedule: schedule,
-      clock: FixedStudyClock(DateTime(2026, 5, 28)),
-      initialCompletedCount: 0,
-    );
-    addTearDown(beforeStart.dispose);
     await tester.pumpWidget(
       BibleStudyApp(
         studyRepository: testRepository,
@@ -321,12 +340,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Study starts soon'), findsOneWidget);
 
-    final complete = LocalStudyProgressController(
-      schedule: schedule,
-      clock: FixedStudyClock(DateTime(2026, 6, 25)),
-      initialCompletedCount: 25,
+    final complete = makeDay3Progress(
+      completedCount: 25,
+      clockDate: DateTime.utc(2026, 6, 25),
     );
-    addTearDown(complete.dispose);
     await tester.pumpWidget(
       BibleStudyApp(
         key: UniqueKey(),
@@ -340,12 +357,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('All 25 studies completed'), findsOneWidget);
 
-    final closed = LocalStudyProgressController(
-      schedule: schedule,
-      clock: FixedStudyClock(DateTime(2026, 7, 20)),
-      initialCompletedCount: 12,
+    final closed = makeDay3Progress(
+      completedCount: 12,
+      clockDate: DateTime.utc(2026, 7, 20),
     );
-    addTearDown(closed.dispose);
     await tester.pumpWidget(
       BibleStudyApp(
         key: UniqueKey(),
@@ -368,8 +383,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = LocalStudyProgressController.m1Development();
-    addTearDown(controller.dispose);
+    final controller = makeDay3Progress();
 
     await tester.pumpWidget(
       MediaQuery(

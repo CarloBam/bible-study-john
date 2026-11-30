@@ -10,17 +10,22 @@ import 'models/local_settings_controller.dart';
 import 'models/study.dart';
 import 'models/study_progress.dart';
 import 'screens/consent_screen.dart';
+import 'screens/deletion_status_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/join_group_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'services/auth_service.dart';
 import 'services/consent_repository.dart';
+import 'services/feedback_repository.dart';
+import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // Milestone M3: Firebase Auth + Firestore consent; no Analytics yet.
+  // Milestone M4: Firebase Auth + Firestore consent, membership, progress, and
+  // deletion requests; no group counter or Analytics yet.
   runApp(const BibleStudyApp());
 }
 
@@ -29,20 +34,26 @@ class BibleStudyApp extends StatefulWidget {
     super.key,
     this.studyRepository = const StudyRepository(),
     this.progressController,
+    this.membershipRepository,
+    this.studyClock,
     this.settingsController,
     this.authConsentController,
     this.authService,
     this.consentRepository,
+    this.feedbackRepository,
     this.passageReaderAdapter,
     this.timePickerBuilder,
   });
 
   final StudyRepository studyRepository;
-  final LocalStudyProgressController? progressController;
+  final StudyProgressController? progressController;
+  final MembershipRepository? membershipRepository;
+  final StudyClock? studyClock;
   final LocalSettingsController? settingsController;
   final AuthConsentController? authConsentController;
   final AuthService? authService;
   final ConsentRepository? consentRepository;
+  final FeedbackRepository? feedbackRepository;
   final PassageReaderAdapter? passageReaderAdapter;
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
@@ -56,17 +67,21 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
 
-  late final LocalStudyProgressController _progressController;
+  late final StudyProgressController _progressController;
   late final bool _ownsProgressController;
   late final LocalSettingsController _settingsController;
   late final bool _ownsSettingsController;
   late final AuthConsentController _authConsentController;
   late final bool _ownsAuthConsentController;
   late final PassageReaderAdapter _passageReaderAdapter;
+  late final FeedbackRepository _feedbackRepository;
   late final ValueNotifier<int> _openTodaySignal;
   late final AppLifecycleListener _lifecycleListener;
   late Future<List<Study>> _studiesFuture;
+
   AuthGateStatus? _lastAuthStatus;
+  String? _loadedProgressUid;
+  MembershipLoadStatus? _lastMembershipStatus;
 
   @override
   void initState() {
@@ -74,7 +89,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     _ownsProgressController = widget.progressController == null;
     _progressController =
         widget.progressController ??
-        LocalStudyProgressController.m1Development();
+        StudyProgressController(
+          repository:
+              widget.membershipRepository ?? FirestoreMembershipRepository(),
+          clock: widget.studyClock ?? const SystemCapeTownClock(),
+        );
+    _lastMembershipStatus = _progressController.status;
+    _progressController.addListener(_handleMembershipStatusChanged);
 
     _ownsSettingsController = widget.settingsController == null;
     _settingsController =
@@ -94,6 +115,8 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
     _passageReaderAdapter =
         widget.passageReaderAdapter ?? EsvPassageReaderAdapter();
+    _feedbackRepository =
+        widget.feedbackRepository ?? FirestoreFeedbackRepository();
     _openTodaySignal = ValueNotifier<int>(0);
     _lifecycleListener = AppLifecycleListener(onResume: _handleAppResumed);
     _studiesFuture = widget.studyRepository.loadStudies();
@@ -113,7 +136,8 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   }
 
   Future<void> _clearAccountState() async {
-    _progressController.resetForAccountChange();
+    _loadedProgressUid = null;
+    await _progressController.clearForSignOut();
     await _settingsController.cancelAllReminders();
   }
 
@@ -121,13 +145,35 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     final nextStatus = _authConsentController.status;
     if (_lastAuthStatus == AuthGateStatus.ready &&
         nextStatus != AuthGateStatus.ready) {
-      // Clear any account-scoped SnackBars and pop pushed routes so nothing
-      // remains above the Consent or Sign-in gate after sign-out or policy
-      // version changes.
       _scaffoldMessengerKey.currentState?.clearSnackBars();
       _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      _loadedProgressUid = null;
+      unawaited(_progressController.clearForSignOut());
     }
+
+    if (nextStatus == AuthGateStatus.ready) {
+      final uid = _authConsentController.currentUser?.uid;
+      if (uid != null && uid != _loadedProgressUid) {
+        _loadedProgressUid = uid;
+        unawaited(_progressController.loadForUser(uid));
+      }
+    }
+
     _lastAuthStatus = nextStatus;
+  }
+
+  void _handleMembershipStatusChanged() {
+    final nextStatus = _progressController.status;
+    if (_lastMembershipStatus != MembershipLoadStatus.ready &&
+        nextStatus == MembershipLoadStatus.ready) {
+      // Once the group's closesAt is loaded, refresh reminder bounds cleanly.
+      unawaited(
+        _settingsController.refreshOnResume(
+          remainingActiveDays: _progressController.remainingActiveDays,
+        ),
+      );
+    }
+    _lastMembershipStatus = nextStatus;
   }
 
   void _openTodayFromReminder() {
@@ -138,6 +184,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   }
 
   void _handleAppResumed() {
+    _progressController.refreshForCurrentDate();
     unawaited(
       _settingsController.refreshOnResume(
         remainingActiveDays: _progressController.remainingActiveDays,
@@ -148,6 +195,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   @override
   void dispose() {
+    _progressController.removeListener(_handleMembershipStatusChanged);
     _authConsentController.removeListener(_handleAuthStatusChanged);
     _lifecycleListener.dispose();
     _openTodaySignal.dispose();
@@ -169,48 +217,50 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     });
   }
 
-  Widget _buildRootHome() {
+  Widget _buildAuthenticatedArea(AuthConsentController auth) {
     return ListenableBuilder(
-      listenable: _authConsentController,
+      listenable: _progressController,
       builder: (context, _) {
-        final auth = _authConsentController;
-        return switch (auth.status) {
-          AuthGateStatus.loading => const Scaffold(
+        final uid = auth.currentUser?.uid;
+        return switch (_progressController.status) {
+          MembershipLoadStatus.signedOut ||
+          MembershipLoadStatus.loading => const Scaffold(
             body: Center(
               child: CircularProgressIndicator(
-                semanticsLabel: 'Checking account and policy',
+                semanticsLabel: 'Loading your study group',
               ),
             ),
           ),
-          AuthGateStatus.policyLoadError => _PolicyLoadErrorScreen(
+          MembershipLoadStatus.error => _LoadErrorScreen(
+            title: 'Unable to load group',
             message:
-                auth.errorMessage ??
-                'Could not load the current Privacy Policy and Terms.',
-            isSignedIn: auth.currentUser != null,
-            isBusy: auth.isBusy,
-            onRetry: auth.initialize,
+                _progressController.errorMessage ??
+                'Could not load your study group right now.',
+            isSignedIn: true,
+            isBusy: auth.isBusy || _progressController.isBusy,
+            retryKey: const Key('membership_error_retry_button'),
+            onRetry: uid != null
+                ? () => _progressController.loadForUser(uid)
+                : auth.initialize,
             onSignOut: auth.signOut,
           ),
-          AuthGateStatus.needsConsent => ConsentScreen(
-            key: ValueKey<String>(
-              'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
-            ),
-            controller: auth,
+          MembershipLoadStatus.needsGroup => JoinGroupScreen(
+            key: ValueKey<String>('join_${uid ?? 'none'}'),
+            progressController: _progressController,
+            authConsentController: auth,
           ),
-          AuthGateStatus.needsSignIn => SignInScreen(controller: auth),
-          AuthGateStatus.ready => FutureBuilder<List<Study>>(
+          MembershipLoadStatus.ready => FutureBuilder<List<Study>>(
             future: _studiesFuture,
             builder: (context, snapshot) {
               if (snapshot.hasData) {
                 return HomeShell(
-                  key: ValueKey<String>(
-                    'home_${auth.currentUser?.uid ?? 'ready'}',
-                  ),
+                  key: ValueKey<String>('home_${uid ?? 'ready'}'),
                   studies: snapshot.data!,
                   progressController: _progressController,
                   settingsController: _settingsController,
                   authConsentController: auth,
                   passageReaderAdapter: _passageReaderAdapter,
+                  feedbackRepository: _feedbackRepository,
                   openTodaySignal: _openTodaySignal,
                   timePickerBuilder: widget.timePickerBuilder,
                 );
@@ -262,6 +312,46 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     );
   }
 
+  Widget _buildRootHome() {
+    return ListenableBuilder(
+      listenable: _authConsentController,
+      builder: (context, _) {
+        final auth = _authConsentController;
+        return switch (auth.status) {
+          AuthGateStatus.loading => const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Checking account and policy',
+              ),
+            ),
+          ),
+          AuthGateStatus.policyLoadError => _LoadErrorScreen(
+            title: 'Unable to check policy',
+            message:
+                auth.errorMessage ??
+                'Could not load the current Privacy Policy and Terms.',
+            isSignedIn: auth.currentUser != null,
+            isBusy: auth.isBusy,
+            retryKey: const Key('policy_error_retry_button'),
+            onRetry: auth.initialize,
+            onSignOut: auth.signOut,
+          ),
+          AuthGateStatus.deletionPending => DeletionStatusScreen(
+            controller: auth,
+          ),
+          AuthGateStatus.needsConsent => ConsentScreen(
+            key: ValueKey<String>(
+              'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
+            ),
+            controller: auth,
+          ),
+          AuthGateStatus.needsSignIn => SignInScreen(controller: auth),
+          AuthGateStatus.ready => _buildAuthenticatedArea(auth),
+        };
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -280,18 +370,22 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   }
 }
 
-class _PolicyLoadErrorScreen extends StatelessWidget {
-  const _PolicyLoadErrorScreen({
+class _LoadErrorScreen extends StatelessWidget {
+  const _LoadErrorScreen({
+    required this.title,
     required this.message,
     required this.isSignedIn,
     required this.isBusy,
+    required this.retryKey,
     required this.onRetry,
     required this.onSignOut,
   });
 
+  final String title;
   final String message;
   final bool isSignedIn;
   final bool isBusy;
+  final Key retryKey;
   final VoidCallback onRetry;
   final VoidCallback onSignOut;
 
@@ -309,15 +403,12 @@ class _PolicyLoadErrorScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Unable to check policy',
-                    style: theme.textTheme.headlineSmall,
-                  ),
+                  Text(title, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 12),
                   Text(message, style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    key: const Key('policy_error_retry_button'),
+                    key: retryKey,
                     onPressed: isBusy ? null : onRetry,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Retry'),

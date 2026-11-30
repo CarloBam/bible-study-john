@@ -1,0 +1,187 @@
+import 'dart:io';
+
+import 'package:bible_study/main.dart';
+import 'package:bible_study/models/auth_models.dart';
+import 'package:bible_study/models/local_settings_controller.dart';
+import 'package:bible_study/models/study.dart';
+import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_consent_test.dart';
+import 'local_settings_test.dart';
+import 'study_progress_test.dart';
+
+class _LocalFileAssetBundle extends CachingAssetBundle {
+  _LocalFileAssetBundle()
+    : _json = File(StudyRepository.defaultAssetPath).readAsStringSync();
+
+  final String _json;
+
+  @override
+  Future<ByteData> load(String key) async {
+    throw UnimplementedError('Unused: $key');
+  }
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    return _json;
+  }
+}
+
+void main() {
+  final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets(
+    'M4 flow: Join group (generic error on invalid/expired/disabled, valid join), late catch-up streak, and Settings account deletion',
+    (WidgetTester tester) async {
+      const account = AuthUser(
+        uid: 'uid-m4',
+        displayName: 'Pilot Member',
+        email: 'pilot@example.com',
+      );
+      final authService = FakeAuthService(user: account);
+      final consentRepo = FakeConsentRepository(
+        policyVersion: '1.0',
+        initialRecords: {
+          'uid-m4': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 3),
+          ),
+        },
+      );
+      final reminderService = FakeReminderService(
+        supported: true,
+        permissionGrantResult: true,
+        notificationsEnabled: true,
+      );
+      final settings = LocalSettingsController(
+        reminderService: reminderService,
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-m4',
+        includeMember: false,
+        clock: clock,
+      );
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+          timePickerBuilder: (_, initial) async =>
+              const TimeOfDay(hour: 7, minute: 0),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Lands on Join Group screen because members/uid-m4 does not exist yet.
+      expect(find.text('Enter your invite code'), findsOneWidget);
+
+      // Invalid, expired, and disabled codes all show one generic error.
+      for (final badCode in [
+        'bad-code',
+        'pilot-1.expired-secret',
+        'pilot-1.disabled-secret',
+      ]) {
+        await tester.enterText(
+          find.byKey(const Key('invite_code_field')),
+          badCode,
+        );
+        await tester.tap(find.byKey(const Key('join_group_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('join_group_error_notice')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(StudyProgressController.genericInviteError),
+          findsOneWidget,
+        );
+      }
+
+      // Valid pasteable groupId.secret joins group and opens Today on Day 1 (late join on Group Day 3).
+      await tester.enterText(
+        find.byKey(const Key('invite_code_field')),
+        'pilot-1.valid-secret',
+      );
+      await tester.tap(find.byKey(const Key('join_group_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text("St Luke's Pilot"), findsOneWidget);
+      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 1 of 25'), findsOneWidget);
+      expect(find.text('Streak: 0 days'), findsOneWidget);
+
+      // Complete Day 1 -> Streak becomes 1 day, Today advances to Day 2.
+      await tester.ensureVisible(
+        find.byKey(const Key('start_today_study_button')),
+      );
+      await tester.tap(find.byKey(const Key('start_today_study_button')));
+      await tester.pumpAndSettle();
+      final markDone = find.byKey(const Key('mark_as_done_button'));
+      await tester.scrollUntilVisible(markDone, 300);
+      await tester.tap(markDone);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Day 2 of 25'), findsOneWidget);
+      expect(find.text('Streak: 1 day'), findsOneWidget);
+      expect(find.text('1 of 25 studies completed'), findsOneWidget);
+
+      // Turn on reminder, then tap "Delete my account and data" in Settings.
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final reminderSwitch = find.byKey(const Key('daily_reminder_switch'));
+      await tester.scrollUntilVisible(reminderSwitch, 250);
+      await tester.tap(reminderSwitch);
+      await tester.pumpAndSettle();
+      expect(settings.reminderEnabled, isTrue);
+
+      final deleteButton = find.byKey(
+        const Key('settings_delete_account_button'),
+      );
+      await tester.scrollUntilVisible(deleteButton, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+
+      // Confirm deletion in dialog.
+      await tester.tap(find.byKey(const Key('confirm_delete_account_button')));
+      await tester.pumpAndSettle();
+
+      // Verifies deletions/{uid} created, reminders cancelled, signed out, receipt shown!
+      expect(consentRepo.deletions.contains('uid-m4'), isTrue);
+      expect(settings.reminderEnabled, isFalse);
+      expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
+      expect(authService.signOutCalls, 1);
+      expect(find.text('Deletion request received'), findsOneWidget);
+
+      // Tapping Done returns cleanly to unticked Consent screen.
+      await tester.tap(find.byKey(const Key('deletion_receipt_done_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Before you sign in'), findsOneWidget);
+    },
+  );
+}

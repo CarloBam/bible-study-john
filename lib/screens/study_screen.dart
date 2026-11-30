@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/study.dart';
 import '../models/study_progress.dart';
+import '../services/feedback_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/passage_reader.dart';
+import 'feedback_screen.dart';
 
 /// Displays a single Gospel of John study in the required order:
 /// Pray, Read, Intro, What does it say?, What does it mean?, So what? (both
@@ -14,11 +16,13 @@ class StudyScreen extends StatefulWidget {
     required this.study,
     required this.progressController,
     required this.passageReaderAdapter,
+    required this.feedbackRepository,
   });
 
   final Study study;
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final PassageReaderAdapter passageReaderAdapter;
+  final FeedbackRepository feedbackRepository;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -34,24 +38,51 @@ class _StudyScreenState extends State<StudyScreen> {
     super.dispose();
   }
 
-  void _handleMarkAsDone() {
+  Future<void> _handleMarkAsDone() async {
     if (_submitting) {
       return;
     }
-    _submitting = true;
-    final marked = widget.progressController.markStudyDone(widget.study.study);
+    setState(() => _submitting = true);
+
+    final result = await widget.progressController.markStudyDone(
+      widget.study.study,
+    );
     if (!mounted) {
       return;
     }
-    if (marked) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Day ${widget.study.study} marked as done.')),
-        );
-      Navigator.of(context).pop();
-    } else {
-      _submitting = false;
+
+    final messenger = ScaffoldMessenger.of(context);
+    switch (result) {
+      case MarkStudyDoneResult.completed:
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Day ${widget.study.study} marked as done.'),
+            ),
+          );
+        Navigator.of(context).pop();
+      case MarkStudyDoneResult.alreadyCompleted:
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Day ${widget.study.study} was already completed.'),
+            ),
+          );
+        Navigator.of(context).pop();
+      case MarkStudyDoneResult.notAllowed:
+      case MarkStudyDoneResult.failed:
+        setState(() => _submitting = false);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save your completion right now. Check your connection and try again.',
+              ),
+            ),
+          );
     }
   }
 
@@ -193,9 +224,9 @@ class _StudyScreenState extends State<StudyScreen> {
                   if (canMarkDone)
                     FilledButton.icon(
                       key: const Key('mark_as_done_button'),
-                      onPressed: _handleMarkAsDone,
+                      onPressed: _submitting ? null : _handleMarkAsDone,
                       icon: const Icon(Icons.check),
-                      label: const Text('Mark as done'),
+                      label: Text(_submitting ? 'Saving…' : 'Mark as done'),
                     )
                   else if (isCompleted)
                     _StatusBanner(
@@ -210,6 +241,23 @@ class _StudyScreenState extends State<StudyScreen> {
                       border: TileStatusStyle.forStatus(StudyTileStatus.done)
                           .border,
                     ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.center,
+                    child: TextButton(
+                      key: const Key('study_report_problem_button'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: AppTheme.secondaryInk,
+                      ),
+                      onPressed: () => FeedbackScreen.open(
+                        context,
+                        repository: widget.feedbackRepository,
+                        initialType: FeedbackType.bug,
+                      ),
+                      child: const Text('Report a problem'),
+                    ),
+                  ),
                 ],
               ),
             );

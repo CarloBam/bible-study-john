@@ -37,14 +37,19 @@ class FakeConsentRepository implements ConsentRepository {
   FakeConsentRepository({
     this.policyVersion = '1.0',
     Map<String, UserConsentRecord>? initialRecords,
+    Set<String>? initialDeletions,
     this.throwOnFetchPolicy = false,
     this.throwOnSaveConsent = false,
-  }) : records = Map<String, UserConsentRecord>.from(initialRecords ?? {});
+    this.throwOnCreateDeletion = false,
+  }) : records = Map<String, UserConsentRecord>.from(initialRecords ?? {}),
+       deletions = Set<String>.from(initialDeletions ?? {});
 
   String policyVersion;
   final Map<String, UserConsentRecord> records;
+  final Set<String> deletions;
   bool throwOnFetchPolicy;
   bool throwOnSaveConsent;
+  bool throwOnCreateDeletion;
   final List<({String uid, String policyVersion})> savedWrites = [];
 
   @override
@@ -73,6 +78,17 @@ class FakeConsentRepository implements ConsentRepository {
       policyVersion: policyVersion,
       acceptedAt: DateTime.utc(2026, 6, 3, 10, 0),
     );
+  }
+
+  @override
+  Future<bool> hasDeletionRequest(String uid) async => deletions.contains(uid);
+
+  @override
+  Future<void> createDeletionRequest(String uid) async {
+    if (throwOnCreateDeletion) {
+      throw Exception('Deletion write failed');
+    }
+    deletions.add(uid);
   }
 }
 
@@ -259,5 +275,101 @@ void main() {
         expect(controller.status, AuthGateStatus.needsConsent);
       },
     );
+
+    test('requestAccountDeletion creates deletions/{uid}, clears account, signs out, and freezes future logins', () async {
+      const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
+      final auth = FakeAuthService(
+        user: accountA,
+        nextOutcome: const SignInSuccess(accountA),
+      );
+      final repo = FakeConsentRepository(
+        policyVersion: '2.0',
+        // Even with stale consent (1.0 vs 2.0), owner deletion works.
+        initialRecords: {
+          'uid-a': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 1),
+          ),
+        },
+      );
+      var clearedCount = 0;
+
+      final controller = AuthConsentController(
+        authService: auth,
+        consentRepository: repo,
+        onAccountCleared: () async => clearedCount++,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.initialize();
+      expect(controller.status, AuthGateStatus.needsConsent);
+
+      final ok = await controller.requestAccountDeletion();
+      expect(ok, isTrue);
+      expect(repo.deletions.contains('uid-a'), isTrue);
+      expect(clearedCount, 1);
+      expect(auth.signOutCalls, 1);
+      expect(controller.currentUser, isNull);
+      expect(controller.status, AuthGateStatus.deletionPending);
+      expect(controller.isDeletionReceipt, isTrue);
+
+      // Dismiss receipt -> Consent screen.
+      controller.returnToConsent();
+      expect(controller.status, AuthGateStatus.needsConsent);
+
+      // Signing back in with same pending-deletion account stays frozen.
+      await controller.acceptConsent();
+      await controller.signInWithGoogle();
+      expect(controller.status, AuthGateStatus.deletionPending);
+      expect(controller.isDeletionReceipt, isFalse);
+    });
+
+    test('requestAccountDeletion creates deletions/{uid}, clears account, signs out, and freezes future logins', () async {
+      const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
+      final auth = FakeAuthService(
+        user: accountA,
+        nextOutcome: const SignInSuccess(accountA),
+      );
+      final repo = FakeConsentRepository(
+        policyVersion: '2.0',
+        // Even with stale consent (1.0 vs 2.0), owner deletion works.
+        initialRecords: {
+          'uid-a': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 1),
+          ),
+        },
+      );
+      var clearedCount = 0;
+
+      final controller = AuthConsentController(
+        authService: auth,
+        consentRepository: repo,
+        onAccountCleared: () async => clearedCount++,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.initialize();
+      expect(controller.status, AuthGateStatus.needsConsent);
+
+      final ok = await controller.requestAccountDeletion();
+      expect(ok, isTrue);
+      expect(repo.deletions.contains('uid-a'), isTrue);
+      expect(clearedCount, 1);
+      expect(auth.signOutCalls, 1);
+      expect(controller.currentUser, isNull);
+      expect(controller.status, AuthGateStatus.deletionPending);
+      expect(controller.isDeletionReceipt, isTrue);
+
+      // Dismiss receipt -> Consent screen.
+      controller.returnToConsent();
+      expect(controller.status, AuthGateStatus.needsConsent);
+
+      // Signing back in with same pending-deletion account stays frozen.
+      await controller.acceptConsent();
+      await controller.signInWithGoogle();
+      expect(controller.status, AuthGateStatus.deletionPending);
+      expect(controller.isDeletionReceipt, isFalse);
+    });
   });
 }

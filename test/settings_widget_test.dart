@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_consent_test.dart';
 import 'local_settings_test.dart';
+import 'study_progress_test.dart';
 
 class _LocalFileAssetBundle extends CachingAssetBundle {
   _LocalFileAssetBundle()
@@ -61,14 +62,29 @@ void main() {
     );
   }
 
+  StudyProgressController makeDay3Progress() {
+    final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+    final repo = FakeMembershipRepository.day3Sample(
+      uid: 'test-uid',
+      clock: clock,
+    );
+    addTearDown(repo.dispose);
+    final controller = StudyProgressController(
+      repository: repo,
+      clock: clock,
+      scheduleMidnightTimer: false,
+    );
+    addTearDown(controller.dispose);
+    return controller;
+  }
+
   testWidgets(
-    'Settings changes text size app-wide with live preview and persists across restarts',
+    'Settings shows 5 text sizes (Medium default, Extra small 16/18), updates live preview, and persists',
     (WidgetTester tester) async {
       final service = FakeReminderService(supported: true);
       final settings = LocalSettingsController(reminderService: service);
-      final progress = LocalStudyProgressController.m1Development();
+      final progress = makeDay3Progress();
       addTearDown(settings.dispose);
-      addTearDown(progress.dispose);
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -87,7 +103,8 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
 
-      // Verify all four levels and live preview at Small (>= 20 reading).
+      // Verify all five levels in order and Medium as default.
+      expect(find.text('Extra small'), findsOneWidget);
       expect(find.text('Small'), findsOneWidget);
       expect(find.text('Medium'), findsOneWidget);
       expect(find.text('Large'), findsOneWidget);
@@ -96,8 +113,23 @@ void main() {
       final initialPreview = tester.widget<Text>(
         find.byKey(const Key('text_size_preview_sentence')),
       );
-      expect(initialPreview.style?.fontSize, AppTextSize.small.readingFontSize);
-      expect(initialPreview.style?.fontSize, greaterThanOrEqualTo(20.0));
+      expect(
+        initialPreview.style?.fontSize,
+        AppTextSize.medium.readingFontSize,
+      );
+
+      // Select Extra small -> preview updates to 18 lp reading.
+      final extraSmallFinder = find.byKey(
+        const Key('text_size_option_extraSmall'),
+      );
+      await tester.scrollUntilVisible(extraSmallFinder, 200);
+      await tester.tap(extraSmallFinder);
+      await tester.pumpAndSettle();
+
+      final extraSmallPreview = tester.widget<Text>(
+        find.byKey(const Key('text_size_preview_sentence')),
+      );
+      expect(extraSmallPreview.style?.fontSize, 18.0);
 
       // Switch to Extra large and verify preview updates immediately.
       final extraLargeFinder = find.byKey(
@@ -131,9 +163,8 @@ void main() {
       final restoredSettings = LocalSettingsController(
         reminderService: FakeReminderService(supported: true),
       );
-      final restoredProgress = LocalStudyProgressController.m1Development();
+      final restoredProgress = makeDay3Progress();
       addTearDown(restoredSettings.dispose);
-      addTearDown(restoredProgress.dispose);
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -162,7 +193,7 @@ void main() {
   );
 
   testWidgets(
-    'Daily reminder handles denial, enable + time pick, replacement, and notification tap to Today',
+    'Daily reminder handles denial, enable + time pick, replacement, Xiaomi note, and notification tap to Today',
     (WidgetTester tester) async {
       final service = FakeReminderService(
         supported: true,
@@ -170,9 +201,8 @@ void main() {
         notificationsEnabled: false,
       );
       final settings = LocalSettingsController(reminderService: service);
-      final progress = LocalStudyProgressController.m1Development();
+      final progress = makeDay3Progress();
       addTearDown(settings.dispose);
-      addTearDown(progress.dispose);
 
       TimeOfDay? nextPickedTime = const TimeOfDay(hour: 8, minute: 30);
 
@@ -274,6 +304,9 @@ void main() {
       expect(find.text('The Lamb of God'), findsOneWidget);
 
       // Even from inside a pushed StudyScreen, tapping notification returns to Today.
+      await tester.ensureVisible(
+        find.byKey(const Key('start_today_study_button')),
+      );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
       expect(find.text('Read on ESV.org'), findsOneWidget);
@@ -290,9 +323,8 @@ void main() {
     (WidgetTester tester) async {
       final service = FakeReminderService(supported: false);
       final settings = LocalSettingsController(reminderService: service);
-      final progress = LocalStudyProgressController.m1Development();
+      final progress = makeDay3Progress();
       addTearDown(settings.dispose);
-      addTearDown(progress.dispose);
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -332,9 +364,8 @@ void main() {
 
       final service = FakeReminderService(supported: true);
       final settings = LocalSettingsController(reminderService: service);
-      final progress = LocalStudyProgressController.m1Development();
+      final progress = makeDay3Progress();
       addTearDown(settings.dispose);
-      addTearDown(progress.dispose);
 
       await tester.pumpWidget(
         MediaQuery(

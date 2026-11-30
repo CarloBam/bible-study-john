@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isGoogleUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isOwner(uid) {
+      return isGoogleUser() && request.auth.uid == uid;
+    }
+
+    function hasDeletionRequest(uid) {
+      return exists(/databases/$(database)/documents/deletions/$(uid));
+    }
+
+    function hasCurrentConsent(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && exists(/databases/$(database)/documents/config/policy)
+        && get(/databases/$(database)/documents/users/$(uid)).data.policyVersion
+             == get(/databases/$(database)/documents/config/policy).data.policyVersion
+        && get(/databases/$(database)/documents/users/$(uid)).data.acceptedAt is timestamp;
+    }
+
+    function validMemberShape(data) {
+      return data.keys().hasOnly(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt'])
+        && data.keys().hasAll(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt'])
+        && data.groupId is string
+        && data.groupId.size() > 0
+        && data.joinCode is string
+        && data.joinCode.size() > 0
+        && data.priorDoneAt is list;
+    }
+
+    // Current policy version (single-document read; no listing or writes).
+    match /config/policy {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Private per-user consent record.
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && !hasDeletionRequest(uid)
+        && request.resource.data.keys().hasOnly(['policyVersion', 'acceptedAt'])
+        && request.resource.data.keys().hasAll(['policyVersion', 'acceptedAt'])
+        && request.resource.data.policyVersion is string
+        && exists(/databases/$(database)/documents/config/policy)
+        && request.resource.data.policyVersion
+             == get(/databases/$(database)/documents/config/policy).data.policyVersion
+        && request.resource.data.acceptedAt == request.time;
+      allow list, delete: if false;
+    }
+
+    // Operator-owned invites: validated inside members/{uid} create only.
+    match /invites/{secret} {
+      allow read, write: if false;
+    }
+
+    // Authorised group metadata: readable only by an active, non-deleted member
+    // with current consent. No listing or client writes.
+    match /groups/{gid} {
+      allow get: if isGoogleUser()
+        && !hasDeletionRequest(request.auth.uid)
+        && hasCurrentConsent(request.auth.uid)
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid;
+      allow list, write: if false;
+    }
+
+    // Private per-user single-group membership and up to 25 server-validated
+    // completion timestamps.
+    match /members/{uid} {
+      allow get: if isOwner(uid)
+        && !hasDeletionRequest(uid)
+        && hasCurrentConsent(uid);
+
+      allow create: if isOwner(uid)
+        && !hasDeletionRequest(uid)
+        && hasCurrentConsent(uid)
+        && validMemberShape(request.resource.data)
+        && request.resource.data.priorDoneAt.size() == 0
+        && request.resource.data.lastDoneAt == null
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.joinCode))
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.enabled == true
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.groupId == request.resource.data.groupId
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.expiresAt is timestamp
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.expiresAt > request.time
+        && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.enabled == true
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.startsAt is timestamp
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.closesAt is timestamp
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.closesAt > request.time;
+
+      allow update: if isOwner(uid)
+        && !hasDeletionRequest(uid)
+        && hasCurrentConsent(uid)
+        && validMemberShape(request.resource.data)
+        && request.resource.data.groupId == resource.data.groupId
+        && request.resource.data.joinCode == resource.data.joinCode
+        && request.resource.data.lastDoneAt == request.time
+        && (
+          (resource.data.lastDoneAt == null
+            && resource.data.priorDoneAt.size() == 0
+            && request.resource.data.priorDoneAt.size() == 0)
+          ||
+          (resource.data.lastDoneAt is timestamp
+            && resource.data.priorDoneAt.size() < 24
+            && request.resource.data.priorDoneAt
+                 == resource.data.priorDoneAt.concat([resource.data.lastDoneAt]))
+        )
+        && exists(/databases/$(database)/documents/groups/$(resource.data.groupId))
+        && get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.enabled == true
+        && request.time >= get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
+        && request.time < get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.closesAt
+        && request.time >= get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
+             + duration.value(request.resource.data.priorDoneAt.size(), 'd');
+
+      allow list, delete: if false;
+    }
+
+    // Private deletion request: owner may read/create even with stale consent.
+    // Remains locked until operator purges the account and records.
+    match /deletions/{uid} {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['requestedAt', 'status'])
+        && request.resource.data.keys().hasAll(['requestedAt', 'status'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedAt == request.time;
+      allow list, update, delete: if false;
+    }
+
+    // Anonymous in-app feedback: signed-in Google users with current consent
+    // (and no pending deletion lock) may create only; no client read, list,
+    // update, or delete.
+    match /feedback/{feedbackId} {
+      allow create: if isGoogleUser()
+        && !hasDeletionRequest(request.auth.uid)
+        && hasCurrentConsent(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['type', 'message', 'appVersion', 'createdAt'])
+        && request.resource.data.keys().hasAll(['type', 'message', 'appVersion', 'createdAt'])
+        && request.resource.data.type in ['bug', 'idea', 'other']
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1
+        && request.resource.data.message.size() <= 1000
+        && request.resource.data.appVersion is string
+        && request.resource.data.appVersion.size() >= 1
+        && request.resource.data.appVersion.size() <= 40
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Deny everything else (including groups/{gid}/daily until M5).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

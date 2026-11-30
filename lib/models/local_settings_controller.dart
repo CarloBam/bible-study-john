@@ -26,7 +26,7 @@ class LocalSettingsController extends ChangeNotifier {
   SharedPreferences? _prefs;
   bool _initialized = false;
 
-  AppTextSize _textSize = AppTextSize.small;
+  AppTextSize _textSize = AppTextSize.defaultSize;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;

@@ -57,10 +57,12 @@ final class SignInFailure extends SignInOutcome {
   final String message;
 }
 
-/// High-level launch gate state enforcing Consent -> Google sign-in -> Today.
+/// High-level launch gate state enforcing Consent -> Google sign-in -> Today
+/// and freezing access when a deletion request is pending.
 enum AuthGateStatus {
   loading,
   policyLoadError,
+  deletionPending,
   needsConsent,
   needsSignIn,
   ready,

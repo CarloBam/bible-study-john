@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_consent_test.dart';
 import 'local_settings_test.dart';
+import 'study_progress_test.dart';
 
 class _LocalFileAssetBundle extends CachingAssetBundle {
   _LocalFileAssetBundle()
@@ -52,9 +53,19 @@ void main() {
       final settings = LocalSettingsController(
         reminderService: reminderService,
       );
-      final progress = LocalStudyProgressController.m1Development();
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-a',
+        clock: clock,
+      );
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -172,9 +183,27 @@ void main() {
       final settings = LocalSettingsController(
         reminderService: reminderService,
       );
-      final progress = LocalStudyProgressController.m1Development();
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-a',
+        clock: clock,
+      );
+      // Account B is in the same group with 0 completions.
+      membershipRepo.members['uid-b'] = const MemberProgressRecord(
+        uid: 'uid-b',
+        groupId: 'pilot-1',
+        joinCode: 'valid-secret',
+        priorDoneAt: [],
+        lastDoneAt: null,
+      );
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -193,7 +222,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Account A completes Day 2 (progress becomes 2) and enables reminder.
-      progress.markStudyDone(2);
+      await progress.markStudyDone(2);
       await tester.pumpAndSettle();
       expect(progress.completedCount, 2);
 
@@ -214,8 +243,8 @@ void main() {
       await tester.tap(signOutButton);
       await tester.pumpAndSettle();
 
-      // Progress reset, reminders cancelled & disabled, back on unticked Consent!
-      expect(progress.completedCount, 1);
+      // Progress cleared, reminders cancelled & disabled, back on unticked Consent!
+      expect(progress.completedCount, 0);
       expect(settings.reminderEnabled, isFalse);
       expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
       expect(find.text('Before you sign in'), findsOneWidget);
@@ -225,7 +254,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
 
-      // Account B agrees & signs in -> starts cleanly on Today with reminders off.
+      // Account B agrees & signs in -> starts cleanly on Today with Day 1 and reminders off.
       await tester.ensureVisible(find.byKey(const Key('consent_checkbox')));
       await tester.tap(find.byKey(const Key('consent_checkbox')));
       await tester.pumpAndSettle();
@@ -237,7 +266,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Group day 3 of 25'), findsOneWidget);
-      expect(find.text('Day 2 of 25'), findsOneWidget);
+      expect(find.text('Day 1 of 25'), findsOneWidget);
       expect(settings.reminderEnabled, isFalse);
       expect(consentRepo.records['uid-b']?.policyVersion, '1.0');
     },
@@ -260,9 +289,19 @@ void main() {
       final settings = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
       );
-      final progress = LocalStudyProgressController.m1Development();
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-a',
+        clock: clock,
+      );
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
 
       await tester.pumpWidget(
         BibleStudyApp(
@@ -308,9 +347,19 @@ void main() {
       final settings = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
       );
-      final progress = LocalStudyProgressController.m1Development();
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-a',
+        clock: clock,
+      );
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
 
       await tester.pumpWidget(
         MediaQuery(

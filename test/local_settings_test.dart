@@ -92,39 +92,38 @@ void main() {
   });
 
   group('AppTextSize', () {
-    test(
-      'has 4 strictly increasing levels with body >= 18 and reading >= 20',
-      () {
-        expect(AppTextSize.values.length, 4);
-        expect(AppTextSize.values.map((e) => e.label).toList(), [
-          'Small',
-          'Medium',
-          'Large',
-          'Extra large',
-        ]);
+    test('has 5 strictly increasing levels with Extra small 16/18 and Medium default', () {
+      expect(AppTextSize.values.length, 5);
+      expect(AppTextSize.values.map((e) => e.label).toList(), [
+        'Extra small',
+        'Small',
+        'Medium',
+        'Large',
+        'Extra large',
+      ]);
 
-        expect(AppTextSize.small.bodyFontSize, greaterThanOrEqualTo(18.0));
-        expect(AppTextSize.small.readingFontSize, greaterThanOrEqualTo(20.0));
+      expect(AppTextSize.extraSmall.bodyFontSize, 16.0);
+      expect(AppTextSize.extraSmall.readingFontSize, 18.0);
+      expect(AppTextSize.small.bodyFontSize, 18.0);
+      expect(AppTextSize.small.readingFontSize, 20.0);
+      expect(AppTextSize.defaultSize, AppTextSize.medium);
 
-        for (var i = 1; i < AppTextSize.values.length; i++) {
-          expect(
-            AppTextSize.values[i].bodyFontSize,
-            greaterThan(AppTextSize.values[i - 1].bodyFontSize),
-          );
-          expect(
-            AppTextSize.values[i].readingFontSize,
-            greaterThan(AppTextSize.values[i - 1].readingFontSize),
-          );
-        }
-
+      for (var i = 1; i < AppTextSize.values.length; i++) {
         expect(
-          AppTextSize.fromStorageKey('extraLarge'),
-          AppTextSize.extraLarge,
+          AppTextSize.values[i].bodyFontSize,
+          greaterThan(AppTextSize.values[i - 1].bodyFontSize),
         );
-        expect(AppTextSize.fromStorageKey('unknown'), AppTextSize.small);
-        expect(AppTextSize.fromStorageKey(null), AppTextSize.small);
-      },
-    );
+        expect(
+          AppTextSize.values[i].readingFontSize,
+          greaterThan(AppTextSize.values[i - 1].readingFontSize),
+        );
+      }
+
+      expect(AppTextSize.fromStorageKey('extraSmall'), AppTextSize.extraSmall);
+      expect(AppTextSize.fromStorageKey('extraLarge'), AppTextSize.extraLarge);
+      expect(AppTextSize.fromStorageKey('unknown'), AppTextSize.medium);
+      expect(AppTextSize.fromStorageKey(null), AppTextSize.medium);
+    });
   });
 
   group('computeReminderOccurrences', () {
@@ -184,19 +183,19 @@ void main() {
       addTearDown(first.dispose);
 
       await first.initialize(onReminderTap: () {}, remainingActiveDays: 42);
-      expect(first.textSize, AppTextSize.small);
+      expect(first.textSize, AppTextSize.medium);
       expect(first.reminderEnabled, isFalse);
       expect(first.reminderTime, const ReminderTime(hour: 7, minute: 0));
 
-      await first.setTextSize(AppTextSize.large);
-      expect(first.textSize, AppTextSize.large);
+      await first.setTextSize(AppTextSize.extraSmall);
+      expect(first.textSize, AppTextSize.extraSmall);
 
       final restored = LocalSettingsController(
         reminderService: FakeReminderService(),
       );
       addTearDown(restored.dispose);
       await restored.initialize(onReminderTap: () {}, remainingActiveDays: 42);
-      expect(restored.textSize, AppTextSize.large);
+      expect(restored.textSize, AppTextSize.extraSmall);
     });
 
     test(

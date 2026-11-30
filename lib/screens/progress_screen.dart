@@ -15,7 +15,7 @@ class ProgressScreen extends StatelessWidget {
   });
 
   final List<Study> studies;
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final ValueChanged<Study> onOpenStudy;
 
   void _handleTileTap(BuildContext context, Study study) {
@@ -132,12 +132,16 @@ class ProgressScreen extends StatelessWidget {
 class _ProgressHeader extends StatelessWidget {
   const _ProgressHeader({required this.progressController});
 
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final next = progressController.nextStudyNumber;
+    final streak = progressController.streak;
+    final streakLabel = streak.currentStreak == 1
+        ? '1 day'
+        : '${streak.currentStreak} days';
 
     final String groupLine;
     if (progressController.isBeforeStart) {
@@ -177,7 +181,7 @@ class _ProgressHeader extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${progressController.completedCount} of ${progressController.totalStudies} completed',
+              '${progressController.completedCount} of ${progressController.totalStudies} completed · Streak: $streakLabel',
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -204,7 +208,7 @@ class _TwoColumnTileList extends StatelessWidget {
   });
 
   final List<Study> studies;
-  final LocalStudyProgressController progressController;
+  final StudyProgressController progressController;
   final ValueChanged<Study> onTap;
 
   @override
