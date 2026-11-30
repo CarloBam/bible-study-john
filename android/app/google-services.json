@@ -7,31 +7,25 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1010423308502:android:30cf7402f4badb7a5e6977",
-        "android_client_info": {
-          "package_name": "com.example.bible_study"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyAbBJs3HWb8kHMjPPzZUt3wCYRR-UkEYgI"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
         "mobilesdk_app_id": "1:1010423308502:android:ab401bbd113c973d5e6977",
         "android_client_info": {
           "package_name": "com.kovalabs.bible_study"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1010423308502-39nfuov2qtrvr6m4hcdvm1q1f399s6kd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kovalabs.bible_study",
+            "certificate_hash": "a6977b95c1bec4bf42b849ab951fcfabb17ccd91"
+          }
+        },
+        {
+          "client_id": "1010423308502-ocjhh037o57mijb54tuqnkk4gb3dfudm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAbBJs3HWb8kHMjPPzZUt3wCYRR-UkEYgI"
@@ -39,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1010423308502-ocjhh037o57mijb54tuqnkk4gb3dfudm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
