@@ -111,11 +111,11 @@ void main() {
       expect(find.byType(EditableText), findsNothing);
 
       // Verify exact Study section order:
-      // Read -> Pray -> Intro -> What does it say? -> What does it mean?
+      // Pray -> Read -> Intro -> What does it say? -> What does it mean?
       // -> So what? (both questions) -> Mark as done.
+      final prayY = tester.getTopLeft(find.text('Pray')).dy;
       final readY = tester.getTopLeft(find.text('Read')).dy;
       final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
-      final prayY = tester.getTopLeft(find.text('Pray')).dy;
       final introY = tester.getTopLeft(find.text('Intro')).dy;
       final sayY = tester.getTopLeft(find.text('What does it say?')).dy;
       final meanY = tester.getTopLeft(find.text('What does it mean?')).dy;
@@ -127,9 +127,9 @@ void main() {
           .getTopLeft(find.text('What should you do with your own sin?'))
           .dy;
 
+      expect(prayY, lessThan(readY));
       expect(readY, lessThan(esvButtonY));
-      expect(esvButtonY, lessThan(prayY));
-      expect(prayY, lessThan(introY));
+      expect(esvButtonY, lessThan(introY));
       expect(introY, lessThan(sayY));
       expect(sayY, lessThan(meanY));
       expect(meanY, lessThan(soWhatY));
@@ -154,6 +154,8 @@ void main() {
 
       // Retry succeeds and clears error.
       shouldSucceed = true;
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
 
@@ -259,7 +261,7 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Study questions by [church name], used with permission.'),
+        find.text("Study questions by St Luke's, used with permission."),
         findsOneWidget,
       );
     },

@@ -24,7 +24,7 @@ class SettingsScreen extends StatefulWidget {
   timePickerBuilder;
 
   static const String sourceCredit =
-      'Study questions by [church name], used with permission.';
+      "Study questions by St Luke's, used with permission.";
 
   static const String previewSentence =
       'The Word became flesh and made his dwelling among us — adjust the size until reading feels comfortable.';
@@ -186,6 +186,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onToggle: _handleReminderToggle,
                   onChangeTime: _handleChangeTime,
                   onOpenNotificationSettings: settings.openNotificationSettings,
+                  onOpenAppSettings: settings.openAppSettings,
                 ),
               ],
               const SizedBox(height: 16),
@@ -415,6 +416,7 @@ class _DailyReminderSection extends StatelessWidget {
     required this.onToggle,
     required this.onChangeTime,
     required this.onOpenNotificationSettings,
+    required this.onOpenAppSettings,
   });
 
   final bool enabled;
@@ -424,6 +426,7 @@ class _DailyReminderSection extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final VoidCallback onChangeTime;
   final VoidCallback onOpenNotificationSettings;
+  final VoidCallback onOpenAppSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -495,6 +498,34 @@ class _DailyReminderSection extends StatelessWidget {
                       onPressed: busy ? null : onChangeTime,
                       icon: const Icon(Icons.schedule),
                       label: const Text('Change time'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('xiaomi_battery_guidance_notice'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.subtleBorder, width: 1.5),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'On Xiaomi phones, turn on Autostart and set Battery saver to "No restrictions" so reminders can arrive.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppTheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const Key('open_app_settings_button'),
+                      onPressed: onOpenAppSettings,
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Open app settings'),
                     ),
                   ],
                 ),

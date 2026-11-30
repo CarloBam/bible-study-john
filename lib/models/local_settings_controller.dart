@@ -184,6 +184,10 @@ class LocalSettingsController extends ChangeNotifier {
     return _reminderService.openNotificationSettings();
   }
 
+  Future<void> openAppSettings() {
+    return _reminderService.openAppSettings();
+  }
+
   /// Cancels all reminders and clears reminder enabled state (used on sign out
   /// or account deletion in later milestones).
   Future<void> cancelAllReminders() async {

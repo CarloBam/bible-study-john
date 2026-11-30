@@ -27,6 +27,7 @@ class FakeReminderService implements ReminderService {
   int requestPermissionCalls = 0;
   int cancelCalls = 0;
   int openSettingsCalls = 0;
+  int openAppSettingsCalls = 0;
   final List<({ReminderTime time, int remainingActiveDays})> scheduledCalls =
       [];
 
@@ -57,6 +58,11 @@ class FakeReminderService implements ReminderService {
   @override
   Future<void> openNotificationSettings() async {
     openSettingsCalls++;
+  }
+
+  @override
+  Future<void> openAppSettings() async {
+    openAppSettingsCalls++;
   }
 
   @override

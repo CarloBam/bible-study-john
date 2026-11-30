@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
@@ -83,6 +84,10 @@ abstract interface class ReminderService {
 
   Future<void> openNotificationSettings();
 
+  /// Opens this app's Android App Info screen (where Autostart and Battery
+  /// saver settings live on Xiaomi/HyperOS and similar devices).
+  Future<void> openAppSettings();
+
   Future<String> getCurrentTimeZone();
 
   /// Replaces any previously scheduled reminders with a bounded series of
@@ -107,6 +112,9 @@ class AndroidLocalReminderService implements ReminderService {
   static const String channelDescription =
       'Daily reminder to read your John: 25 Days study';
   static const String openTodayPayload = 'open_today';
+  static const MethodChannel _appSettingsChannel = MethodChannel(
+    'com.kovalabs.bible_study/app_settings',
+  );
 
   static const int baseNotificationId = 1000;
   static const int maxScheduledDays = 30;
@@ -193,6 +201,18 @@ class AndroidLocalReminderService implements ReminderService {
   }
 
   @override
+  Future<void> openAppSettings() async {
+    if (!isSupported) {
+      return;
+    }
+    try {
+      await _appSettingsChannel.invokeMethod<bool>('openAppSettings');
+    } catch (_) {
+      await openNotificationSettings();
+    }
+  }
+
+  @override
   Future<String> getCurrentTimeZone() async {
     if (!isSupported) {
       return 'Africa/Johannesburg';
@@ -245,8 +265,8 @@ class AndroidLocalReminderService implements ReminderService {
         channelId,
         channelName,
         channelDescription: channelDescription,
-        importance: Importance.defaultImportance,
-        priority: Priority.defaultPriority,
+        importance: Importance.high,
+        priority: Priority.high,
       ),
     );
 

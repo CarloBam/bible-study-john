@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/passage_reader.dart';
 
 /// Displays a single Gospel of John study in the required order:
-/// Read, Pray, Intro, What does it say?, What does it mean?, So what? (both
+/// Pray, Read, Intro, What does it say?, What does it mean?, So what? (both
 /// questions), and Mark as done.
 class StudyScreen extends StatefulWidget {
   const StudyScreen({
@@ -112,20 +112,20 @@ class _StudyScreenState extends State<StudyScreen> {
                   ],
                   const SizedBox(height: 20),
 
-                  // 1. Read
-                  PassageReaderSection(
-                    passage: widget.study.passage,
-                    adapter: widget.passageReaderAdapter,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 2. Pray
+                  // 1. Pray
                   _StudySectionCard(
                     heading: 'Pray',
                     body: Text(
                       'Before you begin, ask God to help you understand this passage and respond to Jesus with faith and obedience.',
                       style: readingStyle,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 2. Read
+                  PassageReaderSection(
+                    passage: widget.study.passage,
+                    adapter: widget.passageReaderAdapter,
                   ),
                   const SizedBox(height: 16),
 

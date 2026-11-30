@@ -220,6 +220,22 @@ void main() {
         const ReminderTime(hour: 6, minute: 15),
       );
 
+      // Xiaomi Autostart / Battery saver guidance + Open app settings button.
+      expect(
+        find.byKey(const Key('xiaomi_battery_guidance_notice')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Autostart'), findsOneWidget);
+      expect(find.textContaining('No restrictions'), findsOneWidget);
+      final openAppSettingsButton = find.byKey(
+        const Key('open_app_settings_button'),
+      );
+      await tester.scrollUntilVisible(openAppSettingsButton, 200);
+      await tester.pumpAndSettle();
+      await tester.tap(openAppSettingsButton);
+      await tester.pumpAndSettle();
+      expect(service.openAppSettingsCalls, 1);
+
       // Tapping notification while on Settings routes back to Today.
       service.simulateNotificationTap();
       await tester.pumpAndSettle();
@@ -279,6 +295,7 @@ void main() {
 
       SharedPreferences.setMockInitialValues({
         LocalSettingsController.textSizeKey: AppTextSize.extraLarge.storageKey,
+        LocalSettingsController.reminderEnabledKey: true,
       });
 
       final service = FakeReminderService(supported: true);
