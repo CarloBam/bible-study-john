@@ -5,7 +5,9 @@ import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/services/pending_completion_store.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -315,6 +317,137 @@ void main() {
         find.text('0 people from your group studied today'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'Offline completion shows saved-on-phone SnackBar, updates Today, surfaces permission-denied sync notice with Try again, and clears pending on account deletion',
+    (WidgetTester tester) async {
+      const account = AuthUser(
+        uid: 'uid-offline-ui',
+        displayName: 'Offline Member',
+        email: 'offline@example.com',
+      );
+      final authService = FakeAuthService(user: account);
+      final consentRepo = FakeConsentRepository(
+        policyVersion: '1.0',
+        initialRecords: {
+          'uid-offline-ui': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 3),
+          ),
+        },
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-offline-ui',
+        completedCount: 1,
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: false);
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
+      addTearDown(connectivity.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open Day 2 and mark done while offline.
+      await tester.ensureVisible(
+        find.byKey(const Key('start_today_study_button')),
+      );
+      await tester.tap(find.byKey(const Key('start_today_study_button')));
+      await tester.pumpAndSettle();
+      await _revealAllGuidedStudySteps(tester);
+      final markDone = find.byKey(const Key('mark_as_done_button'));
+      await tester.scrollUntilVisible(markDone, 300);
+      await tester.tap(markDone);
+      await tester.pumpAndSettle();
+
+      // Offline confirmation SnackBar shown and Today updates immediately to Day 3.
+      expect(
+        find.text("Saved on this phone. It will sync when you're back online."),
+        findsOneWidget,
+      );
+      expect(find.text('Day 3 of 25'), findsOneWidget);
+      expect(find.text('2 of 25 studies completed'), findsOneWidget);
+      expect(find.byKey(const Key('today_sync_error_notice')), findsNothing);
+
+      // Connectivity returns, but Firestore rejects sync with permission-denied.
+      membershipRepo.completeError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'Rejected by rules',
+      );
+      connectivity.setOnline(true);
+      await tester.pumpAndSettle();
+
+      // Today shows compact sync-error notice with Try again and Settings feedback hint.
+      expect(find.byKey(const Key('today_sync_error_notice')), findsOneWidget);
+      expect(find.text("Some progress couldn't sync"), findsOneWidget);
+      expect(
+        find.textContaining('send feedback from Settings'),
+        findsOneWidget,
+      );
+      final retryButton = find.byKey(const Key('today_sync_retry_button'));
+      expect(retryButton, findsOneWidget);
+      expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+
+      // Clear server error and tap Try again -> sync succeeds and notice disappears!
+      membershipRepo.completeError = null;
+      await tester.ensureVisible(retryButton);
+      await tester.tap(retryButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('today_sync_error_notice')), findsNothing);
+      expect(membershipRepo.members['uid-offline-ui']?.completedCount, 2);
+
+      // Queue Day 3 offline, then request account deletion from Settings ->
+      // verifies pending completions for uid-offline-ui are cleared from SharedPreferences!
+      connectivity.setOnline(false, emit: false);
+      expect(await progress.markStudyDone(3), MarkStudyDoneResult.savedOffline);
+      final store = PendingCompletionStore();
+      expect(
+        (await store.loadForUid('uid-offline-ui')).map((p) => p.studyNumber),
+        [3],
+      );
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      final deleteButton = find.byKey(
+        const Key('settings_delete_account_button'),
+      );
+      await tester.scrollUntilVisible(deleteButton, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_delete_account_button')));
+      await tester.pumpAndSettle();
+
+      expect(await store.loadForUid('uid-offline-ui'), isEmpty);
+      expect(progress.pendingCompletions, isEmpty);
     },
   );
 }

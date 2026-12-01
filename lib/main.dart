@@ -113,6 +113,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           consentRepository:
               widget.consentRepository ?? FirestoreConsentRepository(),
           onAccountCleared: _clearAccountState,
+          onAccountDeleted: _progressController.clearPendingCompletionsForUser,
         );
     _lastAuthStatus = _authConsentController.status;
     _authConsentController.addListener(_handleAuthStatusChanged);
@@ -123,7 +124,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     _feedbackRepository =
         widget.feedbackRepository ?? FirestoreFeedbackRepository();
     _openTodaySignal = ValueNotifier<int>(0);
-    _lifecycleListener = AppLifecycleListener(onResume: _handleAppResumed);
+    _lifecycleListener = AppLifecycleListener(
+      onResume: _handleAppResumed,
+      onPause: _handleAppPaused,
+    );
     _studiesFuture = widget.studyRepository.loadStudies();
 
     unawaited(_bootstrap());
@@ -189,13 +193,17 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   }
 
   void _handleAppResumed() {
-    _progressController.refreshForCurrentDate();
+    _progressController.onAppResumed();
     unawaited(
       _settingsController.refreshOnResume(
         remainingActiveDays: _progressController.remainingActiveDays,
       ),
     );
     unawaited(_authConsentController.recheckPolicyOnResume());
+  }
+
+  void _handleAppPaused() {
+    _progressController.onAppPaused();
   }
 
   @override

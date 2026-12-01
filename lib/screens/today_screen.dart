@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/study.dart';
@@ -67,6 +69,10 @@ class TodayScreen extends StatelessWidget {
                 greeting: greeting,
                 progressController: progressController,
               ),
+              if (progressController.hasSyncError) ...[
+                const SizedBox(height: 12),
+                _SyncErrorNotice(progressController: progressController),
+              ],
               const SizedBox(height: 12),
               switch (state) {
                 StudyJourneyState.beforeStart => _StateCard(
@@ -592,6 +598,89 @@ class _EncouragingLineCard extends StatelessWidget {
                 color: palette.secondaryInk,
                 fontStyle: FontStyle.italic,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncErrorNotice extends StatelessWidget {
+  const _SyncErrorNotice({required this.progressController});
+
+  final StudyProgressController progressController;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    final isSyncing = progressController.isSyncing;
+
+    return Container(
+      key: const Key('today_sync_error_notice'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: palette.error.withValues(alpha: 0.45),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.sync_problem_outlined,
+                    size: 22,
+                    color: palette.onErrorContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Some progress couldn't sync",
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: palette.onErrorContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'If this keeps happening, please send feedback from Settings.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: palette.onErrorContainer,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              key: const Key('today_sync_retry_button'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: palette.onErrorContainer,
+                side: BorderSide(color: palette.onErrorContainer),
+              ),
+              onPressed: isSyncing
+                  ? null
+                  : () => unawaited(progressController.retryBlockedSync()),
+              child: Text(isSyncing ? 'Trying again…' : 'Try again'),
             ),
           ),
         ],

@@ -14,6 +14,7 @@ class AuthConsentController extends ChangeNotifier {
     required this.authService,
     required this.consentRepository,
     this.onAccountCleared,
+    this.onAccountDeleted,
     Future<SharedPreferences> Function()? preferencesLoader,
   }) : _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
 
@@ -22,6 +23,7 @@ class AuthConsentController extends ChangeNotifier {
   final AuthService authService;
   final ConsentRepository consentRepository;
   final Future<void> Function()? onAccountCleared;
+  final Future<void> Function(String uid)? onAccountDeleted;
   final Future<SharedPreferences> Function() _preferencesLoader;
 
   SharedPreferences? _prefs;
@@ -85,6 +87,7 @@ class AuthConsentController extends ChangeNotifier {
       await _enforceAccountIsolation(user.uid);
 
       if (await consentRepository.hasDeletionRequest(user.uid)) {
+        await onAccountDeleted?.call(user.uid);
         await onAccountCleared?.call();
         _status = AuthGateStatus.deletionPending;
         notifyListeners();
@@ -130,6 +133,7 @@ class AuthConsentController extends ChangeNotifier {
     notifyListeners();
     try {
       if (await consentRepository.hasDeletionRequest(user.uid)) {
+        await onAccountDeleted?.call(user.uid);
         await onAccountCleared?.call();
         _status = AuthGateStatus.deletionPending;
         return;
@@ -206,6 +210,7 @@ class AuthConsentController extends ChangeNotifier {
           // If a deletion request already exists for this account, freeze
           // access immediately without writing consent.
           if (await consentRepository.hasDeletionRequest(user.uid)) {
+            await onAccountDeleted?.call(user.uid);
             await onAccountCleared?.call();
             _storedPolicyVersion = null;
             _status = AuthGateStatus.deletionPending;
@@ -269,6 +274,7 @@ class AuthConsentController extends ChangeNotifier {
       _storedPolicyVersion = null;
       _currentUser = null;
 
+      await onAccountDeleted?.call(user.uid);
       await onAccountCleared?.call();
       final prefs = await _getPrefs();
       await prefs.remove(lastSignedInUidKey);
@@ -296,6 +302,7 @@ class AuthConsentController extends ChangeNotifier {
 
     try {
       if (await consentRepository.hasDeletionRequest(_currentUser!.uid)) {
+        await onAccountDeleted?.call(_currentUser!.uid);
         await onAccountCleared?.call();
         _status = AuthGateStatus.deletionPending;
         notifyListeners();

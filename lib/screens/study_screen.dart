@@ -137,6 +137,17 @@ class _StudyScreenState extends State<StudyScreen> {
             ),
           );
         Navigator.of(context).pop();
+      case MarkStudyDoneResult.savedOffline:
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                "Saved on this phone. It will sync when you're back online.",
+              ),
+            ),
+          );
+        Navigator.of(context).pop();
       case MarkStudyDoneResult.alreadyCompleted:
         messenger
           ..hideCurrentSnackBar()

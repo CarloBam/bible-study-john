@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../services/connectivity_monitor.dart';
 import '../services/membership_repository.dart';
+import '../services/pending_completion_store.dart';
 
 /// Tile state for each of the 25 studies on the Progress screen.
 enum StudyTileStatus { done, today, missed, locked }
@@ -17,6 +19,7 @@ enum MembershipLoadStatus { signedOut, loading, needsGroup, ready, error }
 /// Result of attempting to save a study completion to Firestore.
 enum MarkStudyDoneResult {
   completed,
+  savedOffline,
   alreadyCompleted,
   notAllowed,
   networkError,
@@ -353,15 +356,20 @@ class StudyGroupSchedule {
   }
 }
 
-/// Firestore-backed membership, progress, daily unlock, and streak controller
-/// for Milestone M4.
+/// Firestore-backed membership, progress, daily unlock, streak, and
+/// offline-tolerant completion sync controller.
 class StudyProgressController extends ChangeNotifier {
   StudyProgressController({
     required this.repository,
     this.clock = const SystemCapeTownClock(),
     this.totalStudies = 25,
     this.scheduleMidnightTimer = true,
-  });
+    this.scheduleSyncTimer = true,
+    this.syncInterval = const Duration(seconds: 60),
+    PendingCompletionStore? pendingStore,
+    ConnectivityMonitor? connectivityMonitor,
+  }) : pendingStore = pendingStore ?? PendingCompletionStore(),
+       connectivityMonitor = connectivityMonitor ?? ConnectivityPlusMonitor();
 
   static const String genericInviteError =
       "We couldn't join with that code. Check that you pasted the full invite code and that it hasn't expired.";
@@ -370,6 +378,10 @@ class StudyProgressController extends ChangeNotifier {
   final StudyClock clock;
   final int totalStudies;
   final bool scheduleMidnightTimer;
+  final bool scheduleSyncTimer;
+  final Duration syncInterval;
+  final PendingCompletionStore pendingStore;
+  final ConnectivityMonitor connectivityMonitor;
 
   MembershipLoadStatus _status = MembershipLoadStatus.signedOut;
   String? _activeUid;
@@ -378,9 +390,16 @@ class StudyProgressController extends ChangeNotifier {
   StudyGroupSchedule? _schedule;
   StreamSubscription<MemberProgressRecord?>? _memberSubscription;
   StreamSubscription<DailyGroupCountState>? _dailyCountSubscription;
+  StreamSubscription<bool>? _connectivitySubscription;
   String? _activeDailyCountKey;
   DailyGroupCountState _dailyGroupCount = const DailyGroupCountState.loading();
   Timer? _midnightTimer;
+  Timer? _syncTimer;
+
+  List<PendingCompletion> _pendingCompletions = const [];
+  Future<void>? _activeSyncFuture;
+  bool _isSyncing = false;
+  bool _isAppInForeground = true;
 
   bool _isBusy = false;
   String? _errorMessage;
@@ -388,6 +407,7 @@ class StudyProgressController extends ChangeNotifier {
 
   MembershipLoadStatus get status => _status;
   bool get isBusy => _isBusy;
+  bool get isSyncing => _isSyncing;
   String? get errorMessage => _errorMessage;
   String? get joinErrorMessage => _joinErrorMessage;
   MemberProgressRecord? get member => _member;
@@ -396,12 +416,54 @@ class StudyProgressController extends ChangeNotifier {
   DailyGroupCountState get dailyGroupCount => _dailyGroupCount;
   String? get activeDailyCountKey => _activeDailyCountKey;
 
+  List<PendingCompletion> get pendingCompletions =>
+      List<PendingCompletion>.unmodifiable(_pendingCompletions);
+
+  List<PendingCompletion> get _effectivePendingCompletions {
+    final serverCount = _member?.completedCount ?? 0;
+    return _pendingCompletions
+        .where((item) => item.studyNumber > serverCount)
+        .toList(growable: false);
+  }
+
+  /// True when at least one pending completion has not yet been synced to
+  /// Firestore.
+  bool get hasPendingCompletions => _effectivePendingCompletions.isNotEmpty;
+
+  /// True when a pending completion failed with a non-network error (such as
+  /// `permission-denied`) and stopped retrying automatically.
+  bool get hasSyncError =>
+      _effectivePendingCompletions.any((item) => item.syncBlocked);
+
+  bool get _hasRetryablePendingItems {
+    final effective = _effectivePendingCompletions;
+    if (effective.isEmpty) {
+      return false;
+    }
+    // Sync runs strictly in ascending study order; if the earliest pending
+    // item is blocked by a non-network error, wait for a manual "Try again".
+    return !effective.first.syncBlocked;
+  }
+
   DateTime get today => clock.todayCapeTown();
 
-  int get completedCount => _member?.completedCount ?? 0;
+  int get completedCount {
+    final serverCount = _member?.completedCount ?? 0;
+    final total = serverCount + _effectivePendingCompletions.length;
+    return total > totalStudies ? totalStudies : total;
+  }
 
-  List<DateTime> get completionInstants =>
-      _member?.completionInstants ?? const [];
+  List<DateTime> get completionInstants {
+    final serverInstants = _member?.completionInstants ?? const <DateTime>[];
+    final effectivePending = _effectivePendingCompletions;
+    if (effectivePending.isEmpty) {
+      return serverInstants;
+    }
+    return List<DateTime>.unmodifiable([
+      ...serverInstants,
+      for (final item in effectivePending) item.completedAtUtc,
+    ]);
+  }
 
   StreakCalculation get streak => calculateCapeTownStreak(
     completionInstants: completionInstants,
@@ -476,7 +538,7 @@ class StudyProgressController extends ChangeNotifier {
 
   StudyTileStatus statusForStudy(int studyNumber) {
     assert(studyNumber >= 1 && studyNumber <= totalStudies);
-    if (studyNumber <= completedCount) {
+    if (isCompleted(studyNumber)) {
       return StudyTileStatus.done;
     }
     if (isBeforeStart || studyNumber > unlockedCount) {
@@ -488,19 +550,30 @@ class StudyProgressController extends ChangeNotifier {
     return StudyTileStatus.missed;
   }
 
-  bool isCompleted(int studyNumber) => studyNumber <= completedCount;
+  bool isCompleted(int studyNumber) {
+    if (studyNumber <= (_member?.completedCount ?? 0)) {
+      return true;
+    }
+    return _pendingCompletions.any((item) => item.studyNumber == studyNumber);
+  }
 
   /// Only the member's earliest incomplete unlocked study can be marked done.
   bool canMarkDone(int studyNumber) => nextStudyNumber == studyNumber;
 
-  /// Loads the signed-in user's `members/{uid}` and `groups/{gid}` documents
-  /// and begins listening for progress updates.
+  static bool _isNetworkFirebaseError(FirebaseException e) {
+    return e.code == 'unavailable' || e.code == 'deadline-exceeded';
+  }
+
+  /// Loads the signed-in user's `members/{uid}` and `groups/{gid}` documents,
+  /// restores any locally queued completions for [uid], and begins listening
+  /// for progress and connectivity updates.
   Future<void> loadForUser(String uid) async {
     await _cancelSubscriptionAndTimer();
     _activeUid = uid;
     _member = null;
     _group = null;
     _schedule = null;
+    _pendingCompletions = const [];
     _activeDailyCountKey = null;
     _dailyGroupCount = const DailyGroupCountState.loading();
     _errorMessage = null;
@@ -509,6 +582,12 @@ class StudyProgressController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final pending = await pendingStore.loadForUid(uid);
+      if (_activeUid != uid) {
+        return;
+      }
+      _pendingCompletions = pending;
+
       final member = await repository.fetchMember(uid);
       if (_activeUid != uid) {
         return;
@@ -583,6 +662,11 @@ class StudyProgressController extends ChangeNotifier {
 
   /// Saves completion of the specifically displayed [studyNumber] once via
   /// Firestore transaction using `FieldValue.serverTimestamp()`.
+  ///
+  /// When offline or when Firestore fails with a transient network error
+  /// (`unavailable` or `deadline-exceeded`), saves a pending completion in
+  /// `SharedPreferences` keyed by `uid` and returns
+  /// [MarkStudyDoneResult.savedOffline].
   Future<MarkStudyDoneResult> markStudyDone(int studyNumber) async {
     final uid = _activeUid;
     if (uid == null) {
@@ -609,6 +693,55 @@ class StudyProgressController extends ChangeNotifier {
     _isBusy = true;
     notifyListeners();
     try {
+      // Wait for any in-flight sync pass so we never run concurrent Firestore
+      // transactions against members/{uid}.
+      final inFlight = _activeSyncFuture;
+      if (inFlight != null) {
+        await inFlight;
+        if (_activeUid != uid) {
+          return MarkStudyDoneResult.notAllowed;
+        }
+        if (isCompleted(studyNumber)) {
+          return MarkStudyDoneResult.alreadyCompleted;
+        }
+      }
+
+      final hasConnectivity = await connectivityMonitor.hasConnectivity();
+      if (_activeUid != uid) {
+        return MarkStudyDoneResult.notAllowed;
+      }
+      if (!hasConnectivity) {
+        debugPrint('[markStudyDone] study=$studyNumber path=offline_queued');
+        return await _queuePendingCompletion(uid, studyNumber);
+      }
+
+      // If earlier studies are still waiting in the offline queue, sync them
+      // first so Firestore receives completions in ascending study order.
+      final hasEarlierPending = _effectivePendingCompletions.any(
+        (item) => item.studyNumber < studyNumber,
+      );
+      if (hasEarlierPending) {
+        await _runSyncPass(uid: uid, includeBlocked: false);
+        if (_activeUid != uid) {
+          return MarkStudyDoneResult.notAllowed;
+        }
+        final remainingEarlier = _effectivePendingCompletions
+            .where((item) => item.studyNumber < studyNumber)
+            .toList(growable: false);
+        if (remainingEarlier.isNotEmpty) {
+          if (!remainingEarlier.first.syncBlocked) {
+            debugPrint(
+              '[markStudyDone] study=$studyNumber path=queued_behind_pending',
+            );
+            return await _queuePendingCompletion(uid, studyNumber);
+          }
+          debugPrint(
+            '[markStudyDone] study=$studyNumber path=blocked_by_earlier_sync_error',
+          );
+          return MarkStudyDoneResult.failed;
+        }
+      }
+
       final result = await repository.completeStudy(
         uid: uid,
         studyNumber: studyNumber,
@@ -623,9 +756,14 @@ class StudyProgressController extends ChangeNotifier {
 
       // Refresh member record immediately so UI reflects the server timestamp
       // even before the snapshot stream delivers the echo.
-      final updated = await repository.fetchMember(uid);
-      if (_activeUid == uid && updated != null) {
-        _member = updated;
+      try {
+        final updated = await repository.fetchMember(uid);
+        if (_activeUid == uid && updated != null) {
+          _member = updated;
+          await _pruneSyncedPending(uid, updated.completedCount);
+        }
+      } catch (_) {
+        // Transaction already succeeded; the member snapshot stream will catch up.
       }
 
       debugPrint('[markStudyDone] study=$studyNumber path=${result.name}');
@@ -639,8 +777,11 @@ class StudyProgressController extends ChangeNotifier {
         '[markStudyDone] study=$studyNumber path=exception '
         'type=${e.runtimeType} code=${e.code} message=${e.message}',
       );
-      if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
-        return MarkStudyDoneResult.networkError;
+      if (_isNetworkFirebaseError(e)) {
+        if (_activeUid != uid) {
+          return MarkStudyDoneResult.notAllowed;
+        }
+        return await _queuePendingCompletion(uid, studyNumber);
       }
       return MarkStudyDoneResult.failed;
     } catch (e) {
@@ -651,6 +792,57 @@ class StudyProgressController extends ChangeNotifier {
       return MarkStudyDoneResult.failed;
     } finally {
       _isBusy = false;
+      _updateSyncTimer();
+      notifyListeners();
+    }
+  }
+
+  /// Syncs locally queued completions for the active user in ascending study
+  /// order, one at a time, calculating the Cape Town day key at sync time.
+  ///
+  /// When [includeBlocked] is `true` (triggered by the user tapping "Try again"
+  /// on Today), items previously paused after a non-network error are re-tried.
+  Future<void> syncPendingCompletions({bool includeBlocked = false}) async {
+    final uid = _activeUid;
+    if (uid == null || _status != MembershipLoadStatus.ready) {
+      return;
+    }
+    if (_isBusy && !includeBlocked) {
+      return;
+    }
+    final inFlight = _activeSyncFuture;
+    if (inFlight != null) {
+      await inFlight;
+      if (!includeBlocked ||
+          _activeUid != uid ||
+          _status != MembershipLoadStatus.ready) {
+        return;
+      }
+    }
+
+    final future = _runSyncPass(uid: uid, includeBlocked: includeBlocked);
+    _activeSyncFuture = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_activeSyncFuture, future)) {
+        _activeSyncFuture = null;
+      }
+    }
+  }
+
+  /// Manually retries any pending completions that stopped after a non-network
+  /// sync error.
+  Future<void> retryBlockedSync() =>
+      syncPendingCompletions(includeBlocked: true);
+
+  /// Clears all locally persisted pending completions for [uid] (e.g. on
+  /// account deletion).
+  Future<void> clearPendingCompletionsForUser(String uid) async {
+    await pendingStore.clearForUid(uid);
+    if (_activeUid == uid) {
+      _pendingCompletions = const [];
+      _updateSyncTimer();
       notifyListeners();
     }
   }
@@ -674,12 +866,35 @@ class StudyProgressController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Closes active listeners and clears all account-scoped membership and
-  /// progress state on sign out, deletion, or account switch.
+  /// Called when the app returns to the foreground: refreshes Cape Town date /
+  /// counter, re-arms the periodic sync timer, and triggers a sync pass if
+  /// unblocked items are pending.
+  void onAppResumed() {
+    _isAppInForeground = true;
+    refreshForCurrentDate();
+    _updateSyncTimer();
+    if (_status == MembershipLoadStatus.ready && _hasRetryablePendingItems) {
+      unawaited(syncPendingCompletions());
+    }
+  }
+
+  /// Called when the app moves to the background: pauses the 60-second sync
+  /// timer until the app is open again.
+  void onAppPaused() {
+    _isAppInForeground = false;
+    _syncTimer?.cancel();
+    _syncTimer = null;
+  }
+
+  /// Closes active listeners and clears all in-memory account-scoped
+  /// membership, progress, and pending completion state on sign out, deletion,
+  /// or account switch.
   Future<void> clearForSignOut() async {
     _activeUid = null;
     _midnightTimer?.cancel();
     _midnightTimer = null;
+    _syncTimer?.cancel();
+    _syncTimer = null;
     final sub = _memberSubscription;
     _memberSubscription = null;
     if (sub != null) {
@@ -690,16 +905,198 @@ class StudyProgressController extends ChangeNotifier {
     if (dailySub != null) {
       unawaited(dailySub.cancel());
     }
+    final connSub = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (connSub != null) {
+      unawaited(connSub.cancel());
+    }
     _member = null;
     _group = null;
     _schedule = null;
+    _pendingCompletions = const [];
     _activeDailyCountKey = null;
     _dailyGroupCount = const DailyGroupCountState.loading();
     _isBusy = false;
+    _isSyncing = false;
     _errorMessage = null;
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.signedOut;
     notifyListeners();
+  }
+
+  Future<MarkStudyDoneResult> _queuePendingCompletion(
+    String uid,
+    int studyNumber,
+  ) async {
+    final item = PendingCompletion(
+      studyNumber: studyNumber,
+      completedAtUtc: clock.nowUtc(),
+    );
+    final next = <PendingCompletion>[
+      for (final existing in _pendingCompletions)
+        if (existing.studyNumber != studyNumber) existing,
+      item,
+    ]..sort((a, b) => a.studyNumber.compareTo(b.studyNumber));
+
+    try {
+      await pendingStore.saveForUid(uid, next);
+    } catch (e) {
+      debugPrint(
+        '[markStudyDone] study=$studyNumber path=pending_save_failed '
+        'type=${e.runtimeType} message=$e',
+      );
+      return MarkStudyDoneResult.networkError;
+    }
+
+    if (_activeUid != uid) {
+      return MarkStudyDoneResult.notAllowed;
+    }
+    _pendingCompletions = List<PendingCompletion>.unmodifiable(next);
+    _updateSyncTimer();
+    notifyListeners();
+    return MarkStudyDoneResult.savedOffline;
+  }
+
+  Future<void> _runSyncPass({
+    required String uid,
+    required bool includeBlocked,
+  }) async {
+    if (_activeUid != uid || _status != MembershipLoadStatus.ready) {
+      return;
+    }
+
+    if (includeBlocked && _pendingCompletions.any((p) => p.syncBlocked)) {
+      final unblocked = [
+        for (final item in _pendingCompletions)
+          item.copyWith(syncBlocked: false),
+      ];
+      _pendingCompletions = List<PendingCompletion>.unmodifiable(unblocked);
+      await pendingStore.saveForUid(uid, unblocked);
+      if (_activeUid != uid) {
+        return;
+      }
+      notifyListeners();
+    }
+
+    if (!_hasRetryablePendingItems) {
+      _updateSyncTimer();
+      return;
+    }
+
+    final hasConnectivity = await connectivityMonitor.hasConnectivity();
+    if (!hasConnectivity || _activeUid != uid) {
+      _updateSyncTimer();
+      return;
+    }
+
+    _isSyncing = true;
+    notifyListeners();
+    try {
+      while (true) {
+        if (_activeUid != uid || _status != MembershipLoadStatus.ready) {
+          break;
+        }
+        final effective = _effectivePendingCompletions;
+        if (effective.isEmpty || effective.first.syncBlocked) {
+          break;
+        }
+
+        final item = effective.first;
+        final dayKey = formatCapeTownDayKey(today);
+        try {
+          final result = await repository.completeStudy(
+            uid: uid,
+            studyNumber: item.studyNumber,
+            capeTownDayKey: dayKey,
+          );
+          if (_activeUid != uid) {
+            break;
+          }
+
+          debugPrint(
+            '[syncPending] study=${item.studyNumber} dayKey=$dayKey '
+            'result=${result.name}',
+          );
+
+          final remaining = _pendingCompletions
+              .where((p) => p.studyNumber != item.studyNumber)
+              .toList(growable: false);
+          _pendingCompletions = List<PendingCompletion>.unmodifiable(remaining);
+          await pendingStore.saveForUid(uid, remaining);
+
+          try {
+            final updated = await repository.fetchMember(uid);
+            if (_activeUid == uid && updated != null) {
+              _member = updated;
+              await _pruneSyncedPending(uid, updated.completedCount);
+            }
+          } catch (_) {
+            // Sync succeeded; member snapshot stream will catch up.
+          }
+          notifyListeners();
+        } on FirebaseException catch (e) {
+          if (_activeUid != uid) {
+            break;
+          }
+          if (_isNetworkFirebaseError(e)) {
+            debugPrint(
+              '[syncPending] study=${item.studyNumber} path=network_error '
+              'code=${e.code} message=${e.message}',
+            );
+            break;
+          }
+          debugPrint(
+            '[syncPending] study=${item.studyNumber} path=sync_blocked '
+            'type=${e.runtimeType} code=${e.code} message=${e.message}',
+          );
+          await _markPendingItemBlocked(uid, item.studyNumber);
+          break;
+        } catch (e) {
+          if (_activeUid != uid) {
+            break;
+          }
+          debugPrint(
+            '[syncPending] study=${item.studyNumber} path=sync_blocked '
+            'type=${e.runtimeType} message=$e',
+          );
+          await _markPendingItemBlocked(uid, item.studyNumber);
+          break;
+        }
+      }
+    } finally {
+      _isSyncing = false;
+      _updateSyncTimer();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _markPendingItemBlocked(String uid, int studyNumber) async {
+    final updated = [
+      for (final item in _pendingCompletions)
+        if (item.studyNumber == studyNumber)
+          item.copyWith(syncBlocked: true)
+        else
+          item,
+    ];
+    _pendingCompletions = List<PendingCompletion>.unmodifiable(updated);
+    await pendingStore.saveForUid(uid, updated);
+    if (_activeUid == uid) {
+      notifyListeners();
+    }
+  }
+
+  Future<void> _pruneSyncedPending(String uid, int serverCompletedCount) async {
+    if (!_pendingCompletions.any(
+      (item) => item.studyNumber <= serverCompletedCount,
+    )) {
+      return;
+    }
+    final remaining = _pendingCompletions
+        .where((item) => item.studyNumber > serverCompletedCount)
+        .toList(growable: false);
+    _pendingCompletions = List<PendingCompletion>.unmodifiable(remaining);
+    await pendingStore.saveForUid(uid, remaining);
+    _updateSyncTimer();
   }
 
   Future<void> _loadGroupAndStartListening(
@@ -720,10 +1117,16 @@ class StudyProgressController extends ChangeNotifier {
     _member = member;
     _group = group;
     _schedule = group.toSchedule(totalStudies: totalStudies);
+    await _pruneSyncedPending(uid, member.completedCount);
+    if (_activeUid != uid) {
+      return;
+    }
     _errorMessage = null;
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.ready;
     _armMidnightTimer();
+    _startConnectivityListener(uid);
+    _updateSyncTimer();
     _subscribeToDailyCount(
       uid: uid,
       groupId: group.id,
@@ -749,10 +1152,12 @@ class StudyProgressController extends ChangeNotifier {
               _activeDailyCountKey = null;
               _dailyGroupCount = const DailyGroupCountState.loading();
               _status = MembershipLoadStatus.needsGroup;
+              _updateSyncTimer();
               notifyListeners();
               return;
             }
             _member = updated;
+            unawaited(_pruneSyncedPending(uid, updated.completedCount));
             notifyListeners();
           },
           onError: (_) {
@@ -761,6 +1166,27 @@ class StudyProgressController extends ChangeNotifier {
           },
         );
     notifyListeners();
+
+    if (_hasRetryablePendingItems) {
+      unawaited(syncPendingCompletions());
+    }
+  }
+
+  void _startConnectivityListener(String uid) {
+    final oldSub = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (oldSub != null) {
+      unawaited(oldSub.cancel());
+    }
+    _connectivitySubscription = connectivityMonitor.onConnectivityChanged
+        .listen((isOnline) {
+          if (_activeUid != uid || _status != MembershipLoadStatus.ready) {
+            return;
+          }
+          if (isOnline && _hasRetryablePendingItems) {
+            unawaited(syncPendingCompletions());
+          }
+        }, onError: (_) {});
   }
 
   void _subscribeToDailyCount({
@@ -808,9 +1234,35 @@ class StudyProgressController extends ChangeNotifier {
     _midnightTimer = Timer(wait, refreshForCurrentDate);
   }
 
+  void _updateSyncTimer() {
+    final shouldRun =
+        scheduleSyncTimer &&
+        _isAppInForeground &&
+        _status == MembershipLoadStatus.ready &&
+        _hasRetryablePendingItems;
+    if (!shouldRun) {
+      _syncTimer?.cancel();
+      _syncTimer = null;
+      return;
+    }
+    if (_syncTimer != null) {
+      return;
+    }
+    _syncTimer = Timer.periodic(syncInterval, (_) {
+      if (_status == MembershipLoadStatus.ready && _hasRetryablePendingItems) {
+        unawaited(syncPendingCompletions());
+      } else {
+        _syncTimer?.cancel();
+        _syncTimer = null;
+      }
+    });
+  }
+
   Future<void> _cancelSubscriptionAndTimer() async {
     _midnightTimer?.cancel();
     _midnightTimer = null;
+    _syncTimer?.cancel();
+    _syncTimer = null;
     final sub = _memberSubscription;
     _memberSubscription = null;
     if (sub != null) {
@@ -821,13 +1273,20 @@ class StudyProgressController extends ChangeNotifier {
     if (dailySub != null) {
       await dailySub.cancel();
     }
+    final connSub = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (connSub != null) {
+      await connSub.cancel();
+    }
   }
 
   @override
   void dispose() {
     _midnightTimer?.cancel();
+    _syncTimer?.cancel();
     unawaited(_memberSubscription?.cancel());
     unawaited(_dailyCountSubscription?.cancel());
+    unawaited(_connectivitySubscription?.cancel());
     super.dispose();
   }
 }

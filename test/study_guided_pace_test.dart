@@ -342,7 +342,7 @@ void main() {
   );
 
   testWidgets(
-    'Mark as done distinguishes network errors from other save errors in SnackBar copy',
+    'Mark as done queues offline on network error and shows generic error SnackBar on permission-denied',
     (WidgetTester tester) async {
       final (controller, repo) = await makeReadyController(completedCount: 1);
 
@@ -366,22 +366,7 @@ void main() {
       await tester.ensureVisible(markDoneBtn);
       await tester.pump();
 
-      // Network error (unavailable) -> connection SnackBar.
-      repo.completeError = FirebaseException(
-        plugin: 'cloud_firestore',
-        code: 'unavailable',
-        message: 'The service is currently unavailable.',
-      );
-      await tester.tap(markDoneBtn);
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Could not save right now. Check your connection and try again.',
-        ),
-        findsOneWidget,
-      );
-
-      // Non-network error (permission-denied) -> generic feedback SnackBar.
+      // 1. Non-network error (permission-denied) -> unchanged generic feedback SnackBar; stays incomplete.
       repo.completeError = FirebaseException(
         plugin: 'cloud_firestore',
         code: 'permission-denied',
@@ -395,6 +380,26 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(controller.isCompleted(2), isFalse);
+      expect(controller.pendingCompletions, isEmpty);
+
+      // 2. Network error (unavailable) -> queues locally and shows offline SnackBar.
+      repo.completeError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unavailable',
+        message: 'The service is currently unavailable.',
+      );
+      await tester.tap(markDoneBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.text("Saved on this phone. It will sync when you're back online."),
+        findsOneWidget,
+      );
+      expect(controller.isCompleted(2), isTrue);
+      expect(controller.pendingCompletions.map((p) => p.studyNumber), [2]);
+
+      // Dispose before FakeAsync checks pending periodic sync timers.
+      await controller.clearForSignOut();
     },
   );
 }
