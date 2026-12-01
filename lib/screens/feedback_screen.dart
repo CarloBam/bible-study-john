@@ -41,6 +41,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   late FeedbackType _selectedType;
   bool _sending = false;
   bool _sent = false;
+  bool _allowPop = false;
   String? _errorMessage;
 
   @override
@@ -65,6 +66,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     });
   }
 
+  bool get _hasUnsavedMessage =>
+      !_sent && _messageController.text.trim().isNotEmpty;
+
   bool get _canSubmit {
     final trimmed = _messageController.text.trim();
     return !_sending &&
@@ -72,8 +76,34 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         trimmed.length <= maxFeedbackMessageLength;
   }
 
+  Future<void> _confirmDiscard() async {
+    final shouldDiscard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard your feedback?'),
+        content: const Text('Your message has not been sent yet.'),
+        actions: [
+          TextButton(
+            key: const Key('discard_feedback_keep_editing_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          FilledButton(
+            key: const Key('discard_feedback_confirm_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDiscard == true && mounted) {
+      setState(() => _allowPop = true);
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _submit() async {
-    if (!_canSubmit) {
+    if (_sending || !_canSubmit) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -112,175 +142,188 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Send feedback')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          child: _sent
-              ? _ConfirmationCard(onDone: () => Navigator.of(context).pop())
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                'Feedback type',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: palette.primary,
+    return PopScope(
+      canPop: _allowPop || !_hasUnsavedMessage,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _confirmDiscard();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Send feedback')),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+            child: _sent
+                ? _ConfirmationCard(onDone: () => Navigator.of(context).pop())
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Feedback type',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: palette.primary,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            for (
-                              var i = 0;
-                              i < FeedbackType.values.length;
-                              i++
-                            ) ...[
-                              if (i > 0) const SizedBox(height: 10),
-                              _FeedbackTypeTile(
-                                type: FeedbackType.values[i],
-                                selected:
-                                    FeedbackType.values[i] == _selectedType,
-                                enabled: !_sending,
-                                onTap: () {
-                                  setState(() {
-                                    _selectedType = FeedbackType.values[i];
-                                  });
-                                },
-                              ),
+                              const SizedBox(height: 12),
+                              for (
+                                var i = 0;
+                                i < FeedbackType.values.length;
+                                i++
+                              ) ...[
+                                if (i > 0) const SizedBox(height: 10),
+                                _FeedbackTypeTile(
+                                  type: FeedbackType.values[i],
+                                  selected:
+                                      FeedbackType.values[i] == _selectedType,
+                                  enabled: !_sending,
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedType = FeedbackType.values[i];
+                                    });
+                                  },
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                'Message',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: palette.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Feedback is saved without your name, email, or device details. Please avoid including personal information.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: palette.secondaryInk,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            TextField(
-                              key: const Key('feedback_message_field'),
-                              controller: _messageController,
-                              enabled: !_sending,
-                              minLines: 4,
-                              maxLines: 8,
-                              maxLength: maxFeedbackMessageLength,
-                              maxLengthEnforcement:
-                                  MaxLengthEnforcement.enforced,
-                              style: readingStyle,
-                              decoration: InputDecoration(
-                                hintText: 'Describe the problem or idea…',
-                                counterText: '',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                    color: palette.outline,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                    color: palette.outline,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Message',
+                                  style: theme.textTheme.titleMedium?.copyWith(
                                     color: palette.primary,
-                                    width: 2.5,
                                   ),
                                 ),
-                                contentPadding: const EdgeInsets.all(16),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                '${_messageController.text.length} / $maxFeedbackMessageLength',
-                                key: const Key('feedback_char_counter'),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Feedback is saved without your name, email, or device details. Please avoid including personal information.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: palette.secondaryInk,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (_errorMessage != null) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        key: const Key('feedback_error_notice'),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: palette.errorContainer,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: palette.error, width: 1.5),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              _errorMessage!,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: palette.onErrorContainer,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              key: const Key('feedback_retry_button'),
-                              onPressed: _canSubmit ? _submit : null,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: palette.error,
-                                side: BorderSide(
-                                  color: palette.error,
-                                  width: 2,
+                              const SizedBox(height: 14),
+                              TextField(
+                                key: const Key('feedback_message_field'),
+                                controller: _messageController,
+                                enabled: !_sending,
+                                minLines: 4,
+                                maxLines: 8,
+                                maxLength: maxFeedbackMessageLength,
+                                maxLengthEnforcement:
+                                    MaxLengthEnforcement.enforced,
+                                style: readingStyle,
+                                decoration: InputDecoration(
+                                  hintText: 'Describe the problem or idea…',
+                                  counterText: '',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: palette.outline,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: palette.outline,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: palette.primary,
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                  contentPadding: const EdgeInsets.all(16),
                                 ),
                               ),
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Retry'),
-                            ),
-                          ],
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  '${_messageController.text.length} / $maxFeedbackMessageLength',
+                                  key: const Key('feedback_char_counter'),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: palette.secondaryInk,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          key: const Key('feedback_error_notice'),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: palette.errorContainer,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: palette.error,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                _errorMessage!,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: palette.onErrorContainer,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                key: const Key('feedback_retry_button'),
+                                onPressed: (!_sending && _canSubmit)
+                                    ? _submit
+                                    : null,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: palette.error,
+                                  side: BorderSide(
+                                    color: palette.error,
+                                    width: 2,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        key: const Key('feedback_send_button'),
+                        onPressed: (!_sending && _canSubmit) ? _submit : null,
+                        child: Text(_sending ? 'Sending…' : 'Send'),
+                      ),
                     ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      key: const Key('feedback_send_button'),
-                      onPressed: _canSubmit ? _submit : null,
-                      child: Text(_sending ? 'Sending…' : 'Send'),
-                    ),
-                  ],
-                ),
+                  ),
+          ),
         ),
       ),
     );

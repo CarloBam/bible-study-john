@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
+import '../widgets/skeleton_placeholders.dart';
 
 /// Warm, inviting Today tab featuring a time-of-day greeting, a prominent
 /// "Today's study" card (or before-start / caught-up / complete / closed card),
@@ -56,6 +57,11 @@ class TodayScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: progressController,
       builder: (context, _) {
+        if (progressController.status == MembershipLoadStatus.loading ||
+            progressController.status == MembershipLoadStatus.signedOut ||
+            studies.isEmpty) {
+          return const TodayLoadingSkeleton();
+        }
         final state = progressController.journeyState;
         final schedule = progressController.schedule;
         final greeting = greetingForInstant(progressController.clock.nowUtc());
@@ -196,6 +202,7 @@ class _WarmGreetingHeader extends StatelessWidget {
           children: [
             if (groupName != null)
               Container(
+                key: const Key('today_group_name_chip'),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 6,
@@ -210,6 +217,10 @@ class _WarmGreetingHeader extends StatelessWidget {
                 ),
                 child: Text(
                   groupName,
+                  key: const Key('today_group_name_text'),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: palette.onPrimaryContainer,
                     fontWeight: FontWeight.w700,

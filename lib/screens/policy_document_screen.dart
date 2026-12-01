@@ -159,6 +159,7 @@ class PolicyDocumentScreen extends StatelessWidget {
   }
 
   static const String privacyLastUpdated = '1 December 2026';
+  static const String termsLastUpdated = '2 December 2026';
 
   static const List<({String heading, String body})> _privacySections = [
     (
@@ -201,11 +202,16 @@ class PolicyDocumentScreen extends StatelessWidget {
   static const List<({String heading, String body})> _termsSections = [
     (
       heading: 'Eligibility and purpose (Adults 18+ only)',
-      body: 'Bible Study: John is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study with your church group. By using the app, you confirm that you are 18 or older.',
+      body:
+          'Bible Study: John is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study with your church group. By using the app, you confirm that you are 18 or older. Last updated: $termsLastUpdated.',
     ),
     (
       heading: 'Your account and invite code',
-      body: 'Sign-in is through your own Google account via Firebase Authentication. Please do not share private group invite codes outside your invited group. You may sign out or request deletion of your account and data at any time.',
+      body: 'Sign-in is through your own Google account via Firebase Authentication. Group access requires an invite code provided for your group. You may sign out or request deletion of your account and data at any time.',
+    ),
+    (
+      heading: 'Acceptable use',
+      body: 'Please keep your private group invite code to yourself and do not share it outside your invited group. Do not misuse or disrupt the app, try to bypass study unlock rules or access another member\'s data, or copy or reverse engineer the app.',
     ),
     (
       heading: 'Content credit and external links',
@@ -219,6 +225,14 @@ class PolicyDocumentScreen extends StatelessWidget {
       heading: 'Service availability and retirement',
       body:
           'This study app is operated on a volunteer basis by Carlo Bam ($publicSupportEmail) for the duration of the 25-day study. When the study closes, access expires and member data is removed. If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
+    ),
+    (
+      heading: 'Limitation of liability',
+      body: 'Bible Study: John is provided free of charge and "as is", without warranties of any kind. To the extent permitted by South African law, the operator (Carlo Bam) is not liable for any losses or damages arising from your use of, or inability to use, the app.',
+    ),
+    (
+      heading: 'Governing law',
+      body: 'These Terms of Use are governed by the laws of the Republic of South Africa.',
     ),
   ];
 

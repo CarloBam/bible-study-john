@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,10 +24,22 @@ import 'services/legal_links.dart';
 import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
+import 'widgets/skeleton_placeholders.dart';
 
 Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+  if (!kIsWeb) {
+    final views = widgetsBinding.platformDispatcher.views;
+    final shortestSide = views.isNotEmpty
+        ? views.first.physicalSize.shortestSide / views.first.devicePixelRatio
+        : 0.0;
+    if (shortestSide < 600) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+      ]);
+    }
+  }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // Milestone M7–M8: Firebase Auth + Firestore + hosted legal/deletion pages
   // with offline in-app fallbacks. M6 Analytics is deferred (no Analytics).
@@ -241,12 +255,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         final uid = auth.currentUser?.uid;
         return switch (_progressController.status) {
           MembershipLoadStatus.signedOut ||
-          MembershipLoadStatus.loading => const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Loading your study group',
-              ),
-            ),
+          MembershipLoadStatus.loading => Scaffold(
+            appBar: AppBar(title: const Text('Bible Study: John')),
+            body: const SafeArea(child: TodayLoadingSkeleton()),
           ),
           MembershipLoadStatus.error => _LoadErrorScreen(
             title: 'Unable to load group',
@@ -316,12 +327,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                 );
               }
 
-              return const Scaffold(
-                body: Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: 'Loading studies',
-                  ),
-                ),
+              return Scaffold(
+                appBar: AppBar(title: const Text('Bible Study: John')),
+                body: const SafeArea(child: TodayLoadingSkeleton()),
               );
             },
           ),

@@ -162,6 +162,7 @@ void main() {
         final terms = File('hosting/public/terms.html').readAsStringSync();
         expect(terms, contains('Bible Study: John'));
         expect(terms, isNot(contains('John: 25 Days')));
+        expect(terms, contains('2 December 2026'));
         expect(terms, contains('Carlo Bam'));
         expect(terms, contains(publicSupportEmail));
         expect(
@@ -171,6 +172,12 @@ void main() {
           ),
         );
         expect(terms, contains('18'));
+        expect(terms, contains('Acceptable use'));
+        expect(terms, contains('reverse engineer'));
+        expect(terms, contains('Limitation of liability'));
+        expect(terms, contains('South African law'));
+        expect(terms, contains('Governing law'));
+        expect(terms, contains('Republic of South Africa'));
         expect(terms, contains('no Analytics in this version'));
         expect(terms, contains('ESV.org'));
 
@@ -288,6 +295,19 @@ void main() {
         expect(find.textContaining('POPIA'), findsOneWidget);
         expect(find.textContaining('inforegulator.org.za'), findsOneWidget);
         expect(find.textContaining('1 December 2026'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Offline: tapping Terms opens in-app copy with updated SA legal sections and date.
+        final termsBtn = find.byKey(const Key('settings_terms_button'));
+        await tester.ensureVisible(termsBtn);
+        await tester.tap(termsBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Acceptable use'), findsOneWidget);
+        expect(find.text('Limitation of liability'), findsOneWidget);
+        expect(find.text('Governing law'), findsOneWidget);
+        expect(find.textContaining('Republic of South Africa'), findsOneWidget);
+        expect(find.textContaining('2 December 2026'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
 

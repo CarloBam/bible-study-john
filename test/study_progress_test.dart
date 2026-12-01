@@ -1152,407 +1152,377 @@ void main() {
   });
 
   group('Offline-tolerant completion and sync', () {
-    test(
-      'queues on unavailable, deadline-exceeded, or no connectivity, updates UI/streak, and respects date-based unlock',
-      () async {
-        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
-        final repo = FakeMembershipRepository.day3Sample(
-          uid: 'uid-offline',
-          completedCount: 1,
-          clock: clock,
-        );
-        final connectivity = FakeConnectivityMonitor(initialOnline: true);
-        addTearDown(repo.dispose);
-        addTearDown(connectivity.dispose);
+    test('queues on unavailable, deadline-exceeded, or no connectivity, updates UI/streak, and respects date-based unlock', () async {
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-offline',
+        completedCount: 1,
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: true);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
 
-        final controller = StudyProgressController(
-          repository: repo,
-          clock: clock,
-          connectivityMonitor: connectivity,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: false,
-        );
-        addTearDown(controller.dispose);
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(controller.dispose);
 
-        await controller.loadForUser('uid-offline');
-        expect(controller.completedCount, 1);
-        expect(controller.unlockedCount, 3);
-        expect(controller.nextStudyNumber, 2);
+      await controller.loadForUser('uid-offline');
+      expect(controller.completedCount, 1);
+      expect(controller.unlockedCount, 3);
+      expect(controller.nextStudyNumber, 2);
 
-        // 1. Mark Study 2 done when Firestore throws unavailable -> queued locally.
-        repo.completeError = FirebaseException(
-          plugin: 'cloud_firestore',
-          code: 'unavailable',
-          message: 'Offline',
-        );
-        expect(
-          await controller.markStudyDone(2),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(controller.isCompleted(2), isTrue);
-        expect(controller.statusForStudy(2), StudyTileStatus.done);
-        expect(controller.completedCount, 2);
-        // Server had Day 1 (2026-06-01), pending has Day 2 (2026-06-03) -> 1 grace day bridged -> streak 2.
-        expect(controller.streak.currentStreak, 2);
-        // Study 3 is unlocked on Group Day 3, so it becomes next.
-        expect(controller.nextStudyNumber, 3);
+      // 1. Mark Study 2 done when Firestore throws unavailable -> queued locally.
+      repo.completeError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unavailable',
+        message: 'Offline',
+      );
+      expect(
+        await controller.markStudyDone(2),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(controller.isCompleted(2), isTrue);
+      expect(controller.statusForStudy(2), StudyTileStatus.done);
+      expect(controller.completedCount, 2);
+      // Server had Day 1 (2026-06-01), pending has Day 2 (2026-06-03) -> 1 grace day bridged -> streak 2.
+      expect(controller.streak.currentStreak, 2);
+      // Study 3 is unlocked on Group Day 3, so it becomes next.
+      expect(controller.nextStudyNumber, 3);
 
-        // 2. Drop device connectivity completely and mark Study 3 done -> queued without calling Firestore.
-        final callsBeforeOffline = repo.completeStudyCalls.length;
-        connectivity.setOnline(false, emit: false);
-        repo.completeError = null;
-        expect(
-          await controller.markStudyDone(3),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(repo.completeStudyCalls.length, callsBeforeOffline);
-        expect(controller.isCompleted(3), isTrue);
-        expect(controller.completedCount, 3);
+      // 2. Drop device connectivity completely and mark Study 3 done -> queued without calling Firestore.
+      final callsBeforeOffline = repo.completeStudyCalls.length;
+      connectivity.setOnline(false, emit: false);
+      repo.completeError = null;
+      expect(
+        await controller.markStudyDone(3),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(repo.completeStudyCalls.length, callsBeforeOffline);
+      expect(controller.isCompleted(3), isTrue);
+      expect(controller.completedCount, 3);
 
-        // Date-based unlock still prevents Study 4 from unlocking on Group Day 3!
-        expect(controller.nextStudyNumber, isNull);
-        expect(controller.statusForStudy(4), StudyTileStatus.locked);
-        expect(controller.journeyState, StudyJourneyState.caughtUp);
-        expect(
-          await controller.markStudyDone(4),
-          MarkStudyDoneResult.notAllowed,
-        );
+      // Date-based unlock still prevents Study 4 from unlocking on Group Day 3!
+      expect(controller.nextStudyNumber, isNull);
+      expect(controller.statusForStudy(4), StudyTileStatus.locked);
+      expect(controller.journeyState, StudyJourneyState.caughtUp);
+      expect(await controller.markStudyDone(4), MarkStudyDoneResult.notAllowed);
 
-        // Persisted in SharedPreferences keyed by uid.
-        final store = PendingCompletionStore();
-        final saved = await store.loadForUid('uid-offline');
-        expect(saved.map((p) => p.studyNumber), [2, 3]);
-      },
-    );
+      // Persisted in SharedPreferences keyed by uid.
+      final store = PendingCompletionStore();
+      final saved = await store.loadForUid('uid-offline');
+      expect(saved.map((p) => p.studyNumber), [2, 3]);
+    });
 
-    test(
-      'syncs on connectivity return, app start, resume, and periodic timer using Cape Town day key at sync time, removing on completed or alreadyCompleted',
-      () async {
-        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
-        final repo = FakeMembershipRepository.day3Sample(
-          uid: 'uid-sync',
-          completedCount: 1,
-          clock: clock,
-        );
-        final connectivity = FakeConnectivityMonitor(initialOnline: false);
-        addTearDown(repo.dispose);
-        addTearDown(connectivity.dispose);
+    test('syncs on connectivity return, app start, resume, and periodic timer using Cape Town day key at sync time, removing on completed or alreadyCompleted', () async {
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-sync',
+        completedCount: 1,
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: false);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
 
-        final controller = StudyProgressController(
-          repository: repo,
-          clock: clock,
-          connectivityMonitor: connectivity,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: true,
-          syncInterval: const Duration(milliseconds: 40),
-        );
-        addTearDown(controller.dispose);
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: true,
+        syncInterval: const Duration(milliseconds: 40),
+      );
+      addTearDown(controller.dispose);
 
-        await controller.loadForUser('uid-sync');
-        expect(
-          await controller.markStudyDone(2),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(repo.completeStudyCalls, isEmpty);
+      await controller.loadForUser('uid-sync');
+      expect(
+        await controller.markStudyDone(2),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(repo.completeStudyCalls, isEmpty);
 
-        // Roll over to next Cape Town date (2026-06-04) BEFORE connectivity returns.
-        clock.setDate(DateTime.utc(2026, 6, 4));
+      // Roll over to next Cape Town date (2026-06-04) BEFORE connectivity returns.
+      clock.setDate(DateTime.utc(2026, 6, 4));
 
-        // Connectivity returns -> automatic sync fires using 2026-06-04 day key!
-        connectivity.setOnline(true);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(repo.completeStudyCalls.length, 1);
-        expect(repo.completeStudyCalls.single.studyNumber, 2);
-        expect(repo.completeStudyCalls.single.capeTownDayKey, '2026-06-04');
-        expect(controller.pendingCompletions, isEmpty);
-        expect(repo.members['uid-sync']?.completedCount, 2);
+      // Connectivity returns -> automatic sync fires using 2026-06-04 day key!
+      connectivity.setOnline(true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.completeStudyCalls.length, 1);
+      expect(repo.completeStudyCalls.single.studyNumber, 2);
+      expect(repo.completeStudyCalls.single.capeTownDayKey, '2026-06-04');
+      expect(controller.pendingCompletions, isEmpty);
+      expect(repo.members['uid-sync']?.completedCount, 2);
 
-        // Queue Study 3 offline, then simulate periodic timer firing while online.
-        connectivity.setOnline(false, emit: false);
-        expect(
-          await controller.markStudyDone(3),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(controller.pendingCompletions.map((p) => p.studyNumber), [3]);
+      // Queue Study 3 offline, then simulate periodic timer firing while online.
+      connectivity.setOnline(false, emit: false);
+      expect(
+        await controller.markStudyDone(3),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(controller.pendingCompletions.map((p) => p.studyNumber), [3]);
 
-        // Switch connectivity silently (emit: false) so only the periodic timer triggers sync.
-        connectivity.setOnline(true, emit: false);
-        await Future<void>.delayed(const Duration(milliseconds: 90));
-        expect(controller.pendingCompletions, isEmpty);
-        expect(repo.members['uid-sync']?.completedCount, 3);
+      // Switch connectivity silently (emit: false) so only the periodic timer triggers sync.
+      connectivity.setOnline(true, emit: false);
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(controller.pendingCompletions, isEmpty);
+      expect(repo.members['uid-sync']?.completedCount, 3);
 
-        // Seed Study 3 again directly in SharedPreferences (simulating alreadyCompleted on another device)
-        // and verify app start / sync removes it on alreadyCompleted.
-        final store = PendingCompletionStore();
-        await store.saveForUid('uid-sync', [
-          PendingCompletion(
-            studyNumber: 3,
-            completedAtUtc: clock.nowUtc(),
-          ),
-        ]);
-        // Also seed Study 4 to verify app start syncs pending items automatically.
-        await store.saveForUid('uid-sync', [
-          PendingCompletion(
-            studyNumber: 3,
-            completedAtUtc: clock.nowUtc(),
-          ),
-          PendingCompletion(
-            studyNumber: 4,
-            completedAtUtc: clock.nowUtc(),
-          ),
-        ]);
+      // Seed Study 3 again directly in SharedPreferences (simulating alreadyCompleted on another device)
+      // and verify app start / sync removes it on alreadyCompleted.
+      final store = PendingCompletionStore();
+      await store.saveForUid('uid-sync', [
+        PendingCompletion(studyNumber: 3, completedAtUtc: clock.nowUtc()),
+      ]);
+      // Also seed Study 4 to verify app start syncs pending items automatically.
+      await store.saveForUid('uid-sync', [
+        PendingCompletion(studyNumber: 3, completedAtUtc: clock.nowUtc()),
+        PendingCompletion(studyNumber: 4, completedAtUtc: clock.nowUtc()),
+      ]);
 
-        final restarted = StudyProgressController(
-          repository: repo,
-          clock: clock,
-          connectivityMonitor: connectivity,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: false,
-        );
-        addTearDown(restarted.dispose);
-        await restarted.loadForUser('uid-sync');
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+      final restarted = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(restarted.dispose);
+      await restarted.loadForUser('uid-sync');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-        expect(restarted.pendingCompletions, isEmpty);
-        expect(await store.loadForUid('uid-sync'), isEmpty);
-        expect(repo.members['uid-sync']?.completedCount, 4);
+      expect(restarted.pendingCompletions, isEmpty);
+      expect(await store.loadForUid('uid-sync'), isEmpty);
+      expect(repo.members['uid-sync']?.completedCount, 4);
 
-        // Verify resume trigger syncs pending item when app returns to foreground.
-        final resumeClock = FixedStudyClock(DateTime.utc(2026, 6, 5));
-        final resumeRepo = FakeMembershipRepository.day3Sample(
-          uid: 'uid-resume',
-          completedCount: 1,
-          clock: resumeClock,
-        );
-        final resumeConn = FakeConnectivityMonitor(initialOnline: false);
-        addTearDown(resumeRepo.dispose);
-        addTearDown(resumeConn.dispose);
-        final resumeController = StudyProgressController(
-          repository: resumeRepo,
-          clock: resumeClock,
-          connectivityMonitor: resumeConn,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: false,
-        );
-        addTearDown(resumeController.dispose);
-        await resumeController.loadForUser('uid-resume');
-        expect(
-          await resumeController.markStudyDone(2),
-          MarkStudyDoneResult.savedOffline,
-        );
-        resumeConn.setOnline(true, emit: false);
-        resumeController.onAppResumed();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(resumeController.pendingCompletions, isEmpty);
-        expect(resumeRepo.members['uid-resume']?.completedCount, 2);
-      },
-    );
+      // Verify resume trigger syncs pending item when app returns to foreground.
+      final resumeClock = FixedStudyClock(DateTime.utc(2026, 6, 5));
+      final resumeRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-resume',
+        completedCount: 1,
+        clock: resumeClock,
+      );
+      final resumeConn = FakeConnectivityMonitor(initialOnline: false);
+      addTearDown(resumeRepo.dispose);
+      addTearDown(resumeConn.dispose);
+      final resumeController = StudyProgressController(
+        repository: resumeRepo,
+        clock: resumeClock,
+        connectivityMonitor: resumeConn,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(resumeController.dispose);
+      await resumeController.loadForUser('uid-resume');
+      expect(
+        await resumeController.markStudyDone(2),
+        MarkStudyDoneResult.savedOffline,
+      );
+      resumeConn.setOnline(true, emit: false);
+      resumeController.onAppResumed();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(resumeController.pendingCompletions, isEmpty);
+      expect(resumeRepo.members['uid-resume']?.completedCount, 2);
+    });
 
-    test(
-      'syncs multiple pending items strictly in ascending study order, one at a time',
-      () async {
-        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
-        final repo = FakeMembershipRepository.day3Sample(
-          uid: 'uid-order',
-          completedCount: 0,
-          clock: clock,
-        )..completeDelay = const Duration(milliseconds: 10);
-        final connectivity = FakeConnectivityMonitor(initialOnline: false);
-        addTearDown(repo.dispose);
-        addTearDown(connectivity.dispose);
+    test('syncs multiple pending items strictly in ascending study order, one at a time', () async {
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-order',
+        completedCount: 0,
+        clock: clock,
+      )..completeDelay = const Duration(milliseconds: 10);
+      final connectivity = FakeConnectivityMonitor(initialOnline: false);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
 
-        // Seed out-of-order pending entries in storage to verify ascending sort.
-        final store = PendingCompletionStore();
-        await store.saveForUid('uid-order', [
-          PendingCompletion(studyNumber: 3, completedAtUtc: clock.nowUtc()),
-          PendingCompletion(studyNumber: 1, completedAtUtc: clock.nowUtc()),
-          PendingCompletion(studyNumber: 2, completedAtUtc: clock.nowUtc()),
-        ]);
+      // Seed out-of-order pending entries in storage to verify ascending sort.
+      final store = PendingCompletionStore();
+      await store.saveForUid('uid-order', [
+        PendingCompletion(studyNumber: 3, completedAtUtc: clock.nowUtc()),
+        PendingCompletion(studyNumber: 1, completedAtUtc: clock.nowUtc()),
+        PendingCompletion(studyNumber: 2, completedAtUtc: clock.nowUtc()),
+      ]);
 
-        final controller = StudyProgressController(
-          repository: repo,
-          clock: clock,
-          connectivityMonitor: connectivity,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: false,
-        );
-        addTearDown(controller.dispose);
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(controller.dispose);
 
-        await controller.loadForUser('uid-order');
-        expect(
-          controller.pendingCompletions.map((p) => p.studyNumber),
-          [1, 2, 3],
-        );
+      await controller.loadForUser('uid-order');
+      expect(controller.pendingCompletions.map((p) => p.studyNumber), [
+        1,
+        2,
+        3,
+      ]);
 
-        connectivity.setOnline(true);
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+      connectivity.setOnline(true);
+      await Future<void>.delayed(Duration.zero);
+      await controller.syncPendingCompletions();
 
-        expect(
-          repo.completeStudyCalls.map((c) => c.studyNumber),
-          [1, 2, 3],
-        );
-        expect(repo.maxConcurrentCompletes, 1);
-        expect(controller.pendingCompletions, isEmpty);
-        expect(repo.members['uid-order']?.completedCount, 3);
-      },
-    );
+      expect(repo.completeStudyCalls.map((c) => c.studyNumber), [1, 2, 3]);
+      expect(repo.maxConcurrentCompletes, 1);
+      expect(controller.pendingCompletions, isEmpty);
+      expect(repo.members['uid-order']?.completedCount, 3);
+    });
 
-    test(
-      'permission-denied stops automatic retries, logs without PII, and retries only on manual retryBlockedSync',
-      () async {
-        final logs = <String>[];
-        final previousDebugPrint = debugPrint;
-        debugPrint = (String? message, {int? wrapWidth}) {
-          if (message != null) {
-            logs.add(message);
-          }
-        };
-        addTearDown(() => debugPrint = previousDebugPrint);
+    test('permission-denied stops automatic retries, logs without PII, and retries only on manual retryBlockedSync', () async {
+      final logs = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) {
+          logs.add(message);
+        }
+      };
+      addTearDown(() => debugPrint = previousDebugPrint);
 
-        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
-        final repo = FakeMembershipRepository.day3Sample(
-          uid: 'private-uid-999',
-          completedCount: 1,
-          clock: clock,
-        );
-        final connectivity = FakeConnectivityMonitor(initialOnline: false);
-        addTearDown(repo.dispose);
-        addTearDown(connectivity.dispose);
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'private-uid-999',
+        completedCount: 1,
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: false);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
 
-        final controller = StudyProgressController(
-          repository: repo,
-          clock: clock,
-          connectivityMonitor: connectivity,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: true,
-          syncInterval: const Duration(milliseconds: 30),
-        );
-        addTearDown(controller.dispose);
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: true,
+        syncInterval: const Duration(milliseconds: 30),
+      );
+      addTearDown(controller.dispose);
 
-        await controller.loadForUser('private-uid-999');
-        expect(
-          await controller.markStudyDone(2),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(controller.hasSyncError, isFalse);
+      await controller.loadForUser('private-uid-999');
+      expect(
+        await controller.markStudyDone(2),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(controller.hasSyncError, isFalse);
 
-        // Connectivity returns, but Firestore rejects with permission-denied.
-        repo.completeError = FirebaseException(
-          plugin: 'cloud_firestore',
-          code: 'permission-denied',
-          message: 'Consent stale or rules rejected',
-        );
-        connectivity.setOnline(true);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+      // Connectivity returns, but Firestore rejects with permission-denied.
+      repo.completeError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'Consent stale or rules rejected',
+      );
+      connectivity.setOnline(true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-        expect(repo.completeStudyCalls.length, 1);
-        expect(controller.hasSyncError, isTrue);
-        expect(controller.pendingCompletions.single.syncBlocked, isTrue);
+      expect(repo.completeStudyCalls.length, 1);
+      expect(controller.hasSyncError, isTrue);
+      expect(controller.pendingCompletions.single.syncBlocked, isTrue);
 
-        // Subsequent automatic triggers (resume, connectivity flaps, periodic timer,
-        // direct syncPendingCompletions) must NOT retry the blocked item.
-        controller.onAppResumed();
-        connectivity.setOnline(false);
-        connectivity.setOnline(true);
-        await controller.syncPendingCompletions();
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-        expect(repo.completeStudyCalls.length, 1);
+      // Subsequent automatic triggers (resume, connectivity flaps, periodic timer,
+      // direct syncPendingCompletions) must NOT retry the blocked item.
+      controller.onAppResumed();
+      connectivity.setOnline(false);
+      connectivity.setOnline(true);
+      await controller.syncPendingCompletions();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(repo.completeStudyCalls.length, 1);
 
-        // Verify safe logging (no uid or invite code).
-        final combinedLogs = logs.join('\n');
-        expect(combinedLogs, contains('sync_blocked'));
-        expect(combinedLogs, contains('permission-denied'));
-        expect(combinedLogs, isNot(contains('private-uid-999')));
-        expect(combinedLogs, isNot(contains('valid-secret')));
+      // Verify safe logging (no uid or invite code).
+      final combinedLogs = logs.join('\n');
+      expect(combinedLogs, contains('sync_blocked'));
+      expect(combinedLogs, contains('permission-denied'));
+      expect(combinedLogs, isNot(contains('private-uid-999')));
+      expect(combinedLogs, isNot(contains('valid-secret')));
 
-        // Manual retry ("Try again") clears blocked state and succeeds once server allows.
-        repo.completeError = null;
-        await controller.retryBlockedSync();
-        expect(repo.completeStudyCalls.length, 2);
-        expect(controller.hasSyncError, isFalse);
-        expect(controller.pendingCompletions, isEmpty);
-        expect(repo.members['private-uid-999']?.completedCount, 2);
-      },
-    );
+      // Manual retry ("Try again") clears blocked state and succeeds once server allows.
+      repo.completeError = null;
+      await controller.retryBlockedSync();
+      expect(repo.completeStudyCalls.length, 2);
+      expect(controller.hasSyncError, isFalse);
+      expect(controller.pendingCompletions, isEmpty);
+      expect(repo.members['private-uid-999']?.completedCount, 2);
+    });
 
-    test(
-      'keeps pending completions strictly separated between two uids and clears on deletion',
-      () async {
-        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
-        final repo = FakeMembershipRepository.day3Sample(
-          uid: 'uid-alice',
-          completedCount: 1,
-          clock: clock,
-        );
-        await repo.joinGroup(
-          uid: 'uid-bob',
-          groupId: 'pilot-1',
-          joinCode: 'valid-secret',
-        );
-        final connectivity = FakeConnectivityMonitor(initialOnline: false);
-        addTearDown(repo.dispose);
-        addTearDown(connectivity.dispose);
+    test('keeps pending completions strictly separated between two uids and clears on deletion', () async {
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-alice',
+        completedCount: 1,
+        clock: clock,
+      );
+      await repo.joinGroup(
+        uid: 'uid-bob',
+        groupId: 'pilot-1',
+        joinCode: 'valid-secret',
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: false);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
 
-        final controller = StudyProgressController(
-          repository: repo,
-          clock: clock,
-          connectivityMonitor: connectivity,
-          scheduleMidnightTimer: false,
-          scheduleSyncTimer: false,
-        );
-        addTearDown(controller.dispose);
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(controller.dispose);
 
-        // Alice queues Study 2 offline.
-        await controller.loadForUser('uid-alice');
-        expect(
-          await controller.markStudyDone(2),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(controller.completedCount, 2);
-        expect(controller.pendingCompletions.map((p) => p.studyNumber), [2]);
+      // Alice queues Study 2 offline.
+      await controller.loadForUser('uid-alice');
+      expect(
+        await controller.markStudyDone(2),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(controller.completedCount, 2);
+      expect(controller.pendingCompletions.map((p) => p.studyNumber), [2]);
 
-        // Alice signs out, Bob signs in -> Bob sees 0 pending and 0 completed.
-        await controller.clearForSignOut();
-        await controller.loadForUser('uid-bob');
-        expect(controller.pendingCompletions, isEmpty);
-        expect(controller.completedCount, 0);
-        expect(controller.isCompleted(2), isFalse);
+      // Alice signs out, Bob signs in -> Bob sees 0 pending and 0 completed.
+      await controller.clearForSignOut();
+      await controller.loadForUser('uid-bob');
+      expect(controller.pendingCompletions, isEmpty);
+      expect(controller.completedCount, 0);
+      expect(controller.isCompleted(2), isFalse);
 
-        // Bob queues Study 1 offline.
-        expect(
-          await controller.markStudyDone(1),
-          MarkStudyDoneResult.savedOffline,
-        );
-        expect(controller.pendingCompletions.map((p) => p.studyNumber), [1]);
+      // Bob queues Study 1 offline.
+      expect(
+        await controller.markStudyDone(1),
+        MarkStudyDoneResult.savedOffline,
+      );
+      expect(controller.pendingCompletions.map((p) => p.studyNumber), [1]);
 
-        // Bob comes online -> only Bob's Study 1 syncs; Alice's Study 2 stays untouched in storage.
-        connectivity.setOnline(true);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(repo.completeStudyCalls.length, 1);
-        expect(repo.completeStudyCalls.single.uid, 'uid-bob');
-        expect(repo.completeStudyCalls.single.studyNumber, 1);
-        expect(repo.members['uid-alice']?.completedCount, 1);
+      // Bob comes online -> only Bob's Study 1 syncs; Alice's Study 2 stays untouched in storage.
+      connectivity.setOnline(true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.completeStudyCalls.length, 1);
+      expect(repo.completeStudyCalls.single.uid, 'uid-bob');
+      expect(repo.completeStudyCalls.single.studyNumber, 1);
+      expect(repo.members['uid-alice']?.completedCount, 1);
 
-        final store = PendingCompletionStore();
-        expect(
-          (await store.loadForUid('uid-alice')).map((p) => p.studyNumber),
-          [2],
-        );
+      final store = PendingCompletionStore();
+      expect((await store.loadForUid('uid-alice')).map((p) => p.studyNumber), [
+        2,
+      ]);
 
-        // Re-queue Study 2 for Bob offline, then clear Alice's pending items (account deletion):
-        // Alice's storage is wiped while Bob's remains intact.
-        connectivity.setOnline(false, emit: false);
-        expect(
-          await controller.markStudyDone(2),
-          MarkStudyDoneResult.savedOffline,
-        );
-        await controller.clearPendingCompletionsForUser('uid-alice');
-        expect(await store.loadForUid('uid-alice'), isEmpty);
-        expect(
-          (await store.loadForUid('uid-bob')).map((p) => p.studyNumber),
-          [2],
-        );
-      },
-    );
+      // Re-queue Study 2 for Bob offline, then clear Alice's pending items (account deletion):
+      // Alice's storage is wiped while Bob's remains intact.
+      connectivity.setOnline(false, emit: false);
+      expect(
+        await controller.markStudyDone(2),
+        MarkStudyDoneResult.savedOffline,
+      );
+      await controller.clearPendingCompletionsForUser('uid-alice');
+      expect(await store.loadForUid('uid-alice'), isEmpty);
+      expect((await store.loadForUid('uid-bob')).map((p) => p.studyNumber), [
+        2,
+      ]);
+    });
   });
 }

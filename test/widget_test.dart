@@ -5,8 +5,11 @@ import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/screens/progress_screen.dart';
+import 'package:bible_study/screens/today_screen.dart';
 import 'package:bible_study/theme/app_theme.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:bible_study/widgets/skeleton_placeholders.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -514,6 +517,177 @@ void main() {
       expect(reduceMotionRemovedCalls, 1);
       expect(find.byKey(const Key('splash_fade_overlay')), findsNothing);
       expect(find.text('Instant screen'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Today group name chip truncates very long group names to 1 line with ellipsis without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const longGroupName =
+          'Cape Town Southern Suburbs Evening Gospel of John Community Bible Study Group 2026';
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'test-uid',
+        completedCount: 1,
+        clock: clock,
+      );
+      final existingGroup = repo.groups['pilot-1']!;
+      repo.groups['pilot-1'] = GroupMetadata(
+        id: existingGroup.id,
+        name: longGroupName,
+        startsAt: existingGroup.startsAt,
+        closesAt: existingGroup.closesAt,
+        enabled: true,
+      );
+      final connectivity = FakeConnectivityMonitor();
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: controller,
+          settingsController: makeSettingsController(),
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final chipText = tester.widget<Text>(
+        find.byKey(const Key('today_group_name_text')),
+      );
+      expect(chipText.data, longGroupName);
+      expect(chipText.maxLines, 1);
+      expect(chipText.overflow, TextOverflow.ellipsis);
+    },
+  );
+
+  testWidgets(
+    'Today and Progress show themed skeleton placeholders while loading and skip shimmer when reduce motion is on',
+    (WidgetTester tester) async {
+      final studies = await testRepository.loadStudies();
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-skeleton',
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor();
+      final loadingController = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+      addTearDown(loadingController.dispose);
+
+      // 1. Today skeleton with shimmer enabled (animations ON): renders TodayLoadingSkeleton, no spinner.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: TodayScreen(
+              studies: studies,
+              progressController: loadingController,
+              onOpenStudy: (_) {},
+              onOpenProgress: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('today_loading_skeleton')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(SkeletonBox), findsWidgets);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+
+      // 2. Today skeleton with reduce motion ON: skips shimmer so pumpAndSettle completes cleanly.
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412, 915),
+            disableAnimations: true,
+          ),
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: Scaffold(
+              body: TodayScreen(
+                studies: studies,
+                progressController: loadingController,
+                onOpenStudy: (_) {},
+                onOpenProgress: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today_loading_skeleton')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      // 3. Progress skeleton with shimmer enabled, then with reduce motion ON.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: ProgressScreen(
+              studies: studies,
+              progressController: loadingController,
+              onOpenStudy: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.byKey(const Key('progress_loading_skeleton')),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(SkeletonBox), findsWidgets);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            disableAnimations: true,
+          ),
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: Scaffold(
+              body: ProgressScreen(
+                studies: studies,
+                progressController: loadingController,
+                onOpenStudy: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('progress_loading_skeleton')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 }

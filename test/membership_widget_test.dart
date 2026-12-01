@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:bible_study/main.dart';
+import 'package:bible_study/models/auth_consent_controller.dart';
 import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/screens/join_group_screen.dart';
 import 'package:bible_study/services/pending_completion_store.dart';
+import 'package:bible_study/theme/app_theme.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
@@ -454,6 +457,103 @@ void main() {
 
       expect(await store.loadForUid('uid-offline-ui'), isEmpty);
       expect(progress.pendingCompletions, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'JoinGroupScreen confirms before discarding a typed invite code on back navigation',
+    (WidgetTester tester) async {
+      final authService = FakeAuthService(
+        user: const AuthUser(uid: 'uid-join-back'),
+      );
+      final consentRepo = FakeConsentRepository(policyVersion: '1.0');
+      final authController = AuthConsentController(
+        authService: authService,
+        consentRepository: consentRepo,
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-join-back',
+        includeMember: false,
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor();
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(authController.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  key: const Key('open_join_host'),
+                  onPressed: () {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => JoinGroupScreen(
+                          progressController: progress,
+                          authConsentController: authController,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open join'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Empty invite code pops immediately without asking.
+      await tester.tap(find.byKey(const Key('open_join_host')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your invite code?'), findsNothing);
+      expect(find.byKey(const Key('open_join_host')), findsOneWidget);
+
+      // 2. Typed invite code asks confirmation on back.
+      await tester.tap(find.byKey(const Key('open_join_host')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('invite_code_field')),
+        'pilot-1.partial',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your invite code?'), findsOneWidget);
+      expect(find.text('Keep editing'), findsOneWidget);
+      expect(find.text('Discard'), findsOneWidget);
+
+      // Keep editing keeps the typed code.
+      await tester.tap(
+        find.byKey(const Key('discard_join_code_keep_editing_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('pilot-1.partial'), findsOneWidget);
+
+      // Pressing back again and tapping Discard pops cleanly.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('discard_join_code_confirm_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('open_join_host')), findsOneWidget);
     },
   );
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
+import '../widgets/skeleton_placeholders.dart';
 
 /// Displays all 25 studies as clearly labelled tiles (`Done`, `Today`,
 /// `Missed`, `Locked`) with clear text alongside colour and 48dp+ tap targets.
@@ -72,6 +73,11 @@ class ProgressScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: progressController,
       builder: (context, _) {
+        if (progressController.status == MembershipLoadStatus.loading ||
+            progressController.status == MembershipLoadStatus.signedOut ||
+            studies.isEmpty) {
+          return const ProgressLoadingSkeleton();
+        }
         final theme = Theme.of(context);
         final bodySize = AppTheme.metricsOf(context).bodyFontSize;
         final effectiveScale =

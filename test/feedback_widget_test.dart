@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bible_study/main.dart';
@@ -5,8 +6,10 @@ import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/screens/feedback_screen.dart';
 import 'package:bible_study/services/feedback_repository.dart';
 import 'package:bible_study/services/legal_links.dart';
+import 'package:bible_study/theme/app_theme.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +24,7 @@ class FakeFeedbackRepository implements FeedbackRepository {
   FakeFeedbackRepository({this.shouldFail = false});
 
   bool shouldFail;
+  Completer<void>? pendingSubmit;
   final List<({FeedbackType type, String message, String appVersion})>
   submissions = [];
 
@@ -30,6 +34,9 @@ class FakeFeedbackRepository implements FeedbackRepository {
     required String message,
     required String appVersion,
   }) async {
+    if (pendingSubmit != null) {
+      await pendingSubmit!.future;
+    }
     if (shouldFail) {
       throw StateError('offline');
     }
@@ -296,6 +303,96 @@ void main() {
       await tester.tap(find.byKey(const Key('feedback_done_button')));
       await tester.pumpAndSettle();
       expect(find.text('The Lamb of God'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Feedback screen confirms before discarding non-empty text and disables Send while sending',
+    (WidgetTester tester) async {
+      final feedbackRepo = FakeFeedbackRepository();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  key: const Key('open_feedback_host'),
+                  onPressed: () =>
+                      FeedbackScreen.open(context, repository: feedbackRepo),
+                  child: const Text('Open feedback'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Empty message pops immediately without asking.
+      await tester.tap(find.byKey(const Key('open_feedback_host')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your feedback?'), findsNothing);
+      expect(find.byKey(const Key('open_feedback_host')), findsOneWidget);
+
+      // 2. Non-empty message asks "Discard your feedback?" with Keep editing / Discard.
+      await tester.tap(find.byKey(const Key('open_feedback_host')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('feedback_message_field')),
+        'Draft message',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your feedback?'), findsOneWidget);
+      expect(find.text('Keep editing'), findsOneWidget);
+      expect(find.text('Discard'), findsOneWidget);
+
+      // Keep editing stays on FeedbackScreen with draft intact.
+      await tester.tap(
+        find.byKey(const Key('discard_feedback_keep_editing_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Draft message'), findsOneWidget);
+
+      // 3. While sending, Send button is disabled so tapping again cannot double-submit.
+      final completer = Completer<void>();
+      feedbackRepo.pendingSubmit = completer;
+      final sendBtn = find.byKey(const Key('feedback_send_button'));
+      await tester.ensureVisible(sendBtn);
+      await tester.tap(sendBtn);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(sendBtn).onPressed, isNull);
+      expect(find.text('Sending…'), findsOneWidget);
+
+      await tester.tap(sendBtn, warnIfMissed: false);
+      await tester.pump();
+      completer.complete();
+      await tester.pumpAndSettle();
+      expect(feedbackRepo.submissions.length, 1);
+
+      // 4. Reopen, type text, press back, and confirm Discard -> pops cleanly.
+      feedbackRepo.pendingSubmit = null;
+      await tester.tap(find.byKey(const Key('feedback_done_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open_feedback_host')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('feedback_message_field')),
+        'Will discard',
+      );
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('discard_feedback_confirm_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('open_feedback_host')), findsOneWidget);
     },
   );
 }
