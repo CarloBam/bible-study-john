@@ -59,6 +59,14 @@
           }
         },
         {
+          "client_id": "1010423308502-p09j3p5si4b5mi0ms6bek44efnvo791c.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kovalabs.biblestudy",
+            "certificate_hash": "3e816abb72c42e9d6cb33025a3b32fd87bcf04bb"
+          }
+        },
+        {
           "client_id": "1010423308502-ocjhh037o57mijb54tuqnkk4gb3dfudm.apps.googleusercontent.com",
           "client_type": 3
         }
