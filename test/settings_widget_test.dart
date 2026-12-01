@@ -309,11 +309,11 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Read on ESV.org'), findsOneWidget);
+      expect(find.text('Pray'), findsOneWidget);
 
       service.simulateNotificationTap();
       await tester.pumpAndSettle();
-      expect(find.text('Read on ESV.org'), findsNothing);
+      expect(find.text('Pray'), findsNothing);
       expect(find.text("Start today's study"), findsOneWidget);
     },
   );

@@ -32,6 +32,19 @@ class _LocalFileAssetBundle extends CachingAssetBundle {
   }
 }
 
+Future<void> _revealAllGuidedStudySteps(WidgetTester tester) async {
+  for (var step = 0; step < 6; step++) {
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pump();
+    final continueBtn = find.byKey(const Key('study_continue_button'));
+    await tester.scrollUntilVisible(continueBtn, 300);
+    await tester.ensureVisible(continueBtn);
+    await tester.pump();
+    await tester.tap(continueBtn);
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
   final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
@@ -140,6 +153,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
+      await _revealAllGuidedStudySteps(tester);
       final markDone = find.byKey(const Key('mark_as_done_button'));
       await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
@@ -249,6 +263,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
+      await _revealAllGuidedStudySteps(tester);
       final markDone = find.byKey(const Key('mark_as_done_button'));
       await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
@@ -265,6 +280,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
+      await _revealAllGuidedStudySteps(tester);
       await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
       await tester.pumpAndSettle();

@@ -252,9 +252,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open Study 2.
+      // Open Study 2 and walk through guided pace to reveal Mark as done.
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
+      for (var step = 0; step < 6; step++) {
+        await tester.pump(const Duration(seconds: 8));
+        await tester.pump();
+        final continueBtn = find.byKey(const Key('study_continue_button'));
+        await tester.scrollUntilVisible(continueBtn, 300);
+        await tester.ensureVisible(continueBtn);
+        await tester.pump();
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
+      }
 
       final reportBtn = find.byKey(const Key('study_report_problem_button'));
       await tester.scrollUntilVisible(reportBtn, 300);

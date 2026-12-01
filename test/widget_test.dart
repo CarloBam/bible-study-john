@@ -156,6 +156,23 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.byType(EditableText), findsNothing);
 
+      // Walk through the 6 guided-pace Continue steps so all sections and
+      // Mark as done are revealed in order.
+      Future<void> revealAllGuidedSteps() async {
+        for (var step = 0; step < 6; step++) {
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pump();
+          final continueBtn = find.byKey(const Key('study_continue_button'));
+          await tester.scrollUntilVisible(continueBtn, 300);
+          await tester.ensureVisible(continueBtn);
+          await tester.pump();
+          await tester.tap(continueBtn);
+          await tester.pumpAndSettle();
+        }
+      }
+
+      await revealAllGuidedSteps();
+
       // Verify exact Study section order:
       // Pray -> Read -> Intro -> What does it say? -> What does it mean?
       // -> So what? (both questions) -> Mark as done.
@@ -192,6 +209,7 @@ void main() {
       );
 
       // First ESV launch fails -> inline error + Retry shown.
+      await tester.scrollUntilVisible(find.text('Read on ESV.org'), -300);
       await tester.ensureVisible(find.text('Read on ESV.org'));
       await tester.tap(find.text('Read on ESV.org'));
       await tester.pumpAndSettle();
@@ -235,6 +253,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
+      await revealAllGuidedSteps();
       await tester.scrollUntilVisible(markDoneFinder, 300);
       await tester.pumpAndSettle();
       await tester.tap(markDoneFinder);
