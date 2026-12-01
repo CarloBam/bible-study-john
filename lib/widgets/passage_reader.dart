@@ -95,6 +95,7 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
 
     return Card(
       child: Padding(
@@ -102,13 +103,31 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Read',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: AppTheme.primary,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.auto_stories_outlined,
+                    size: 22,
+                    color: palette.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Read',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: palette.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               widget.passage,
               style: AppTheme.passageReferenceStyle(context),
@@ -130,9 +149,9 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppTheme.errorContainer,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.error, width: 1.5),
+                  color: palette.errorContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.error, width: 1.5),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,15 +159,15 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
                     Text(
                       'Could not open ESV.org. Check your browser or internet connection and try again.',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.onErrorContainer,
+                        color: palette.onErrorContainer,
                       ),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _handleOpen,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.error,
-                        side: const BorderSide(color: AppTheme.error, width: 2),
+                        foregroundColor: palette.error,
+                        side: BorderSide(color: palette.error, width: 2),
                       ),
                       icon: const Icon(Icons.refresh),
                       label: const Text('Retry'),

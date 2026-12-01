@@ -370,7 +370,17 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           scaffoldMessengerKey: _scaffoldMessengerKey,
           title: 'John: 25 Days',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(textSize: _settingsController.textSize),
+          themeMode: _settingsController.themeMode.toFlutterThemeMode(),
+          theme: AppTheme.light(
+            textSize: _settingsController.textSize,
+            colorTheme: _settingsController.colorTheme,
+            warmCream: _settingsController.warmCreamBackground,
+          ),
+          darkTheme: AppTheme.dark(
+            textSize: _settingsController.textSize,
+            colorTheme: _settingsController.colorTheme,
+            warmCream: _settingsController.warmCreamBackground,
+          ),
           home: _buildRootHome(),
         );
       },

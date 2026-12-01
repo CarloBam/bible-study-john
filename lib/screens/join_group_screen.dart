@@ -43,6 +43,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
       ]),
       builder: (context, _) {
         final theme = Theme.of(context);
+        final palette = AppTheme.paletteOf(context);
         final readingStyle = AppTheme.readingStyle(context);
         final progress = widget.progressController;
         final auth = widget.authConsentController;
@@ -86,23 +87,23 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
                               hintText: 'group.code',
                               labelStyle: theme.textTheme.labelLarge,
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: AppTheme.outline,
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: palette.outline,
                                   width: 1.5,
                                 ),
                               ),
                               enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: AppTheme.outline,
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: palette.outline,
                                   width: 1.5,
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: AppTheme.primary,
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: palette.primary,
                                   width: 2.5,
                                 ),
                               ),
@@ -118,17 +119,17 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
                               key: const Key('join_group_error_notice'),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: AppTheme.errorContainer,
-                                borderRadius: BorderRadius.circular(12),
+                                color: palette.errorContainer,
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: AppTheme.error,
+                                  color: palette.error,
                                   width: 1.5,
                                 ),
                               ),
                               child: Text(
                                 progress.joinErrorMessage!,
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: AppTheme.onErrorContainer,
+                                  color: palette.onErrorContainer,
                                 ),
                               ),
                             ),

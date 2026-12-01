@@ -135,5 +135,76 @@ class ReminderTime {
   String toString() => 'ReminderTime(${format24Hour()})';
 }
 
+/// Night mode preference persisted on device (`System` by default).
+enum AppThemeMode {
+  system(storageKey: 'system', label: 'System'),
+  light(storageKey: 'light', label: 'Light'),
+  dark(storageKey: 'dark', label: 'Dark');
+
+  const AppThemeMode({required this.storageKey, required this.label});
+
+  static const AppThemeMode defaultMode = AppThemeMode.system;
+
+  final String storageKey;
+  final String label;
+
+  ThemeMode toFlutterThemeMode() => switch (this) {
+    AppThemeMode.system => ThemeMode.system,
+    AppThemeMode.light => ThemeMode.light,
+    AppThemeMode.dark => ThemeMode.dark,
+  };
+
+  static AppThemeMode fromStorageKey(String? key) {
+    for (final value in AppThemeMode.values) {
+      if (value.storageKey == key) {
+        return value;
+      }
+    }
+    return defaultMode;
+  }
+}
+
+/// Five accessible colour themes persisted on device (`Classic` by default).
+enum AppColorTheme {
+  classic(
+    storageKey: 'classic',
+    label: 'Classic',
+    description: 'Deep navy & crisp paper',
+  ),
+  blush(
+    storageKey: 'blush',
+    label: 'Blush',
+    description: 'Soft rose petal accents',
+  ),
+  lavender(
+    storageKey: 'lavender',
+    label: 'Lavender',
+    description: 'Gentle wisteria & plum',
+  ),
+  sage(storageKey: 'sage', label: 'Sage', description: 'Calm botanical green'),
+  sky(storageKey: 'sky', label: 'Sky', description: 'Quiet morning blue');
+
+  const AppColorTheme({
+    required this.storageKey,
+    required this.label,
+    required this.description,
+  });
+
+  static const AppColorTheme defaultTheme = AppColorTheme.classic;
+
+  final String storageKey;
+  final String label;
+  final String description;
+
+  static AppColorTheme fromStorageKey(String? key) {
+    for (final value in AppColorTheme.values) {
+      if (value.storageKey == key) {
+        return value;
+      }
+    }
+    return defaultTheme;
+  }
+}
+
 /// Outcome of attempting to enable the daily local reminder.
 enum ReminderEnableResult { enabled, permissionDenied, unsupported, closed }

@@ -15,6 +15,7 @@ class SignInScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final theme = Theme.of(context);
+        final palette = AppTheme.paletteOf(context);
         final readingStyle = AppTheme.readingStyle(context);
 
         return Scaffold(
@@ -46,17 +47,17 @@ class SignInScreen extends StatelessWidget {
                               key: const Key('sign_in_cancelled_notice'),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: AppTheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(12),
+                                color: palette.primaryContainer,
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: AppTheme.primary,
+                                  color: palette.primary,
                                   width: 1.5,
                                 ),
                               ),
                               child: Text(
                                 controller.signInNotice!,
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: AppTheme.onPrimaryContainer,
+                                  color: palette.onPrimaryContainer,
                                 ),
                               ),
                             ),
@@ -67,17 +68,17 @@ class SignInScreen extends StatelessWidget {
                               key: const Key('sign_in_error_notice'),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: AppTheme.errorContainer,
-                                borderRadius: BorderRadius.circular(12),
+                                color: palette.errorContainer,
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: AppTheme.error,
+                                  color: palette.error,
                                   width: 1.5,
                                 ),
                               ),
                               child: Text(
                                 controller.errorMessage!,
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: AppTheme.onErrorContainer,
+                                  color: palette.onErrorContainer,
                                 ),
                               ),
                             ),

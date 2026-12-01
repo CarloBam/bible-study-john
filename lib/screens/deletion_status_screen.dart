@@ -23,6 +23,7 @@ class DeletionStatusScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final theme = Theme.of(context);
+        final palette = AppTheme.paletteOf(context);
         final readingStyle = AppTheme.readingStyle(context);
         final isReceipt = controller.isDeletionReceipt;
 
@@ -38,12 +39,12 @@ class DeletionStatusScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Align(
+                      Align(
                         alignment: Alignment.centerLeft,
                         child: Icon(
                           Icons.check_circle_outline,
                           size: 36,
-                          color: AppTheme.primary,
+                          color: palette.primary,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -64,7 +65,7 @@ class DeletionStatusScreen extends StatelessWidget {
                       Text(
                         'Carlo Bam verifies and completes deletion requests within 30 days. For help, email carlobam7@gmail.com.',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.secondaryInk,
+                          color: palette.secondaryInk,
                         ),
                       ),
                       const SizedBox(height: 24),

@@ -168,6 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _handleDeleteAccount() async {
+    final palette = AppTheme.paletteOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -184,8 +185,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           FilledButton(
             key: const Key('confirm_delete_account_button'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.error,
-              foregroundColor: AppTheme.onError,
+              backgroundColor: palette.error,
+              foregroundColor: palette.onError,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Delete my account'),
@@ -220,6 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ]),
       builder: (context, _) {
         final theme = Theme.of(context);
+        final palette = AppTheme.paletteOf(context);
         final settings = widget.settingsController;
         final auth = widget.authConsentController;
         final user = auth.currentUser;
@@ -232,6 +234,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _TextSizeSection(
                 selectedSize: settings.textSize,
                 onSelect: settings.setTextSize,
+              ),
+              const SizedBox(height: 16),
+              _AppearanceSection(
+                selectedMode: settings.themeMode,
+                selectedTheme: settings.colorTheme,
+                warmCream: settings.warmCreamBackground,
+                onSelectMode: settings.setThemeMode,
+                onSelectTheme: settings.setColorTheme,
+                onToggleWarmCream: settings.setWarmCreamBackground,
               ),
               if (settings.remindersSupported) ...[
                 const SizedBox(height: 16),
@@ -259,7 +270,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Text(
                           'Account',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppTheme.primary,
+                            color: palette.primary,
                           ),
                         ),
                       ),
@@ -276,7 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           user.email!,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppTheme.secondaryInk,
+                            color: palette.secondaryInk,
                           ),
                         ),
                       ],
@@ -292,11 +303,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         key: const Key('settings_delete_account_button'),
                         onPressed: auth.isBusy ? null : _handleDeleteAccount,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.error,
-                          side: const BorderSide(
-                            color: AppTheme.error,
-                            width: 2,
-                          ),
+                          foregroundColor: palette.error,
+                          side: BorderSide(color: palette.error, width: 2),
                         ),
                         icon: const Icon(Icons.delete_outline),
                         label: const Text('Delete my account and data'),
@@ -317,7 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Text(
                           'Privacy and Terms',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppTheme.primary,
+                            color: palette.primary,
                           ),
                         ),
                       ),
@@ -374,7 +382,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Text(
                           'Feedback',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppTheme.primary,
+                            color: palette.primary,
                           ),
                         ),
                       ),
@@ -382,7 +390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Text(
                         'Spotted a bug or have an idea? Send anonymous feedback without personal details.',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.secondaryInk,
+                          color: palette.secondaryInk,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -409,7 +417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Text(
                         'About and credit',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppTheme.primary,
+                          color: palette.primary,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -423,7 +431,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Text(
                         'Bible passages open externally on ESV.org in your device browser.',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.secondaryInk,
+                          color: palette.secondaryInk,
                         ),
                       ),
                     ],
@@ -438,6 +446,297 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+class _AppearanceSection extends StatelessWidget {
+  const _AppearanceSection({
+    required this.selectedMode,
+    required this.selectedTheme,
+    required this.warmCream,
+    required this.onSelectMode,
+    required this.onSelectTheme,
+    required this.onToggleWarmCream,
+  });
+
+  final AppThemeMode selectedMode;
+  final AppColorTheme selectedTheme;
+  final bool warmCream;
+  final ValueChanged<AppThemeMode> onSelectMode;
+  final ValueChanged<AppColorTheme> onSelectTheme;
+  final ValueChanged<bool> onToggleWarmCream;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+
+    return Card(
+      key: const Key('appearance_section'),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Appearance',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: palette.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Choose night mode and a gentle colour theme saved on this device.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: palette.secondaryInk,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Night mode',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: palette.onSurface,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final mode in AppThemeMode.values)
+                  _ThemeModeChip(
+                    mode: mode,
+                    selected: mode == selectedMode,
+                    onTap: () => onSelectMode(mode),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Colour theme',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: palette.onSurface,
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < AppColorTheme.values.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              _ColorThemeOptionTile(
+                option: AppColorTheme.values[i],
+                selected: AppColorTheme.values[i] == selectedTheme,
+                brightness: palette.brightness,
+                onTap: () => onSelectTheme(AppColorTheme.values[i]),
+              ),
+            ],
+            const SizedBox(height: 14),
+            SwitchListTile(
+              key: const Key('warm_cream_switch'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Warm cream background',
+                style: theme.textTheme.labelLarge,
+              ),
+              subtitle: Text(
+                'Use a soft journaling-paper tint behind your chosen theme.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.secondaryInk,
+                ),
+              ),
+              value: warmCream,
+              onChanged: onToggleWarmCream,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeModeChip extends StatelessWidget {
+  const _ThemeModeChip({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppThemeMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  IconData get _icon => switch (mode) {
+    AppThemeMode.system => Icons.brightness_auto_outlined,
+    AppThemeMode.light => Icons.light_mode_outlined,
+    AppThemeMode.dark => Icons.dark_mode_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Night mode ${mode.label}${selected ? ', selected' : ''}',
+      child: Material(
+        color: selected ? palette.primaryContainer : palette.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? palette.primary : palette.subtleBorder,
+            width: selected ? 2.5 : 1.5,
+          ),
+        ),
+        child: InkWell(
+          key: Key('theme_mode_${mode.storageKey}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 92),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      _icon,
+                      size: 20,
+                      color: selected
+                          ? palette.onPrimaryContainer
+                          : palette.secondaryInk,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      mode.label,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: selected
+                            ? palette.onPrimaryContainer
+                            : palette.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorThemeOptionTile extends StatelessWidget {
+  const _ColorThemeOptionTile({
+    required this.option,
+    required this.selected,
+    required this.brightness,
+    required this.onTap,
+  });
+
+  final AppColorTheme option;
+  final bool selected;
+  final Brightness brightness;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final activePalette = AppTheme.paletteOf(context);
+    final previewPalette = AppTheme.paletteFor(
+      colorTheme: option,
+      brightness: brightness,
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          'Colour theme ${option.label}, ${option.description}${selected ? ', selected' : ''}',
+      child: Material(
+        color: selected
+            ? activePalette.primaryContainer
+            : activePalette.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected
+                ? activePalette.primary
+                : activePalette.subtleBorder,
+            width: selected ? 2.5 : 1.5,
+          ),
+        ),
+        child: InkWell(
+          key: Key('color_theme_${option.storageKey}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: previewPalette.swatchPastel,
+                        border: Border.all(
+                          color: previewPalette.swatchPrimary,
+                          width: 4,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          option.label,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: selected
+                                ? activePalette.onPrimaryContainer
+                                : activePalette.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          option.description,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: selected
+                                ? activePalette.onPrimaryContainer
+                                : activePalette.secondaryInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    selected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    color: selected
+                        ? activePalette.primary
+                        : activePalette.secondaryInk,
+                    size: 24,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TextSizeSection extends StatelessWidget {
   const _TextSizeSection({required this.selectedSize, required this.onSelect});
 
@@ -447,6 +746,7 @@ class _TextSizeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
 
     return Card(
@@ -461,7 +761,7 @@ class _TextSizeSection extends StatelessWidget {
               child: Text(
                 'Text size',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppTheme.primary,
+                  color: palette.primary,
                 ),
               ),
             ),
@@ -469,7 +769,7 @@ class _TextSizeSection extends StatelessWidget {
             Text(
               'Choose a comfortable reading size. Your phone system text size is also respected.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppTheme.secondaryInk,
+                color: palette.secondaryInk,
               ),
             ),
             const SizedBox(height: 14),
@@ -477,9 +777,9 @@ class _TextSizeSection extends StatelessWidget {
               key: const Key('text_size_preview_box'),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.subtleBorder, width: 1.5),
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: palette.subtleBorder, width: 1.5),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,7 +787,7 @@ class _TextSizeSection extends StatelessWidget {
                   Text(
                     'Preview (${selectedSize.label})',
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: AppTheme.primary,
+                      color: palette.primary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -529,22 +829,23 @@ class _TextSizeOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     return Semantics(
       button: true,
       selected: selected,
       label: 'Text size ${option.label}${selected ? ', selected' : ''}',
       child: Material(
-        color: selected ? AppTheme.primaryContainer : AppTheme.cardSurface,
+        color: selected ? palette.primaryContainer : palette.cardSurface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: selected ? AppTheme.primary : AppTheme.subtleBorder,
+            color: selected ? palette.primary : palette.subtleBorder,
             width: selected ? 2.5 : 1.5,
           ),
         ),
         child: InkWell(
           key: Key('text_size_option_${option.storageKey}'),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 54, minWidth: 48),
@@ -556,7 +857,7 @@ class _TextSizeOptionTile extends StatelessWidget {
                     selected
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
-                    color: selected ? AppTheme.primary : AppTheme.secondaryInk,
+                    color: selected ? palette.primary : palette.secondaryInk,
                     size: 24,
                   ),
                   const SizedBox(width: 12),
@@ -568,8 +869,8 @@ class _TextSizeOptionTile extends StatelessWidget {
                           option.label,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: selected
-                                ? AppTheme.onPrimaryContainer
-                                : AppTheme.onSurface,
+                                ? palette.onPrimaryContainer
+                                : palette.onSurface,
                           ),
                         ),
                         if (selected) ...[
@@ -578,7 +879,7 @@ class _TextSizeOptionTile extends StatelessWidget {
                             'Active',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.primary,
+                              color: palette.primary,
                             ),
                           ),
                         ],
@@ -619,6 +920,7 @@ class _DailyReminderSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     final formattedTime = reminderTime.format24Hour();
 
     return Card(
@@ -633,7 +935,7 @@ class _DailyReminderSection extends StatelessWidget {
               child: Text(
                 'Daily reminder',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppTheme.primary,
+                  color: palette.primary,
                 ),
               ),
             ),
@@ -648,7 +950,7 @@ class _DailyReminderSection extends StatelessWidget {
               subtitle: Text(
                 enabled ? 'On — daily on this phone around $formattedTime.' : 'Off — choose a time to get a gentle daily reminder on this phone.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppTheme.secondaryInk,
+                  color: palette.secondaryInk,
                 ),
               ),
               value: enabled,
@@ -659,9 +961,9 @@ class _DailyReminderSection extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.primary, width: 1.5),
+                  color: palette.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.primary, width: 1.5),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -670,14 +972,14 @@ class _DailyReminderSection extends StatelessWidget {
                       'Reminder time: $formattedTime',
                       key: const Key('reminder_time_label'),
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: AppTheme.onPrimaryContainer,
+                        color: palette.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Delivered around this time using battery-friendly local scheduling and restored after restart.',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.onPrimaryContainer,
+                        color: palette.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -695,9 +997,9 @@ class _DailyReminderSection extends StatelessWidget {
                 key: const Key('xiaomi_battery_guidance_notice'),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.subtleBorder, width: 1.5),
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.subtleBorder, width: 1.5),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -705,7 +1007,7 @@ class _DailyReminderSection extends StatelessWidget {
                     Text(
                       'On Xiaomi phones, turn on Autostart and set Battery saver to "No restrictions" so reminders can arrive.',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.onSurface,
+                        color: palette.onSurface,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -725,9 +1027,9 @@ class _DailyReminderSection extends StatelessWidget {
                 key: const Key('reminder_permission_denied_notice'),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppTheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.error, width: 1.5),
+                  color: palette.errorContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.error, width: 1.5),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -735,7 +1037,7 @@ class _DailyReminderSection extends StatelessWidget {
                     Text(
                       'Notifications are turned off for this app. You can still read every study normally, or allow notifications in Android settings to enable reminders.',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.onErrorContainer,
+                        color: palette.onErrorContainer,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -743,8 +1045,8 @@ class _DailyReminderSection extends StatelessWidget {
                       key: const Key('open_notification_settings_button'),
                       onPressed: onOpenNotificationSettings,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.error,
-                        side: const BorderSide(color: AppTheme.error, width: 2),
+                        foregroundColor: palette.error,
+                        side: BorderSide(color: palette.error, width: 2),
                       ),
                       icon: const Icon(Icons.settings_outlined),
                       label: const Text('Open notification settings'),

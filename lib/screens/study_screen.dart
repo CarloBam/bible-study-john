@@ -89,7 +89,9 @@ class _StudyScreenState extends State<StudyScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
+    final doneStyle = TileStatusStyle.forStatus(context, StudyTileStatus.done);
 
     return Scaffold(
       appBar: AppBar(
@@ -118,7 +120,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   Text(
                     'Day ${widget.study.study} of ${widget.progressController.totalStudies}',
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: AppTheme.primary,
+                      color: palette.primary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -131,14 +133,9 @@ class _StudyScreenState extends State<StudyScreen> {
                     _StatusBanner(
                       icon: Icons.check_circle,
                       text: 'Completed — reading again',
-                      background: TileStatusStyle.forStatus(
-                        StudyTileStatus.done,
-                      ).background,
-                      foreground: TileStatusStyle.forStatus(
-                        StudyTileStatus.done,
-                      ).foreground,
-                      border: TileStatusStyle.forStatus(StudyTileStatus.done)
-                          .border,
+                      background: doneStyle.background,
+                      foreground: doneStyle.foreground,
+                      border: doneStyle.border,
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -146,6 +143,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 1. Pray
                   _StudySectionCard(
                     heading: 'Pray',
+                    icon: Icons.volunteer_activism_outlined,
                     body: Text(
                       'Before you begin, ask God to help you understand this passage and respond to Jesus with faith and obedience.',
                       style: readingStyle,
@@ -163,6 +161,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 3. Intro
                   _StudySectionCard(
                     heading: 'Intro',
+                    icon: Icons.lightbulb_outline,
                     body: Text(widget.study.intro, style: readingStyle),
                   ),
                   const SizedBox(height: 16),
@@ -170,6 +169,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 4. What does it say?
                   _StudySectionCard(
                     heading: 'What does it say?',
+                    icon: Icons.menu_book_outlined,
                     body: Text(widget.study.whatDoesItSay, style: readingStyle),
                   ),
                   const SizedBox(height: 16),
@@ -177,6 +177,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 5. What does it mean?
                   _StudySectionCard(
                     heading: 'What does it mean?',
+                    icon: Icons.psychology_alt_outlined,
                     body: Text(
                       widget.study.whatDoesItMean,
                       style: readingStyle,
@@ -187,6 +188,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 6. So what? (both questions)
                   _StudySectionCard(
                     heading: 'So what?',
+                    icon: Icons.favorite_outline,
                     body: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -203,7 +205,7 @@ class _StudyScreenState extends State<StudyScreen> {
                                 '${i + 1}. ',
                                 style: readingStyle.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: AppTheme.primary,
+                                  color: palette.primary,
                                 ),
                               ),
                               Expanded(
@@ -232,14 +234,9 @@ class _StudyScreenState extends State<StudyScreen> {
                     _StatusBanner(
                       icon: Icons.check_circle,
                       text: 'Study completed',
-                      background: TileStatusStyle.forStatus(
-                        StudyTileStatus.done,
-                      ).background,
-                      foreground: TileStatusStyle.forStatus(
-                        StudyTileStatus.done,
-                      ).foreground,
-                      border: TileStatusStyle.forStatus(StudyTileStatus.done)
-                          .border,
+                      background: doneStyle.background,
+                      foreground: doneStyle.foreground,
+                      border: doneStyle.border,
                     ),
                   const SizedBox(height: 16),
                   Align(
@@ -248,7 +245,7 @@ class _StudyScreenState extends State<StudyScreen> {
                       key: const Key('study_report_problem_button'),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
-                        foregroundColor: AppTheme.secondaryInk,
+                        foregroundColor: palette.secondaryInk,
                       ),
                       onPressed: () => FeedbackScreen.open(
                         context,
@@ -269,30 +266,47 @@ class _StudyScreenState extends State<StudyScreen> {
 }
 
 class _StudySectionCard extends StatelessWidget {
-  const _StudySectionCard({required this.heading, required this.body});
+  const _StudySectionCard({
+    required this.heading,
+    required this.icon,
+    required this.body,
+  });
 
   final String heading;
+  final IconData icon;
   final Widget body;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                heading,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppTheme.primary,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(icon, size: 22, color: palette.primary),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      heading,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: palette.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             body,
           ],
         ),
@@ -323,7 +337,7 @@ class _StatusBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: border, width: 1.5),
       ),
       child: Row(

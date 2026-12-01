@@ -109,6 +109,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
 
     return Scaffold(
@@ -132,7 +133,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               child: Text(
                                 'Feedback type',
                                 style: theme.textTheme.titleMedium?.copyWith(
-                                  color: AppTheme.primary,
+                                  color: palette.primary,
                                 ),
                               ),
                             ),
@@ -171,7 +172,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               child: Text(
                                 'Message',
                                 style: theme.textTheme.titleMedium?.copyWith(
-                                  color: AppTheme.primary,
+                                  color: palette.primary,
                                 ),
                               ),
                             ),
@@ -179,7 +180,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             Text(
                               'Feedback is saved without your name, email, or device details. Please avoid including personal information.',
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppTheme.secondaryInk,
+                                color: palette.secondaryInk,
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -197,23 +198,23 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 hintText: 'Describe the problem or idea…',
                                 counterText: '',
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.outline,
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: palette.outline,
                                     width: 1.5,
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.outline,
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: palette.outline,
                                     width: 1.5,
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.primary,
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: palette.primary,
                                     width: 2.5,
                                   ),
                                 ),
@@ -227,7 +228,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 '${_messageController.text.length} / $maxFeedbackMessageLength',
                                 key: const Key('feedback_char_counter'),
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: AppTheme.secondaryInk,
+                                  color: palette.secondaryInk,
                                 ),
                               ),
                             ),
@@ -241,9 +242,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         key: const Key('feedback_error_notice'),
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppTheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppTheme.error, width: 1.5),
+                          color: palette.errorContainer,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: palette.error, width: 1.5),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,7 +252,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             Text(
                               _errorMessage!,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppTheme.onErrorContainer,
+                                color: palette.onErrorContainer,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -259,9 +260,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               key: const Key('feedback_retry_button'),
                               onPressed: _canSubmit ? _submit : null,
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppTheme.error,
-                                side: const BorderSide(
-                                  color: AppTheme.error,
+                                foregroundColor: palette.error,
+                                side: BorderSide(
+                                  color: palette.error,
                                   width: 2,
                                 ),
                               ),
@@ -302,22 +303,23 @@ class _FeedbackTypeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     return Semantics(
       button: true,
       selected: selected,
       label: '${type.label}${selected ? ', selected' : ''}',
       child: Material(
-        color: selected ? AppTheme.primaryContainer : AppTheme.cardSurface,
+        color: selected ? palette.primaryContainer : palette.cardSurface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: selected ? AppTheme.primary : AppTheme.subtleBorder,
+            color: selected ? palette.primary : palette.subtleBorder,
             width: selected ? 2.5 : 1.5,
           ),
         ),
         child: InkWell(
           key: Key('feedback_type_${type.value}'),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           onTap: enabled ? onTap : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52, minWidth: 48),
@@ -329,7 +331,7 @@ class _FeedbackTypeTile extends StatelessWidget {
                     selected
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
-                    color: selected ? AppTheme.primary : AppTheme.secondaryInk,
+                    color: selected ? palette.primary : palette.secondaryInk,
                     size: 24,
                   ),
                   const SizedBox(width: 12),
@@ -338,8 +340,8 @@ class _FeedbackTypeTile extends StatelessWidget {
                       type.label,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: selected
-                            ? AppTheme.onPrimaryContainer
-                            : AppTheme.onSurface,
+                            ? palette.onPrimaryContainer
+                            : palette.onSurface,
                       ),
                     ),
                   ),
@@ -361,6 +363,7 @@ class _ConfirmationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     return Card(
       key: const Key('feedback_confirmation_card'),
       child: Padding(
@@ -368,12 +371,12 @@ class _ConfirmationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Icon(
                 Icons.check_circle_outline,
                 size: 36,
-                color: AppTheme.primary,
+                color: palette.primary,
               ),
             ),
             const SizedBox(height: 12),

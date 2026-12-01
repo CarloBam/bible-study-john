@@ -15,6 +15,9 @@ class LocalSettingsController extends ChangeNotifier {
        _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
 
   static const String textSizeKey = 'app_text_size';
+  static const String themeModeKey = 'app_theme_mode';
+  static const String colorThemeKey = 'app_color_theme';
+  static const String warmCreamKey = 'app_warm_cream_background';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -27,6 +30,9 @@ class LocalSettingsController extends ChangeNotifier {
   bool _initialized = false;
 
   AppTextSize _textSize = AppTextSize.defaultSize;
+  AppThemeMode _themeMode = AppThemeMode.defaultMode;
+  AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
+  bool _warmCreamBackground = false;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -37,6 +43,12 @@ class LocalSettingsController extends ChangeNotifier {
   bool get remindersSupported => _reminderService.isSupported;
 
   AppTextSize get textSize => _textSize;
+
+  AppThemeMode get themeMode => _themeMode;
+
+  AppColorTheme get colorTheme => _colorTheme;
+
+  bool get warmCreamBackground => _warmCreamBackground;
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -54,6 +66,9 @@ class LocalSettingsController extends ChangeNotifier {
   }) async {
     final prefs = await _getPrefs();
     _textSize = AppTextSize.fromStorageKey(prefs.getString(textSizeKey));
+    _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
+    _colorTheme = AppColorTheme.fromStorageKey(prefs.getString(colorThemeKey));
+    _warmCreamBackground = prefs.getBool(warmCreamKey) ?? false;
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -93,6 +108,36 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setString(textSizeKey, value.storageKey);
+  }
+
+  Future<void> setThemeMode(AppThemeMode value) async {
+    if (_themeMode == value) {
+      return;
+    }
+    _themeMode = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setString(themeModeKey, value.storageKey);
+  }
+
+  Future<void> setColorTheme(AppColorTheme value) async {
+    if (_colorTheme == value) {
+      return;
+    }
+    _colorTheme = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setString(colorThemeKey, value.storageKey);
+  }
+
+  Future<void> setWarmCreamBackground(bool value) async {
+    if (_warmCreamBackground == value) {
+      return;
+    }
+    _warmCreamBackground = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(warmCreamKey, value);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(

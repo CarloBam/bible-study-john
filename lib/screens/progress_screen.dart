@@ -137,11 +137,16 @@ class _ProgressHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     final next = progressController.nextStudyNumber;
     final streak = progressController.streak;
     final streakLabel = streak.currentStreak == 1
         ? '1 day'
         : '${streak.currentStreak} days';
+    final ratio = progressController.totalStudies > 0
+        ? (progressController.completedCount / progressController.totalStudies)
+              .clamp(0.0, 1.0)
+        : 0.0;
 
     final String groupLine;
     if (progressController.isBeforeStart) {
@@ -169,28 +174,40 @@ class _ProgressHeader extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               groupLine,
               style: theme.textTheme.titleMedium?.copyWith(
-                color: AppTheme.primary,
+                color: palette.primary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               '${progressController.completedCount} of ${progressController.totalStudies} completed · Streak: $streakLabel',
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 8,
+                backgroundColor: palette.primaryContainer,
+                valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
+                semanticsLabel:
+                    '${progressController.completedCount} of ${progressController.totalStudies} studies completed',
+              ),
+            ),
+            const SizedBox(height: 10),
             Text(
               nextLine,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppTheme.secondaryInk,
+                color: palette.secondaryInk,
               ),
             ),
           ],
@@ -274,7 +291,8 @@ class _StudyTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = TileStatusStyle.forStatus(status);
+    final palette = AppTheme.paletteOf(context);
+    final style = TileStatusStyle.forStatus(context, status);
     final semanticsNote = switch (status) {
       StudyTileStatus.done => 'Done. Tap to reread.',
       StudyTileStatus.today =>
@@ -294,12 +312,12 @@ class _StudyTile extends StatelessWidget {
       child: Material(
         color: style.background,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: style.border, width: style.borderWidth),
         ),
         child: InkWell(
           key: Key('study_tile_${study.study}'),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 76, minWidth: 48),
@@ -328,7 +346,7 @@ class _StudyTile extends StatelessWidget {
                   Text(
                     study.title,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppTheme.onSurface,
+                      color: palette.onSurface,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -347,7 +365,7 @@ class _StudyTile extends StatelessWidget {
                         Text(
                           '· Next',
                           style: theme.textTheme.labelLarge?.copyWith(
-                            color: AppTheme.primary,
+                            color: palette.primary,
                           ),
                         ),
                     ],

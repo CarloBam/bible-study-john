@@ -41,6 +41,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
       listenable: widget.controller,
       builder: (context, _) {
         final theme = Theme.of(context);
+        final palette = AppTheme.paletteOf(context);
         final readingStyle = AppTheme.readingStyle(context);
         final controller = widget.controller;
         final isPolicyUpdate = controller.isPolicyUpdatePrompt;
@@ -66,14 +67,14 @@ class _ConsentScreenState extends State<ConsentScreen> {
                       key: const Key('policy_updated_banner'),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.primary, width: 1.5),
+                        color: palette.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: palette.primary, width: 1.5),
                       ),
                       child: Text(
                         'Our Privacy Policy or Terms have been updated to version ${controller.currentPolicyVersion}. Please review and agree to continue.',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.onPrimaryContainer,
+                          color: palette.onPrimaryContainer,
                         ),
                       ),
                     ),
@@ -83,7 +84,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                     Text(
                       'Signed in as ${signedInUser.email ?? signedInUser.displayName ?? 'your Google account'}',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.secondaryInk,
+                        color: palette.secondaryInk,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -99,7 +100,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                             child: Text(
                               'What this app collects',
                               style: theme.textTheme.titleMedium?.copyWith(
-                                color: AppTheme.primary,
+                                color: palette.primary,
                               ),
                             ),
                           ),
@@ -122,7 +123,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                           Text(
                             'No Analytics, ads, payments, or member directory in this version. Bible passages open externally on ESV.org in your browser.',
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: AppTheme.secondaryInk,
+                              color: palette.secondaryInk,
                             ),
                           ),
                         ],
@@ -141,7 +142,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                             child: Text(
                               'Read our policies',
                               style: theme.textTheme.titleMedium?.copyWith(
-                                color: AppTheme.primary,
+                                color: palette.primary,
                               ),
                             ),
                           ),
@@ -202,14 +203,14 @@ class _ConsentScreenState extends State<ConsentScreen> {
                       key: const Key('consent_error_notice'),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppTheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.error, width: 1.5),
+                        color: palette.errorContainer,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: palette.error, width: 1.5),
                       ),
                       child: Text(
                         controller.errorMessage!,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.onErrorContainer,
+                          color: palette.onErrorContainer,
                         ),
                       ),
                     ),
@@ -253,8 +254,8 @@ class _ConsentScreenState extends State<ConsentScreen> {
                                     ),
                                     FilledButton(
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: AppTheme.error,
-                                        foregroundColor: AppTheme.onError,
+                                        backgroundColor: palette.error,
+                                        foregroundColor: palette.onError,
                                       ),
                                       onPressed: () =>
                                           Navigator.of(dialogContext).pop(true),
@@ -268,8 +269,8 @@ class _ConsentScreenState extends State<ConsentScreen> {
                               }
                             },
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.error,
-                        side: const BorderSide(color: AppTheme.error, width: 2),
+                        foregroundColor: palette.error,
+                        side: BorderSide(color: palette.error, width: 2),
                       ),
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Delete my account and data'),
@@ -293,6 +294,7 @@ class _BulletItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppTheme.paletteOf(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -300,7 +302,7 @@ class _BulletItem extends StatelessWidget {
           '• ',
           style: style.copyWith(
             fontWeight: FontWeight.w700,
-            color: AppTheme.primary,
+            color: palette.primary,
           ),
         ),
         Expanded(child: Text(text, style: style)),

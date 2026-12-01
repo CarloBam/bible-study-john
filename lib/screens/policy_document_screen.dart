@@ -68,6 +68,7 @@ class PolicyDocumentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
     final hostedUrl = launcher.uriFor(type).toString();
     final title = switch (type) {
@@ -93,9 +94,9 @@ class PolicyDocumentScreen extends StatelessWidget {
                 key: const Key('policy_offline_banner'),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.primary, width: 1.5),
+                  color: palette.primaryContainer,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: palette.primary, width: 1.5),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,14 +106,14 @@ class PolicyDocumentScreen extends StatelessWidget {
                           ? 'Offline in-app copy · Version $policyVersion'
                           : 'Offline in-app copy',
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: AppTheme.onPrimaryContainer,
+                        color: palette.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Official web page: $hostedUrl',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.onPrimaryContainer,
+                        color: palette.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -139,7 +140,7 @@ class PolicyDocumentScreen extends StatelessWidget {
                           child: Text(
                             sections[i].heading,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              color: AppTheme.primary,
+                              color: palette.primary,
                             ),
                           ),
                         ),
