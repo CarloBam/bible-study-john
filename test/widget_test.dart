@@ -160,8 +160,6 @@ void main() {
       // Mark as done are revealed in order.
       Future<void> revealAllGuidedSteps() async {
         for (var step = 0; step < 6; step++) {
-          await tester.pump(const Duration(seconds: 8));
-          await tester.pump();
           final continueBtn = find.byKey(const Key('study_continue_button'));
           await tester.scrollUntilVisible(continueBtn, 300);
           await tester.ensureVisible(continueBtn);
@@ -208,16 +206,19 @@ void main() {
         greaterThanOrEqualTo(AppTheme.readingFontSize),
       );
 
-      // First ESV launch fails -> inline error + Retry shown.
+      // First ESV launch shows one-time reading-window tip, then fails -> inline error + Retry shown.
       await tester.scrollUntilVisible(find.text('Read on ESV.org'), -300);
       await tester.ensureVisible(find.text('Read on ESV.org'));
       await tester.tap(find.text('Read on ESV.org'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('esv_tip_got_it_button')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('esv_tip_got_it_button')));
       await tester.pumpAndSettle();
 
       expect(launchedUris, [Uri.parse('https://www.esv.org/John+1:29-34/')]);
       expect(find.text('Retry'), findsOneWidget);
 
-      // Retry succeeds and clears error.
+      // Retry succeeds immediately (tip not shown a second time) and clears error.
       shouldSucceed = true;
       await tester.ensureVisible(find.text('Retry'));
       await tester.pumpAndSettle();

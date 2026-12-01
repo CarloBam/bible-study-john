@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/study.dart';
@@ -13,9 +11,9 @@ import 'feedback_screen.dart';
 /// Pray, Read, Intro, What does it say?, What does it mean?, So what? (both
 /// questions), and Mark as done.
 ///
-/// Unfinished studies follow a calm guided pace, revealing one section at a
-/// time with an 8-second pause before each "Continue" step becomes enabled.
-/// Completed studies display every section immediately with no pacing.
+/// Unfinished studies follow a guided pace, revealing one section at a time
+/// when the user taps "Continue". Completed studies display every section
+/// immediately with no pacing.
 class StudyScreen extends StatefulWidget {
   const StudyScreen({
     super.key,
@@ -24,9 +22,6 @@ class StudyScreen extends StatefulWidget {
     required this.passageReaderAdapter,
     required this.feedbackRepository,
   });
-
-  /// Seconds to pause before "Continue" becomes enabled on each guided step.
-  static const int paceDelaySeconds = 8;
 
   /// Total steps in a guided unfinished study:
   /// 1 Pray, 2 Read, 3 Intro, 4 What does it say?, 5 What does it mean?,
@@ -44,69 +39,77 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   final ScrollController _scrollController = ScrollController();
+  late final List<GlobalKey> _sectionKeys;
+  late final AppLifecycleListener _lifecycleListener;
+
   bool _submitting = false;
+  bool _awaitingEsvResume = false;
 
   // Ephemeral guided-pace state for unfinished studies. Always starts at step 1
   // (Pray) whenever an unfinished study is opened.
   int _revealedSteps = 1;
-  int _remainingSeconds = StudyScreen.paceDelaySeconds;
-  Timer? _paceTimer;
 
   @override
   void initState() {
     super.initState();
-    final isCompleted = widget.progressController.isCompleted(
-      widget.study.study,
+    _sectionKeys = List<GlobalKey>.generate(
+      StudyScreen.totalGuidedSteps,
+      (_) => GlobalKey(),
     );
-    if (isCompleted) {
+    _lifecycleListener = AppLifecycleListener(onResume: _handleAppResumed);
+    if (widget.progressController.isCompleted(widget.study.study)) {
       _revealedSteps = StudyScreen.totalGuidedSteps;
-      _remainingSeconds = 0;
-    } else {
-      _startPaceTimer();
     }
   }
 
   @override
   void dispose() {
-    _paceTimer?.cancel();
+    _lifecycleListener.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _startPaceTimer() {
-    _paceTimer?.cancel();
-    _remainingSeconds = StudyScreen.paceDelaySeconds;
-    _paceTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_remainingSeconds <= 1) {
-        timer.cancel();
-        setState(() {
-          _remainingSeconds = 0;
-        });
-      } else {
-        setState(() {
-          _remainingSeconds--;
-        });
-      }
-    });
+  void _handlePassageOpened() {
+    _awaitingEsvResume = true;
+  }
+
+  void _handleAppResumed() {
+    if (!_awaitingEsvResume || !mounted) {
+      return;
+    }
+    _awaitingEsvResume = false;
+    final isCompleted = widget.progressController.isCompleted(
+      widget.study.study,
+    );
+    final visibleSteps = isCompleted
+        ? StudyScreen.totalGuidedSteps
+        : _revealedSteps;
+    final newestIndex = (visibleSteps - 1).clamp(
+      0,
+      StudyScreen.totalGuidedSteps - 1,
+    );
+
+    final targetContext = _sectionKeys[newestIndex].currentContext;
+    if (targetContext == null) {
+      return;
+    }
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+      alignment: 0.1,
+    );
   }
 
   void _handleContinue() {
-    if (_remainingSeconds > 0 ||
-        _revealedSteps >= StudyScreen.totalGuidedSteps) {
+    if (_revealedSteps >= StudyScreen.totalGuidedSteps) {
       return;
     }
     setState(() {
       _revealedSteps++;
-      if (_revealedSteps < StudyScreen.totalGuidedSteps) {
-        _startPaceTimer();
-      } else {
-        _paceTimer?.cancel();
-        _remainingSeconds = 0;
-      }
     });
   }
 
@@ -143,6 +146,17 @@ class _StudyScreenState extends State<StudyScreen> {
             ),
           );
         Navigator.of(context).pop();
+      case MarkStudyDoneResult.networkError:
+        setState(() => _submitting = false);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save right now. Check your connection and try again.',
+              ),
+            ),
+          );
       case MarkStudyDoneResult.notAllowed:
       case MarkStudyDoneResult.failed:
         setState(() => _submitting = false);
@@ -151,7 +165,7 @@ class _StudyScreenState extends State<StudyScreen> {
           ..showSnackBar(
             const SnackBar(
               content: Text(
-                'Could not save your completion right now. Check your connection and try again.',
+                "Couldn't save this study. Please try again later, or send feedback from Settings.",
               ),
             ),
           );
@@ -187,12 +201,6 @@ class _StudyScreenState extends State<StudyScreen> {
                 ? _revealedSteps
                 : StudyScreen.totalGuidedSteps;
             final animateSections = isPaced && !reduceMotion;
-
-            if (!isPaced && _paceTimer != null) {
-              _paceTimer?.cancel();
-              _paceTimer = null;
-            }
-
             final showContinue =
                 isPaced && visibleSteps < StudyScreen.totalGuidedSteps;
 
@@ -227,15 +235,18 @@ class _StudyScreenState extends State<StudyScreen> {
                   const SizedBox(height: 20),
 
                   // 1. Pray
-                  _PacedSection(
-                    key: const ValueKey<String>('study_section_pray'),
-                    animate: animateSections,
-                    child: _StudySectionCard(
-                      heading: 'Pray',
-                      icon: Icons.volunteer_activism_outlined,
-                      body: Text(
-                        'Before you begin, ask God to help you understand this passage and respond to Jesus with faith and obedience.',
-                        style: readingStyle,
+                  KeyedSubtree(
+                    key: _sectionKeys[0],
+                    child: _PacedSection(
+                      key: const ValueKey<String>('study_section_pray'),
+                      animate: animateSections,
+                      child: _StudySectionCard(
+                        heading: 'Pray',
+                        icon: Icons.volunteer_activism_outlined,
+                        body: Text(
+                          'Before you begin, ask God to help you understand this passage and respond to Jesus with faith and obedience.',
+                          style: readingStyle,
+                        ),
                       ),
                     ),
                   ),
@@ -243,12 +254,16 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 2. Read (available from step 2 onward and never locks)
                   if (visibleSteps >= 2) ...[
                     const SizedBox(height: 16),
-                    _PacedSection(
-                      key: const ValueKey<String>('study_section_read'),
-                      animate: animateSections,
-                      child: PassageReaderSection(
-                        passage: widget.study.passage,
-                        adapter: widget.passageReaderAdapter,
+                    KeyedSubtree(
+                      key: _sectionKeys[1],
+                      child: _PacedSection(
+                        key: const ValueKey<String>('study_section_read'),
+                        animate: animateSections,
+                        child: PassageReaderSection(
+                          passage: widget.study.passage,
+                          adapter: widget.passageReaderAdapter,
+                          onPassageOpened: _handlePassageOpened,
+                        ),
                       ),
                     ),
                   ],
@@ -256,13 +271,16 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 3. Intro
                   if (visibleSteps >= 3) ...[
                     const SizedBox(height: 16),
-                    _PacedSection(
-                      key: const ValueKey<String>('study_section_intro'),
-                      animate: animateSections,
-                      child: _StudySectionCard(
-                        heading: 'Intro',
-                        icon: Icons.lightbulb_outline,
-                        body: Text(widget.study.intro, style: readingStyle),
+                    KeyedSubtree(
+                      key: _sectionKeys[2],
+                      child: _PacedSection(
+                        key: const ValueKey<String>('study_section_intro'),
+                        animate: animateSections,
+                        child: _StudySectionCard(
+                          heading: 'Intro',
+                          icon: Icons.lightbulb_outline,
+                          body: Text(widget.study.intro, style: readingStyle),
+                        ),
                       ),
                     ),
                   ],
@@ -270,15 +288,18 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 4. What does it say?
                   if (visibleSteps >= 4) ...[
                     const SizedBox(height: 16),
-                    _PacedSection(
-                      key: const ValueKey<String>('study_section_say'),
-                      animate: animateSections,
-                      child: _StudySectionCard(
-                        heading: 'What does it say?',
-                        icon: Icons.menu_book_outlined,
-                        body: Text(
-                          widget.study.whatDoesItSay,
-                          style: readingStyle,
+                    KeyedSubtree(
+                      key: _sectionKeys[3],
+                      child: _PacedSection(
+                        key: const ValueKey<String>('study_section_say'),
+                        animate: animateSections,
+                        child: _StudySectionCard(
+                          heading: 'What does it say?',
+                          icon: Icons.menu_book_outlined,
+                          body: Text(
+                            widget.study.whatDoesItSay,
+                            style: readingStyle,
+                          ),
                         ),
                       ),
                     ),
@@ -287,15 +308,18 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 5. What does it mean?
                   if (visibleSteps >= 5) ...[
                     const SizedBox(height: 16),
-                    _PacedSection(
-                      key: const ValueKey<String>('study_section_mean'),
-                      animate: animateSections,
-                      child: _StudySectionCard(
-                        heading: 'What does it mean?',
-                        icon: Icons.psychology_alt_outlined,
-                        body: Text(
-                          widget.study.whatDoesItMean,
-                          style: readingStyle,
+                    KeyedSubtree(
+                      key: _sectionKeys[4],
+                      child: _PacedSection(
+                        key: const ValueKey<String>('study_section_mean'),
+                        animate: animateSections,
+                        child: _StudySectionCard(
+                          heading: 'What does it mean?',
+                          icon: Icons.psychology_alt_outlined,
+                          body: Text(
+                            widget.study.whatDoesItMean,
+                            style: readingStyle,
+                          ),
                         ),
                       ),
                     ),
@@ -304,41 +328,44 @@ class _StudyScreenState extends State<StudyScreen> {
                   // 6. So what? (both questions)
                   if (visibleSteps >= 6) ...[
                     const SizedBox(height: 16),
-                    _PacedSection(
-                      key: const ValueKey<String>('study_section_so_what'),
-                      animate: animateSections,
-                      child: _StudySectionCard(
-                        heading: 'So what?',
-                        icon: Icons.favorite_outline,
-                        body: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (
-                              var i = 0;
-                              i < widget.study.soWhat.length;
-                              i++
-                            ) ...[
-                              if (i > 0) const SizedBox(height: 14),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${i + 1}. ',
-                                    style: readingStyle.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.primary,
+                    KeyedSubtree(
+                      key: _sectionKeys[5],
+                      child: _PacedSection(
+                        key: const ValueKey<String>('study_section_so_what'),
+                        animate: animateSections,
+                        child: _StudySectionCard(
+                          heading: 'So what?',
+                          icon: Icons.favorite_outline,
+                          body: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (
+                                var i = 0;
+                                i < widget.study.soWhat.length;
+                                i++
+                              ) ...[
+                                if (i > 0) const SizedBox(height: 14),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${i + 1}. ',
+                                      style: readingStyle.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.primary,
+                                      ),
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      widget.study.soWhat[i],
-                                      style: readingStyle,
+                                    Expanded(
+                                      child: Text(
+                                        widget.study.soWhat[i],
+                                        style: readingStyle,
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -347,35 +374,43 @@ class _StudyScreenState extends State<StudyScreen> {
                   // Guided-pace Continue button below the newest section
                   if (showContinue) ...[
                     const SizedBox(height: 20),
-                    _GuidedContinueControls(
-                      remainingSeconds: _remainingSeconds,
-                      totalSeconds: StudyScreen.paceDelaySeconds,
-                      onContinue: _handleContinue,
+                    FilledButton(
+                      key: const Key('study_continue_button'),
+                      onPressed: _handleContinue,
+                      child: const Text('Continue'),
                     ),
                   ],
 
                   // 7. Mark as done (or Completed confirmation when rereading)
                   if (visibleSteps >= StudyScreen.totalGuidedSteps) ...[
                     const SizedBox(height: 24),
-                    if (canMarkDone)
-                      _PacedSection(
-                        key: const ValueKey<String>('study_section_done'),
-                        animate: animateSections,
-                        child: FilledButton.icon(
-                          key: const Key('mark_as_done_button'),
-                          onPressed: _submitting ? null : _handleMarkAsDone,
-                          icon: const Icon(Icons.check),
-                          label: Text(_submitting ? 'Saving…' : 'Mark as done'),
-                        ),
-                      )
-                    else if (isCompleted)
-                      _StatusBanner(
-                        icon: Icons.check_circle,
-                        text: 'Study completed',
-                        background: doneStyle.background,
-                        foreground: doneStyle.foreground,
-                        border: doneStyle.border,
-                      ),
+                    KeyedSubtree(
+                      key: _sectionKeys[6],
+                      child: canMarkDone
+                          ? _PacedSection(
+                              key: const ValueKey<String>('study_section_done'),
+                              animate: animateSections,
+                              child: FilledButton.icon(
+                                key: const Key('mark_as_done_button'),
+                                onPressed: _submitting
+                                    ? null
+                                    : _handleMarkAsDone,
+                                icon: const Icon(Icons.check),
+                                label: Text(
+                                  _submitting ? 'Saving…' : 'Mark as done',
+                                ),
+                              ),
+                            )
+                          : isCompleted
+                          ? _StatusBanner(
+                              icon: Icons.check_circle,
+                              text: 'Study completed',
+                              background: doneStyle.background,
+                              foreground: doneStyle.foreground,
+                              border: doneStyle.border,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ],
 
                   const SizedBox(height: 16),
@@ -462,65 +497,6 @@ class _PacedSectionState extends State<_PacedSection>
       return widget.child;
     }
     return FadeTransition(opacity: opacity, child: widget.child);
-  }
-}
-
-class _GuidedContinueControls extends StatelessWidget {
-  const _GuidedContinueControls({
-    required this.remainingSeconds,
-    required this.totalSeconds,
-    required this.onContinue,
-  });
-
-  final int remainingSeconds;
-  final int totalSeconds;
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppTheme.paletteOf(context);
-    final isReady = remainingSeconds <= 0;
-    final progress = totalSeconds > 0
-        ? ((totalSeconds - remainingSeconds) / totalSeconds).clamp(0.0, 1.0)
-        : 1.0;
-
-    return Column(
-      key: const Key('study_pace_controls'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            key: const Key('study_pace_progress'),
-            value: progress,
-            minHeight: 6,
-            backgroundColor: palette.primaryContainer,
-            valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
-            semanticsLabel: isReady
-                ? 'Ready to continue'
-                : 'Continue available in $remainingSeconds seconds',
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          isReady
-              ? 'Ready when you are'
-              : 'Continue available in ${remainingSeconds}s',
-          key: const Key('study_pace_hint'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: isReady ? palette.primary : palette.secondaryInk,
-          ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          key: const Key('study_continue_button'),
-          onPressed: isReady ? onContinue : null,
-          child: const Text('Continue'),
-        ),
-      ],
-    );
   }
 }
 

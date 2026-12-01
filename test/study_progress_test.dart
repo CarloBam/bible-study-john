@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/services/membership_repository.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeInvite {
@@ -40,6 +42,7 @@ class FakeMembershipRepository implements MembershipRepository {
   final List<String> watchedDailyKeys = [];
 
   bool failOnComplete = false;
+  Object? completeError;
   bool dailyCountUnavailable = false;
 
   /// Helper matching the M1/M2/M3 Group Day 3 test scenario: Group started
@@ -236,6 +239,9 @@ class FakeMembershipRepository implements MembershipRepository {
     required int studyNumber,
     required String capeTownDayKey,
   }) async {
+    if (completeError != null) {
+      throw completeError!;
+    }
     if (failOnComplete) {
       throw StateError('network-error');
     }
@@ -604,6 +610,75 @@ void main() {
       await controllerA.clearForSignOut();
       expect(controllerA.activeDailyCountKey, isNull);
       expect(controllerA.dailyGroupCount, const DailyGroupCountState.loading());
+    });
+
+    test('markStudyDone logs safe diagnostics without PII and classifies network vs other errors', () async {
+      final logs = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) {
+          logs.add(message);
+        }
+      };
+      addTearDown(() => debugPrint = previousDebugPrint);
+
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'secret-uid-123',
+        completedCount: 1,
+        clock: clock,
+      );
+      addTearDown(repo.dispose);
+      final controller = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(controller.dispose);
+
+      // 1. Not signed in.
+      expect(await controller.markStudyDone(2), MarkStudyDoneResult.notAllowed);
+      expect(logs.last, contains('path=not_signed_in'));
+
+      await controller.loadForUser('secret-uid-123');
+
+      // 2. canMarkDone false (locked Day 4 on Day 3).
+      expect(await controller.markStudyDone(4), MarkStudyDoneResult.notAllowed);
+      expect(logs.last, contains('path=canMarkDone_false'));
+
+      // 3. Firebase unavailable & deadline-exceeded -> networkError.
+      for (final code in ['unavailable', 'deadline-exceeded']) {
+        repo.completeError = FirebaseException(
+          plugin: 'cloud_firestore',
+          code: code,
+          message: 'Transient network failure',
+        );
+        expect(
+          await controller.markStudyDone(2),
+          MarkStudyDoneResult.networkError,
+        );
+        expect(logs.last, contains('code=$code'));
+        expect(logs.last, contains('Transient network failure'));
+      }
+
+      // 4. Firebase permission-denied -> failed (not networkError).
+      repo.completeError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'Rules rejected write',
+      );
+      expect(await controller.markStudyDone(2), MarkStudyDoneResult.failed);
+      expect(logs.last, contains('code=permission-denied'));
+
+      // 5. Generic StateError -> failed.
+      repo.completeError = StateError('Unexpected state');
+      expect(await controller.markStudyDone(2), MarkStudyDoneResult.failed);
+      expect(logs.last, contains('type=StateError'));
+
+      // Verify zero PII (uid or invite joinCode) ever appeared in logs.
+      final combined = logs.join('\n');
+      expect(combined, isNot(contains('secret-uid-123')));
+      expect(combined, isNot(contains('valid-secret')));
     });
   });
 }

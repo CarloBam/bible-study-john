@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/study_progress.dart';
 
@@ -186,86 +187,110 @@ class FirestoreMembershipRepository implements MembershipRepository {
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
-  }) {
+  }) async {
     final memberRef = _firestore.collection(membersCollection).doc(uid);
-    return _firestore.runTransaction<CompleteStudyResult>((transaction) async {
-      final snapshot = await transaction.get(memberRef);
-      if (!snapshot.exists) {
-        throw StateError('Member document does not exist.');
-      }
-
-      final data = snapshot.data();
-      if (data == null) {
-        throw StateError('Member document is empty.');
-      }
-
-      final groupId = data[groupIdField]?.toString().trim();
-      if (groupId == null || groupId.isEmpty) {
-        throw StateError('Member document is missing groupId.');
-      }
-
-      final rawPrior = data[priorDoneAtField];
-      final priorTimestamps = <Timestamp>[
-        if (rawPrior is List)
-          for (final item in rawPrior)
-            if (item is Timestamp) item,
-      ];
-      final lastTimestamp = data[lastDoneAtField] is Timestamp
-          ? data[lastDoneAtField] as Timestamp
-          : null;
-
-      final currentCompleted =
-          priorTimestamps.length + (lastTimestamp == null ? 0 : 1);
-
-      if (currentCompleted >= studyNumber) {
-        return CompleteStudyResult.alreadyCompleted;
-      }
-      if (currentCompleted != studyNumber - 1) {
-        throw StateError(
-          'Expected study ${currentCompleted + 1}, received $studyNumber.',
-        );
-      }
-
-      final isFirstCompletionToday =
-          lastTimestamp == null ||
-          formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
-              capeTownDayKey;
-
-      DocumentReference<Map<String, dynamic>>? dailyRef;
-      DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
-      if (isFirstCompletionToday) {
-        dailyRef = _firestore
-            .collection(groupsCollection)
-            .doc(groupId)
-            .collection(dailySubcollection)
-            .doc(capeTownDayKey);
-        // Firestore requires all transaction reads before any writes.
-        dailySnapshot = await transaction.get(dailyRef);
-      }
-
-      final nextPrior = <Timestamp>[...priorTimestamps, ?lastTimestamp];
-
-      transaction.update(memberRef, {
-        groupIdField: data[groupIdField],
-        joinCodeField: data[joinCodeField],
-        priorDoneAtField: nextPrior,
-        lastDoneAtField: FieldValue.serverTimestamp(),
-      });
-
-      if (isFirstCompletionToday && dailyRef != null && dailySnapshot != null) {
-        if (!dailySnapshot.exists) {
-          transaction.set(dailyRef, {countField: 1});
-        } else {
-          final rawCount = dailySnapshot.data()?[countField];
-          if (rawCount is! int || rawCount < 0) {
-            throw StateError('Daily counter document has an invalid count.');
-          }
-          transaction.update(dailyRef, {countField: rawCount + 1});
+    try {
+      final result = await _firestore.runTransaction<CompleteStudyResult>((
+        transaction,
+      ) async {
+        final snapshot = await transaction.get(memberRef);
+        if (!snapshot.exists) {
+          throw StateError('Member document does not exist.');
         }
-      }
 
-      return CompleteStudyResult.completed;
-    });
+        final data = snapshot.data();
+        if (data == null) {
+          throw StateError('Member document is empty.');
+        }
+
+        final groupId = data[groupIdField]?.toString().trim();
+        if (groupId == null || groupId.isEmpty) {
+          throw StateError('Member document is missing groupId.');
+        }
+
+        final rawPrior = data[priorDoneAtField];
+        final priorTimestamps = <Timestamp>[
+          if (rawPrior is List)
+            for (final item in rawPrior)
+              if (item is Timestamp) item,
+        ];
+        final lastTimestamp = data[lastDoneAtField] is Timestamp
+            ? data[lastDoneAtField] as Timestamp
+            : null;
+
+        final currentCompleted =
+            priorTimestamps.length + (lastTimestamp == null ? 0 : 1);
+
+        if (currentCompleted >= studyNumber) {
+          return CompleteStudyResult.alreadyCompleted;
+        }
+        if (currentCompleted != studyNumber - 1) {
+          throw StateError(
+            'Expected study ${currentCompleted + 1}, received $studyNumber.',
+          );
+        }
+
+        final isFirstCompletionToday =
+            lastTimestamp == null ||
+            formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
+                capeTownDayKey;
+
+        DocumentReference<Map<String, dynamic>>? dailyRef;
+        DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
+        if (isFirstCompletionToday) {
+          dailyRef = _firestore
+              .collection(groupsCollection)
+              .doc(groupId)
+              .collection(dailySubcollection)
+              .doc(capeTownDayKey);
+          // Firestore requires all transaction reads before any writes.
+          dailySnapshot = await transaction.get(dailyRef);
+        }
+
+        final nextPrior = <Timestamp>[...priorTimestamps, ?lastTimestamp];
+
+        transaction.update(memberRef, {
+          groupIdField: data[groupIdField],
+          joinCodeField: data[joinCodeField],
+          priorDoneAtField: nextPrior,
+          lastDoneAtField: FieldValue.serverTimestamp(),
+        });
+
+        if (isFirstCompletionToday &&
+            dailyRef != null &&
+            dailySnapshot != null) {
+          if (!dailySnapshot.exists) {
+            transaction.set(dailyRef, {countField: 1});
+          } else {
+            final rawCount = dailySnapshot.data()?[countField];
+            if (rawCount is! int || rawCount < 0) {
+              throw StateError('Daily counter document has an invalid count.');
+            }
+            transaction.update(dailyRef, {countField: rawCount + 1});
+          }
+        }
+
+        return CompleteStudyResult.completed;
+      });
+      debugPrint(
+        '[completeStudy] study=$studyNumber dayKey=$capeTownDayKey '
+        'result=${result.name}',
+      );
+      return result;
+    } on FirebaseException catch (e) {
+      debugPrint(
+        '[completeStudy] study=$studyNumber dayKey=$capeTownDayKey '
+        'path=exception type=${e.runtimeType} code=${e.code} '
+        'message=${e.message}',
+      );
+      rethrow;
+    } catch (e) {
+      debugPrint(
+        '[completeStudy] study=$studyNumber dayKey=$capeTownDayKey '
+        'path=exception type=${e.runtimeType} message=$e',
+      );
+      rethrow;
+    }
   }
 
   static MemberProgressRecord? _parseMember(

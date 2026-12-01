@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/membership_repository.dart';
@@ -14,7 +15,13 @@ enum StudyJourneyState { beforeStart, active, caughtUp, complete, closed }
 enum MembershipLoadStatus { signedOut, loading, needsGroup, ready, error }
 
 /// Result of attempting to save a study completion to Firestore.
-enum MarkStudyDoneResult { completed, alreadyCompleted, notAllowed, failed }
+enum MarkStudyDoneResult {
+  completed,
+  alreadyCompleted,
+  notAllowed,
+  networkError,
+  failed,
+}
 
 /// Live state of today's aggregate group counter (`groups/{gid}/daily/{dayKey}`).
 enum DailyGroupCountStatus { loading, available, unavailable }
@@ -578,13 +585,24 @@ class StudyProgressController extends ChangeNotifier {
   /// Firestore transaction using `FieldValue.serverTimestamp()`.
   Future<MarkStudyDoneResult> markStudyDone(int studyNumber) async {
     final uid = _activeUid;
-    if (uid == null || _isBusy) {
+    if (uid == null) {
+      debugPrint('[markStudyDone] study=$studyNumber path=not_signed_in');
+      return MarkStudyDoneResult.notAllowed;
+    }
+    if (_isBusy) {
+      debugPrint('[markStudyDone] study=$studyNumber path=busy');
       return MarkStudyDoneResult.notAllowed;
     }
     if (isCompleted(studyNumber)) {
+      debugPrint('[markStudyDone] study=$studyNumber path=already_completed');
       return MarkStudyDoneResult.alreadyCompleted;
     }
     if (!canMarkDone(studyNumber)) {
+      debugPrint(
+        '[markStudyDone] study=$studyNumber path=canMarkDone_false '
+        '(status=$_status, completed=$completedCount, unlocked=$unlockedCount, '
+        'next=$nextStudyNumber, isClosed=$isClosed)',
+      );
       return MarkStudyDoneResult.notAllowed;
     }
 
@@ -597,6 +615,9 @@ class StudyProgressController extends ChangeNotifier {
         capeTownDayKey: formatCapeTownDayKey(today),
       );
       if (_activeUid != uid) {
+        debugPrint(
+          '[markStudyDone] study=$studyNumber path=account_changed_mid_flight',
+        );
         return MarkStudyDoneResult.notAllowed;
       }
 
@@ -607,12 +628,26 @@ class StudyProgressController extends ChangeNotifier {
         _member = updated;
       }
 
+      debugPrint('[markStudyDone] study=$studyNumber path=${result.name}');
       return switch (result) {
         CompleteStudyResult.completed => MarkStudyDoneResult.completed,
         CompleteStudyResult.alreadyCompleted =>
           MarkStudyDoneResult.alreadyCompleted,
       };
-    } catch (_) {
+    } on FirebaseException catch (e) {
+      debugPrint(
+        '[markStudyDone] study=$studyNumber path=exception '
+        'type=${e.runtimeType} code=${e.code} message=${e.message}',
+      );
+      if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+        return MarkStudyDoneResult.networkError;
+      }
+      return MarkStudyDoneResult.failed;
+    } catch (e) {
+      debugPrint(
+        '[markStudyDone] study=$studyNumber path=exception '
+        'type=${e.runtimeType} message=$e',
+      );
       return MarkStudyDoneResult.failed;
     } finally {
       _isBusy = false;

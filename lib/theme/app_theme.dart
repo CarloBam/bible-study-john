@@ -191,11 +191,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
 class AppTheme {
   AppTheme._();
 
-  /// Minimum reading text size (>= 18 logical pixels at Extra small).
-  static const double readingFontSize = 18.0;
+  /// Minimum reading text size (>= 17 logical pixels at Extra small).
+  static const double readingFontSize = 17.0;
 
-  /// Minimum body text size (>= 16 logical pixels at Extra small).
-  static const double bodyFontSize = 16.0;
+  /// Minimum body text size (>= 15 logical pixels at Extra small).
+  static const double bodyFontSize = 15.0;
 
   static const double cardRadius = 18.0;
   static const double controlRadius = 14.0;

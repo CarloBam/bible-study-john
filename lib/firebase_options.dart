@@ -61,7 +61,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAbBJs3HWb8kHMjPPzZUt3wCYRR-UkEYgI',
-    appId: '1:1010423308502:android:ab401bbd113c973d5e6977',
+    appId: '1:1010423308502:android:599b823edb2b6b005e6977',
     messagingSenderId: '1010423308502',
     projectId: 'bible-study-john',
     storageBucket: 'bible-study-john.firebasestorage.app',

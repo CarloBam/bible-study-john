@@ -256,8 +256,6 @@ void main() {
       await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
       for (var step = 0; step < 6; step++) {
-        await tester.pump(const Duration(seconds: 8));
-        await tester.pump();
         final continueBtn = find.byKey(const Key('study_continue_button'));
         await tester.scrollUntilVisible(continueBtn, 300);
         await tester.ensureVisible(continueBtn);

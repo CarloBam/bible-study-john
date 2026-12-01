@@ -92,7 +92,7 @@ void main() {
   });
 
   group('AppTextSize', () {
-    test('has 5 strictly increasing levels with Extra small 16/18 and Medium default', () {
+    test('has 5 strictly increasing whole-number levels (~5% reduced) with Medium default', () {
       expect(AppTextSize.values.length, 5);
       expect(AppTextSize.values.map((e) => e.label).toList(), [
         'Extra small',
@@ -102,11 +102,27 @@ void main() {
         'Extra large',
       ]);
 
-      expect(AppTextSize.extraSmall.bodyFontSize, 16.0);
-      expect(AppTextSize.extraSmall.readingFontSize, 18.0);
-      expect(AppTextSize.small.bodyFontSize, 18.0);
-      expect(AppTextSize.small.readingFontSize, 20.0);
+      expect(AppTextSize.extraSmall.bodyFontSize, 15.0);
+      expect(AppTextSize.extraSmall.readingFontSize, 17.0);
+      expect(AppTextSize.small.bodyFontSize, 17.0);
+      expect(AppTextSize.small.readingFontSize, 19.0);
+      expect(AppTextSize.medium.bodyFontSize, 19.0);
+      expect(AppTextSize.medium.readingFontSize, 21.0);
+      expect(AppTextSize.large.bodyFontSize, 21.0);
+      expect(AppTextSize.large.readingFontSize, 23.0);
+      expect(AppTextSize.extraLarge.bodyFontSize, 23.0);
+      expect(AppTextSize.extraLarge.readingFontSize, 26.0);
       expect(AppTextSize.defaultSize, AppTextSize.medium);
+
+      for (final size in AppTextSize.values) {
+        expect(size.bodyFontSize % 1, 0);
+        expect(size.readingFontSize % 1, 0);
+        expect(size.passageReferenceFontSize % 1, 0);
+        expect(size.headlineMediumSize % 1, 0);
+        expect(size.headlineSmallSize % 1, 0);
+        expect(size.titleLargeSize % 1, 0);
+        expect(size.titleMediumSize % 1, 0);
+      }
 
       for (var i = 1; i < AppTextSize.values.length; i++) {
         expect(

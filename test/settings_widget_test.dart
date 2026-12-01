@@ -79,7 +79,7 @@ void main() {
   }
 
   testWidgets(
-    'Settings shows 5 text sizes (Medium default, Extra small 16/18), updates live preview, and persists',
+    'Settings shows 5 text sizes (Medium default, Extra small 15/17), updates live preview, and persists',
     (WidgetTester tester) async {
       final service = FakeReminderService(supported: true);
       final settings = LocalSettingsController(reminderService: service);
@@ -118,7 +118,7 @@ void main() {
         AppTextSize.medium.readingFontSize,
       );
 
-      // Select Extra small -> preview updates to 18 lp reading.
+      // Select Extra small -> preview updates to 17 lp reading.
       final extraSmallFinder = find.byKey(
         const Key('text_size_option_extraSmall'),
       );
@@ -129,7 +129,7 @@ void main() {
       final extraSmallPreview = tester.widget<Text>(
         find.byKey(const Key('text_size_preview_sentence')),
       );
-      expect(extraSmallPreview.style?.fontSize, 18.0);
+      expect(extraSmallPreview.style?.fontSize, 17.0);
 
       // Switch to Extra large and verify preview updates immediately.
       final extraLargeFinder = find.byKey(

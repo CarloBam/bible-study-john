@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   group('StudyRepository', () {
@@ -69,6 +70,47 @@ void main() {
 
       final result = await adapter.openPassage('John 1:1–18');
       expect(result, isFalse);
+    });
+
+    test('prefers LaunchMode.inAppBrowserView and falls back to externalApplication', () async {
+      final attemptedModes = <LaunchMode>[];
+      final inAppAdapter = EsvPassageReaderAdapter(
+        modeLauncher: (uri, mode) async {
+          attemptedModes.add(mode);
+          return true;
+        },
+      );
+      expect(await inAppAdapter.openPassage('John 1:1–18'), isTrue);
+      expect(attemptedModes, [LaunchMode.inAppBrowserView]);
+
+      attemptedModes.clear();
+      final fallbackAdapter = EsvPassageReaderAdapter(
+        modeLauncher: (uri, mode) async {
+          attemptedModes.add(mode);
+          return mode == LaunchMode.externalApplication;
+        },
+      );
+      expect(await fallbackAdapter.openPassage('John 1:1–18'), isTrue);
+      expect(attemptedModes, [
+        LaunchMode.inAppBrowserView,
+        LaunchMode.externalApplication,
+      ]);
+
+      attemptedModes.clear();
+      final throwingFallback = EsvPassageReaderAdapter(
+        modeLauncher: (uri, mode) async {
+          attemptedModes.add(mode);
+          if (mode == LaunchMode.inAppBrowserView) {
+            throw StateError('in-app browser unavailable');
+          }
+          return true;
+        },
+      );
+      expect(await throwingFallback.openPassage('John 1:1–18'), isTrue);
+      expect(attemptedModes, [
+        LaunchMode.inAppBrowserView,
+        LaunchMode.externalApplication,
+      ]);
     });
   });
 }
