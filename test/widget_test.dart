@@ -86,9 +86,12 @@ void main() {
       clock: clock,
     );
     addTearDown(repo.dispose);
+    final connectivity = FakeConnectivityMonitor();
+    addTearDown(connectivity.dispose);
     final controller = StudyProgressController(
       repository: repo,
       clock: clock,
+      connectivityMonitor: connectivity,
       scheduleMidnightTimer: false,
     );
     addTearDown(controller.dispose);

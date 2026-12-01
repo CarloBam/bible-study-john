@@ -59,11 +59,14 @@ void main() {
         uid: 'uid-a',
         clock: clock,
       );
+      final connectivity = FakeConnectivityMonitor();
       final progress = StudyProgressController(
         repository: membershipRepo,
         clock: clock,
+        connectivityMonitor: connectivity,
         scheduleMidnightTimer: false,
       );
+      addTearDown(connectivity.dispose);
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
       addTearDown(membershipRepo.dispose);
@@ -216,11 +219,14 @@ void main() {
         priorDoneAt: [],
         lastDoneAt: null,
       );
+      final connectivity = FakeConnectivityMonitor();
       final progress = StudyProgressController(
         repository: membershipRepo,
         clock: clock,
+        connectivityMonitor: connectivity,
         scheduleMidnightTimer: false,
       );
+      addTearDown(connectivity.dispose);
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
       addTearDown(membershipRepo.dispose);
@@ -314,11 +320,14 @@ void main() {
         uid: 'uid-a',
         clock: clock,
       );
+      final connectivity = FakeConnectivityMonitor();
       final progress = StudyProgressController(
         repository: membershipRepo,
         clock: clock,
+        connectivityMonitor: connectivity,
         scheduleMidnightTimer: false,
       );
+      addTearDown(connectivity.dispose);
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
       addTearDown(membershipRepo.dispose);
@@ -372,11 +381,14 @@ void main() {
         uid: 'uid-a',
         clock: clock,
       );
+      final connectivity = FakeConnectivityMonitor();
       final progress = StudyProgressController(
         repository: membershipRepo,
         clock: clock,
+        connectivityMonitor: connectivity,
         scheduleMidnightTimer: false,
       );
+      addTearDown(connectivity.dispose);
       addTearDown(settings.dispose);
       addTearDown(progress.dispose);
       addTearDown(membershipRepo.dispose);

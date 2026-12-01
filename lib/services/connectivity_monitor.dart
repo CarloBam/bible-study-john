@@ -28,7 +28,9 @@ class ConnectivityPlusMonitor implements ConnectivityMonitor {
   @override
   Future<bool> hasConnectivity() async {
     try {
-      final results = await _connectivity.checkConnectivity();
+      final results = await _connectivity.checkConnectivity().timeout(
+        const Duration(seconds: 2),
+      );
       return isOnlineResults(results);
     } on MissingPluginException {
       // Fail open in test environments or platforms without plugin channels.
