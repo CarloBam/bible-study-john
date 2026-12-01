@@ -348,17 +348,44 @@ void main() {
     'Mark as done queues offline on network error and shows generic error SnackBar on permission-denied',
     (WidgetTester tester) async {
       final (controller, repo) = await makeReadyController(completedCount: 1);
+      final feedbackRepo = FakeFeedbackRepository();
+      final adapter = EsvPassageReaderAdapter(launcher: (_) async => true);
 
       await tester.pumpWidget(
-        buildStudyHost(
-          study: studies[1],
-          controller: controller,
-          adapter: EsvPassageReaderAdapter(launcher: (_) async => true),
-          feedbackRepository: FakeFeedbackRepository(),
-          disableAnimations: true,
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    key: const Key('open_study_error_test'),
+                    onPressed: () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => StudyScreen(
+                            study: studies[1],
+                            progressController: controller,
+                            passageReaderAdapter: adapter,
+                            feedbackRepository: feedbackRepo,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Open Study 2'),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       );
-      await tester.pump();
+      await tester.tap(find.byKey(const Key('open_study_error_test')));
+      await tester.pumpAndSettle();
 
       for (var i = 0; i < 6; i++) {
         await _tapContinue(tester);
@@ -386,7 +413,7 @@ void main() {
       expect(controller.isCompleted(2), isFalse);
       expect(controller.pendingCompletions, isEmpty);
 
-      // 2. Network error (unavailable) -> queues locally and shows offline SnackBar.
+      // 2. Network error (unavailable) -> queues locally, pops, and shows offline SnackBar.
       repo.completeError = FirebaseException(
         plugin: 'cloud_firestore',
         code: 'unavailable',
