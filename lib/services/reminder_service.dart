@@ -110,7 +110,7 @@ class AndroidLocalReminderService implements ReminderService {
   static const String channelId = 'daily_study_reminder';
   static const String channelName = 'Daily study reminder';
   static const String channelDescription =
-      'Daily reminder to read your John: 25 Days study';
+      'Daily reminder to read your Bible Study: John study';
   static const String openTodayPayload = 'open_today';
   static const MethodChannel _appSettingsChannel = MethodChannel(
     'com.kovalabs.biblestudy/app_settings',
@@ -273,7 +273,7 @@ class AndroidLocalReminderService implements ReminderService {
     for (var i = 0; i < occurrences.length; i++) {
       await _plugin.zonedSchedule(
         id: baseNotificationId + i,
-        title: 'John: 25 Days',
+        title: 'Bible Study: John',
         body: "Time for today's study in the Gospel of John.",
         scheduledDate: occurrences[i],
         notificationDetails: details,

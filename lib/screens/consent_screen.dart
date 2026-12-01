@@ -48,7 +48,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
         final signedInUser = controller.currentUser;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('John: 25 Days')),
+          appBar: AppBar(title: const Text('Bible Study: John')),
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),

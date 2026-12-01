@@ -45,6 +45,7 @@ dependencies:
   google_sign_in: ^7.2.0
   cloud_firestore: ^7.2.0
   connectivity_plus: ^7.3.2
+  flutter_native_splash: ^2.4.8
 
 dev_dependencies:
   flutter_test:
@@ -57,7 +58,6 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
-  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -72,6 +72,7 @@ flutter:
 
   assets:
     - assets/studies/john_studies.json
+    - assets/icon/splash_icon.png
 
 flutter_launcher_icons:
   android: true

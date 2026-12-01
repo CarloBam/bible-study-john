@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'firebase_options.dart';
@@ -23,9 +24,10 @@ import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // Milestone M7: Firebase Auth + Firestore + hosted legal/deletion pages
+  // Milestone M7–M8: Firebase Auth + Firestore + hosted legal/deletion pages
   // with offline in-app fallbacks. M6 Analytics is deferred (no Analytics).
   runApp(const BibleStudyApp());
 }
@@ -45,6 +47,7 @@ class BibleStudyApp extends StatefulWidget {
     this.passageReaderAdapter,
     this.legalLinkLauncher,
     this.timePickerBuilder,
+    this.onRemoveNativeSplash,
   });
 
   final StudyRepository studyRepository;
@@ -60,6 +63,7 @@ class BibleStudyApp extends StatefulWidget {
   final LegalLinkLauncher? legalLinkLauncher;
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
+  final VoidCallback? onRemoveNativeSplash;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -282,7 +286,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
               if (snapshot.hasError) {
                 return Scaffold(
-                  appBar: AppBar(title: const Text('John: 25 Days')),
+                  appBar: AppBar(title: const Text('Bible Study: John')),
                   body: SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -376,7 +380,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         return MaterialApp(
           navigatorKey: _navigatorKey,
           scaffoldMessengerKey: _scaffoldMessengerKey,
-          title: 'John: 25 Days',
+          title: 'Bible Study: John',
           debugShowCheckedModeBanner: false,
           themeMode: _settingsController.themeMode.toFlutterThemeMode(),
           theme: AppTheme.light(
@@ -389,6 +393,12 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             colorTheme: _settingsController.colorTheme,
             warmCream: _settingsController.warmCreamBackground,
           ),
+          builder: (context, child) {
+            return SplashFadeOverlay(
+              onRemoveNativeSplash: widget.onRemoveNativeSplash,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: _buildRootHome(),
         );
       },
@@ -419,7 +429,7 @@ class _LoadErrorScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('John: 25 Days')),
+      appBar: AppBar(title: const Text('Bible Study: John')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -452,6 +462,113 @@ class _LoadErrorScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Full-screen Flutter splash overlay matching the native launch screen
+/// (`#0C1C38` background with `assets/icon/splash_icon.png` centred at
+/// 288×288 lp). Once painted on the first frame, removes the native splash
+/// and fades out over 500 ms with an ease-out curve (or removes immediately
+/// when reduce-motion / disable-animations is enabled).
+class SplashFadeOverlay extends StatefulWidget {
+  const SplashFadeOverlay({
+    super.key,
+    required this.child,
+    this.onRemoveNativeSplash,
+  });
+
+  static const Color backgroundColor = Color(0xFF0C1C38);
+  static const String iconAssetPath = 'assets/icon/splash_icon.png';
+  static const double iconSize = 288.0;
+  static const Duration fadeDuration = Duration(milliseconds: 500);
+
+  final Widget child;
+  final VoidCallback? onRemoveNativeSplash;
+
+  @override
+  State<SplashFadeOverlay> createState() => _SplashFadeOverlayState();
+}
+
+class _SplashFadeOverlayState extends State<SplashFadeOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  bool _dismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: SplashFadeOverlay.fadeDuration,
+    );
+    _opacity = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _dismissed = true);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleFirstFramePainted();
+    });
+  }
+
+  void _handleFirstFramePainted() {
+    (widget.onRemoveNativeSplash ?? FlutterNativeSplash.remove)();
+    if (!mounted) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _dismissed = true);
+      return;
+    }
+    unawaited(_controller.forward());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (!_dismissed)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: FadeTransition(
+                key: const Key('splash_fade_transition'),
+                opacity: _opacity,
+                child: ColoredBox(
+                  key: const Key('splash_fade_overlay'),
+                  color: SplashFadeOverlay.backgroundColor,
+                  child: Center(
+                    child: Image.asset(
+                      SplashFadeOverlay.iconAssetPath,
+                      key: const Key('splash_fade_icon'),
+                      width: SplashFadeOverlay.iconSize,
+                      height: SplashFadeOverlay.iconSize,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        width: SplashFadeOverlay.iconSize,
+                        height: SplashFadeOverlay.iconSize,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -158,15 +158,17 @@ class PolicyDocumentScreen extends StatelessWidget {
     );
   }
 
+  static const String privacyLastUpdated = '1 December 2026';
+
   static const List<({String heading, String body})> _privacySections = [
     (
       heading: 'Who runs this app',
       body:
-          'John: 25 Days is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults aged 18 and older in your church group. Contact: $publicSupportEmail.',
+          'Bible Study: John is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults aged 18 and older in your church group. Contact: $publicSupportEmail. Last updated: $privacyLastUpdated.',
     ),
     (
       heading: 'What the app stores',
-      body: 'Google account (via Firebase Authentication): your Google user ID, display name, and email address so you can sign in (kept in Firebase Auth and not copied into the study database). In Firestore: your accepted policy version and acceptance date, your group membership and invite code, up to 25 server-recorded study completion times (no written answers), and your group daily total (integer count only — no names, emails, user IDs, or attendance lists). If you choose to send in-app feedback, we save only the feedback type, your message (up to 1,000 characters), the app version, and the server submission time, with no name, email, user ID, or device identifiers. Local text size and daily reminder settings stay on your device only.',
+      body: 'Google account (via Firebase Authentication): your Google user ID, display name, and email address so you can sign in (kept in Firebase Auth and not copied into the study database). In Firestore: your accepted policy version and acceptance date, your group membership and invite code, up to 25 server-recorded study completion times (no written answers), and your group daily total (integer count only — no names, emails, user IDs, or attendance lists). If you choose to send in-app feedback, we save only the feedback type, your message (up to 1,000 characters), the app version, and the server submission time, with no name, email, user ID, or device identifiers. Local data on your device: your text size, colour theme (including warm cream background), night mode, daily reminder enabled state and time, and a one-time reading tip flag stay on your phone only. If you mark a study done while offline, the study number and completion time are saved on your phone (keyed to your account) until they sync, and are then removed (or cleared if you request account deletion).',
     ),
     (
       heading: 'No ads and no Analytics in this version',
@@ -177,20 +179,29 @@ class PolicyDocumentScreen extends StatelessWidget {
       body: 'We use your data only to sign you in, confirm you agreed to the current policy version, unlock one study per Cape Town calendar day, save your progress and streak across devices, display your group daily total count, and read optional anonymous feedback. Peer devices see only today\'s count number (though in a very small group a count change may still allow inference).',
     ),
     (
+      heading: 'Where your data is stored',
+      body: 'Cloud Firestore data is stored in Google Cloud\'s Johannesburg region (africa-south1). Firebase Authentication is a Google service that may process sign-in data outside South Africa.',
+    ),
+    (
       heading: 'External Bible reading (ESV.org)',
-      body: 'Tapping "Read on ESV.org" opens https://www.esv.org in your device browser. Your browser sends a normal web request directly to ESV.org under ESV.org\'s own privacy policy and terms. This app does not use the ESV API or cache Bible text.',
+      body: 'Tapping "Read on ESV.org" opens https://www.esv.org in an in-app reading window (falling back to your device\'s web browser if needed). Your device sends a normal web request directly to ESV.org, governed by ESV.org\'s own privacy policy and terms. This app does not use the ESV API, does not cache Bible text, and does not send your account details to ESV.org.',
     ),
     (
       heading: 'Deletion within 30 days and study closure',
       body:
-          'You can request deletion at any time in Settings ("Delete my account and data") or by emailing $publicSupportEmail from the Google email address you used to sign in (see https://bible-study-john.web.app/delete-account). Carlo Bam verifies ownership and removes your Firebase Authentication account and personal Firestore records within 30 days. Local reminders are cancelled on sign-out or deletion; offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
+          'You can request deletion at any time in Settings ("Delete my account and data") or by emailing $publicSupportEmail from the Google email address you used to sign in (see https://bible-study-john.web.app/delete-account). Carlo Bam verifies ownership and removes your Firebase Authentication account and personal Firestore records within 30 days. Local reminders are cancelled on sign-out or deletion, and queued offline completions for your account are cleared on deletion; offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
+    ),
+    (
+      heading: 'Your rights',
+      body:
+          'Under South Africa\'s Protection of Personal Information Act (POPIA), you may ask to access, correct, or delete your personal information by emailing $publicSupportEmail, and you may lodge a complaint with the Information Regulator (inforegulator.org.za).',
     ),
   ];
 
   static const List<({String heading, String body})> _termsSections = [
     (
       heading: 'Eligibility and purpose (Adults 18+ only)',
-      body: 'John: 25 Days is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study with your church group. By using the app, you confirm that you are 18 or older.',
+      body: 'Bible Study: John is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study with your church group. By using the app, you confirm that you are 18 or older.',
     ),
     (
       heading: 'Your account and invite code',
@@ -198,7 +209,7 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'Content credit and external links',
-      body: "Study questions provided for your church group, used with permission. Bible passage links open https://www.esv.org in your external browser, which is governed by ESV.org's own terms and privacy policy.",
+      body: "Study questions provided for your church group, used with permission. Bible passage links open https://www.esv.org in an in-app reading window (or your device's web browser if needed), governed by ESV.org's own terms and privacy policy.",
     ),
     (
       heading: 'No ads and no Analytics in this version',
@@ -214,16 +225,16 @@ class PolicyDocumentScreen extends StatelessWidget {
   static const List<({String heading, String body})> _deleteAccountSections = [
     (
       heading: 'Delete inside the app',
-      body: 'Open Settings and tap "Delete my account and data" (also available on the updated-policy consent screen). This creates a private deletion request immediately, freezes access, cancels local reminders on your phone, and signs you out.',
+      body: 'Open Settings and tap "Delete my account and data" (also available on the updated-policy consent screen). This creates a private deletion request immediately, freezes access, cancels local reminders on your phone, clears queued offline completions for your account, and signs you out.',
     ),
     (
       heading: 'Delete by email (no sign-in needed)',
       body:
-          'Email $publicSupportEmail from the Google email address you used in the app with the subject "Delete my John: 25 Days account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
+          'Email $publicSupportEmail from the Google email address you used in the app with the subject "Delete my Bible Study: John account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
     ),
     (
       heading: 'What is removed and timing',
-      body: 'Carlo Bam verifies ownership and permanently deletes your Firebase Authentication account, consent record, group membership/progress record, and deletion lock within 30 days. Aggregate group daily counts (integer only) and anonymous feedback messages are not linked to your identity, and Analytics is not used in this version. Offline devices cannot be remotely wiped until they reconnect (uninstalling removes local settings immediately), and Google service logs follow Google\'s retention schedules.',
+      body: 'Carlo Bam verifies ownership and permanently deletes your Firebase Authentication account, consent record, group membership/progress record, and deletion lock within 30 days. Aggregate group daily counts (integer only) and anonymous feedback messages are not linked to your identity, and Analytics is not used in this version. Offline devices cannot be remotely wiped until they reconnect (uninstalling removes local data immediately), and Google service logs follow Google\'s retention schedules.',
     ),
   ];
 }

@@ -451,4 +451,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'SplashFadeOverlay removes native splash after first frame, fades out over 500ms, and removes immediately when reduce motion is on',
+    (WidgetTester tester) async {
+      // 1. Animations enabled: overlay renders #0C1C38 + 288x288 icon, removes
+      // native splash on first frame, and fades out over 500 ms ease-out.
+      var nativeSplashRemovedCalls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SplashFadeOverlay(
+            onRemoveNativeSplash: () => nativeSplashRemovedCalls++,
+            child: const Scaffold(body: Center(child: Text('First screen'))),
+          ),
+        ),
+      );
+
+      expect(nativeSplashRemovedCalls, 1);
+      final overlayBox = tester.widget<ColoredBox>(
+        find.byKey(const Key('splash_fade_overlay')),
+      );
+      expect(overlayBox.color, const Color(0xFF0C1C38));
+      final icon = tester.widget<Image>(
+        find.byKey(const Key('splash_fade_icon')),
+      );
+      expect(icon.width, 288.0);
+      expect(icon.height, 288.0);
+
+      // Start the animation ticker on the next frame, then advance 250 ms mid-fade.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      final fadeWidget = tester.widget<FadeTransition>(
+        find.byKey(const Key('splash_fade_transition')),
+      );
+      expect(fadeWidget.opacity.value, greaterThan(0.0));
+      expect(fadeWidget.opacity.value, lessThan(1.0));
+
+      // After 500 ms: overlay is completely removed from the widget tree.
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('splash_fade_overlay')), findsNothing);
+      expect(find.text('First screen'), findsOneWidget);
+
+      // 2. Reduce motion / disable animations ON: removes immediately with no fade.
+      var reduceMotionRemovedCalls = 0;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412, 915),
+            disableAnimations: true,
+          ),
+          child: MaterialApp(
+            home: SplashFadeOverlay(
+              onRemoveNativeSplash: () => reduceMotionRemovedCalls++,
+              child: const Scaffold(
+                body: Center(child: Text('Instant screen')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(reduceMotionRemovedCalls, 1);
+      expect(find.byKey(const Key('splash_fade_overlay')), findsNothing);
+      expect(find.text('Instant screen'), findsOneWidget);
+    },
+  );
 }

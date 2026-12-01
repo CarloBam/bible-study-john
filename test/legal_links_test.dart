@@ -126,6 +126,9 @@ void main() {
         }
 
         final privacy = File('hosting/public/privacy.html').readAsStringSync();
+        expect(privacy, contains('Bible Study: John'));
+        expect(privacy, isNot(contains('John: 25 Days')));
+        expect(privacy, contains('1 December 2026'));
         expect(privacy, contains('Carlo Bam'));
         expect(privacy, contains(publicSupportEmail));
         expect(
@@ -141,12 +144,24 @@ void main() {
         expect(privacy, contains('Study completion times'));
         expect(privacy, contains('Group daily total (count only)'));
         expect(privacy, contains('feedback'));
+        expect(privacy, contains('in-app reading window'));
         expect(privacy, contains('ESV.org'));
+        expect(privacy, contains('offline'));
+        expect(privacy, contains('night mode'));
+        expect(privacy, contains('reading tip'));
+        expect(privacy, contains('Where your data is stored'));
+        expect(privacy, contains('africa-south1'));
+        expect(privacy, contains('outside South Africa'));
+        expect(privacy, contains('Your rights'));
+        expect(privacy, contains('POPIA'));
+        expect(privacy, contains('inforegulator.org.za'));
         expect(privacy, contains('within 30 days'));
         expect(privacy, contains('No Analytics in this version'));
         expect(privacy, contains('No ads'));
 
         final terms = File('hosting/public/terms.html').readAsStringSync();
+        expect(terms, contains('Bible Study: John'));
+        expect(terms, isNot(contains('John: 25 Days')));
         expect(terms, contains('Carlo Bam'));
         expect(terms, contains(publicSupportEmail));
         expect(
@@ -161,6 +176,9 @@ void main() {
 
         final deletePage = File('hosting/public/delete-account.html')
             .readAsStringSync();
+        expect(deletePage, contains('Bible Study: John'));
+        expect(deletePage, isNot(contains('John: 25 Days')));
+        expect(deletePage, contains('Delete my Bible Study: John account'));
         expect(deletePage, contains('Carlo Bam'));
         expect(deletePage, contains(publicSupportEmail));
         expect(deletePage, contains('within 30 days'));
@@ -257,11 +275,27 @@ void main() {
           Uri.parse('https://bible-study-john.web.app/delete-account'),
         ]);
 
-        // Offline: tapping Account deletion guide opens the in-app fallback copy.
+        // Offline: tapping Privacy opens in-app copy with updated POPIA / region / offline disclosures.
         isOnline = false;
+        final privacyBtn = find.byKey(const Key('settings_privacy_button'));
+        await tester.scrollUntilVisible(privacyBtn, -250);
+        await tester.ensureVisible(privacyBtn);
+        await tester.tap(privacyBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Where your data is stored'), findsOneWidget);
+        expect(find.text('Your rights'), findsOneWidget);
+        expect(find.textContaining('africa-south1'), findsOneWidget);
+        expect(find.textContaining('POPIA'), findsOneWidget);
+        expect(find.textContaining('inforegulator.org.za'), findsOneWidget);
+        expect(find.textContaining('1 December 2026'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Offline: tapping Account deletion guide opens the in-app fallback copy.
         final deleteGuideBtn = find.byKey(
           const Key('settings_delete_account_web_button'),
         );
+        await tester.scrollUntilVisible(deleteGuideBtn, 250);
         await tester.ensureVisible(deleteGuideBtn);
         await tester.tap(deleteGuideBtn);
         await tester.pumpAndSettle();

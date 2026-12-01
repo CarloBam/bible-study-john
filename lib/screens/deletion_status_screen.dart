@@ -28,7 +28,7 @@ class DeletionStatusScreen extends StatelessWidget {
         final isReceipt = controller.isDeletionReceipt;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('John: 25 Days')),
+          appBar: AppBar(title: const Text('Bible Study: John')),
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),

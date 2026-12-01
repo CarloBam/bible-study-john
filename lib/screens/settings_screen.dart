@@ -421,7 +421,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text('John: 25 Days', style: theme.textTheme.titleLarge),
+                      Text(
+                        'Bible Study: John',
+                        style: theme.textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 8),
                       Text(
                         SettingsScreen.sourceCredit,

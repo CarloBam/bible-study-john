@@ -52,7 +52,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
-  static const _titles = ['John: 25 Days', 'Progress', 'Settings'];
+  static const _titles = ['Bible Study: John', 'Progress', 'Settings'];
 
   @override
   void initState() {

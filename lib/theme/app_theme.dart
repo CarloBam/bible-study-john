@@ -182,7 +182,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   }
 }
 
-/// High-contrast, accessible theme builder for John: 25 Days.
+/// High-contrast, accessible theme builder for Bible Study: John.
 ///
 /// Supports five colour themes (`Classic`, `Blush`, `Lavender`, `Sage`, `Sky`),
 /// light and dark modes, an optional warm cream journaling-paper background
