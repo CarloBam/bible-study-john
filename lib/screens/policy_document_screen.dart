@@ -1,41 +1,85 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/legal_links.dart';
 import '../theme/app_theme.dart';
 
-enum PolicyDocumentType { privacy, terms }
+export '../services/legal_links.dart'
+    show LegalLinkLauncher, PolicyDocumentType;
 
-/// Readable in-app draft Privacy Policy and Terms of Use pages used during
-/// development until M7 hosts the public static pages.
+/// Offline in-app copy of the hosted Privacy Policy, Terms of Use, and Delete
+/// Account pages (`https://bible-study-john.web.app/privacy`, `/terms`,
+/// `/delete-account`).
+///
+/// Calling [PolicyDocumentScreen.open] attempts to open the hosted page in the
+/// external browser first, and automatically opens this in-app copy when the
+/// device is offline or the external browser cannot be launched.
 class PolicyDocumentScreen extends StatelessWidget {
   const PolicyDocumentScreen({
     super.key,
     required this.type,
     this.policyVersion,
+    this.launcher = const LegalLinkLauncher(),
   });
 
   final PolicyDocumentType type;
   final String? policyVersion;
+  final LegalLinkLauncher launcher;
 
+  /// Opens the hosted URL on Firebase Hosting when online; falls back to the
+  /// matching in-app offline copy if offline or if launching fails.
   static Future<void> open(
     BuildContext context, {
     required PolicyDocumentType type,
     String? policyVersion,
-  }) {
-    return Navigator.of(context).push<void>(
+    LegalLinkLauncher? launcher,
+  }) async {
+    final effectiveLauncher = launcher ?? const LegalLinkLauncher();
+    final openedHosted = await effectiveLauncher.tryOpenHosted(type);
+    if (openedHosted || !context.mounted) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (context) =>
-            PolicyDocumentScreen(type: type, policyVersion: policyVersion),
+        builder: (context) => PolicyDocumentScreen(
+          type: type,
+          policyVersion: policyVersion,
+          launcher: effectiveLauncher,
+        ),
       ),
     );
+  }
+
+  Future<void> _retryOpenHosted(BuildContext context) async {
+    final opened = await launcher.tryOpenHosted(type);
+    if (!context.mounted || opened) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not open the web page right now — showing the offline in-app copy.',
+          ),
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final readingStyle = AppTheme.readingStyle(context);
-    final isPrivacy = type == PolicyDocumentType.privacy;
-    final title = isPrivacy ? 'Privacy Policy (Draft)' : 'Terms of Use (Draft)';
-    final sections = isPrivacy ? _privacySections : _termsSections;
+    final hostedUrl = launcher.uriFor(type).toString();
+    final title = switch (type) {
+      PolicyDocumentType.privacy => 'Privacy Policy',
+      PolicyDocumentType.terms => 'Terms of Use',
+      PolicyDocumentType.deleteAccount => 'Delete Account & Data',
+    };
+    final sections = switch (type) {
+      PolicyDocumentType.privacy => _privacySections,
+      PolicyDocumentType.terms => _termsSections,
+      PolicyDocumentType.deleteAccount => _deleteAccountSections,
+    };
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -46,6 +90,7 @@ class PolicyDocumentScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
+                key: const Key('policy_offline_banner'),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryContainer,
@@ -57,18 +102,25 @@ class PolicyDocumentScreen extends StatelessWidget {
                   children: [
                     Text(
                       policyVersion != null
-                          ? 'In-app development draft · Version $policyVersion'
-                          : 'In-app development draft',
+                          ? 'Offline in-app copy · Version $policyVersion'
+                          : 'Offline in-app copy',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: AppTheme.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Public web pages will replace these in-app drafts before launch.',
+                      'Official web page: $hostedUrl',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppTheme.onPrimaryContainer,
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const Key('policy_open_web_button'),
+                      onPressed: () => _retryOpenHosted(context),
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Open on web'),
                     ),
                   ],
                 ),
@@ -108,50 +160,65 @@ class PolicyDocumentScreen extends StatelessWidget {
   static const List<({String heading, String body})> _privacySections = [
     (
       heading: 'Who runs this app',
-      body: "John: 25 Days is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults (18+) at St Luke's in Cape Town. Contact: carlobam7@gmail.com.",
+      body: "John: 25 Days is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults aged 18 and older at St Luke's in Cape Town. Contact: carlobam7@gmail.com.",
     ),
     (
-      heading: 'What we collect',
-      body: 'When you sign in with Google, Firebase Authentication holds your Google account identifier, display name, and email address. In Firestore we store your accepted policy version and acceptance timestamp under your private user record, along with your group membership and up to 25 study completion dates. If you send in-app feedback, we save only your selected category, message, app version, and submission timestamp, with no name, email, or device identifiers. In a later update we plan to enable three basic usage events (sign-in, study completed, and reminder opened) with no personal details, invite codes, or study text. No ads or advertising IDs are used.',
+      heading: 'What the app stores',
+      body: 'Google account (via Firebase Authentication): your Google user ID, display name, and email address so you can sign in (kept in Firebase Auth and not copied into the study database). In Firestore: your accepted policy version and acceptance date, your group membership and invite code, up to 25 server-recorded study completion times (no written answers), and your group daily total (integer count only — no names, emails, user IDs, or attendance lists). If you choose to send in-app feedback, we save only the feedback type, your message (up to 1,000 characters), the app version, and the server submission time, with no name, email, user ID, or device identifiers. Local text size and daily reminder settings stay on your device only.',
     ),
     (
-      heading: 'Why we use this information',
-      body: 'We use this information only to sign you in, confirm that you agreed to the current policy version, save your study progress across devices, and show an aggregate daily completion count for your group. Other members never see your name, email, or individual attendance.',
+      heading: 'No ads and no Analytics in this version',
+      body: 'Analytics is not used in this version of the app. There are no advertisements, advertising IDs, in-app payments, social wall, messages, or member directory.',
+    ),
+    (
+      heading: 'How your data is used',
+      body: 'We use your data only to sign you in, confirm you agreed to the current policy version, unlock one study per Cape Town calendar day, save your progress and streak across devices, display your group daily total count, and read optional anonymous feedback. Peer devices see only today\'s count number (though in a very small group a count change may still allow inference).',
     ),
     (
       heading: 'External Bible reading (ESV.org)',
-      body: 'Tapping "Read on ESV.org" opens https://www.esv.org in your device browser. Your browser sends a normal web request to ESV.org under their own privacy policy. This app does not cache or store Bible text.',
+      body: 'Tapping "Read on ESV.org" opens https://www.esv.org in your device browser. Your browser sends a normal web request directly to ESV.org under ESV.org\'s own privacy policy and terms. This app does not use the ESV API or cache Bible text.',
     ),
     (
-      heading: 'On-device preferences',
-      body: 'Your text size and daily reminder preferences are stored locally on your device. Signing out clears account-scoped state and cancels scheduled local reminders.',
-    ),
-    (
-      heading: 'Retention and account deletion',
-      body: 'You can request deletion of your account and personal records at any time by emailing carlobam7@gmail.com (and via the in-app and web deletion flow once released). Requests are verified and completed within 30 days. After the 25-day study concludes, access expires and member data is purged.',
+      heading: 'Deletion within 30 days and study closure',
+      body: 'You can request deletion at any time in Settings ("Delete my account and data") or by emailing carlobam7@gmail.com from the Google email address you used to sign in (see https://bible-study-john.web.app/delete-account). Carlo Bam verifies ownership and removes your Firebase Authentication account and personal Firestore records within 30 days. Local reminders are cancelled on sign-out or deletion; offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
     ),
   ];
 
   static const List<({String heading, String body})> _termsSections = [
     (
-      heading: 'Eligibility and purpose',
+      heading: 'Eligibility and purpose (Adults 18+ only)',
       body: "John: 25 Days is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study at St Luke's, Cape Town. By using the app, you confirm that you are 18 or older.",
     ),
     (
-      heading: 'Your account',
-      body: 'Sign-in is through your own Google account. Please do not share private group invite codes outside your invited group. You may sign out or request account deletion at any time.',
+      heading: 'Your account and invite code',
+      body: 'Sign-in is through your own Google account via Firebase Authentication. Please do not share private group invite codes outside your invited group. You may sign out or request deletion of your account and data at any time.',
     ),
     (
-      heading: 'Content and external links',
-      body: "Study questions by St Luke's, used with permission. Bible passage links open ESV.org in your external browser, which is governed by ESV.org's own terms.",
+      heading: 'Content credit and external links',
+      body: "Study questions by St Luke's, used with permission. Bible passage links open https://www.esv.org in your external browser, which is governed by ESV.org's own terms and privacy policy.",
+    ),
+    (
+      heading: 'No ads and no Analytics in this version',
+      body: 'This app is free and noncommercial, with no ads, no payments, and no Analytics in this version.',
     ),
     (
       heading: 'Service availability and retirement',
-      body: 'This study app is operated on a volunteer basis by Carlo Bam (carlobam7@gmail.com) for the duration of the 25-day study. Access will close after the study period ends.',
+      body: 'This study app is operated on a volunteer basis by Carlo Bam (carlobam7@gmail.com) for the duration of the 25-day study. When the study closes, access expires and member data is removed. If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
+    ),
+  ];
+
+  static const List<({String heading, String body})> _deleteAccountSections = [
+    (
+      heading: 'Delete inside the app',
+      body: 'Open Settings and tap "Delete my account and data" (also available on the updated-policy consent screen). This creates a private deletion request immediately, freezes access, cancels local reminders on your phone, and signs you out.',
     ),
     (
-      heading: 'Updates to these terms',
-      body: 'If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
+      heading: 'Delete by email (no sign-in needed)',
+      body: 'Email carlobam7@gmail.com from the Google email address you used in the app with the subject "Delete my John: 25 Days account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
+    ),
+    (
+      heading: 'What is removed and timing',
+      body: 'Carlo Bam verifies ownership and permanently deletes your Firebase Authentication account, consent record, group membership/progress record, and deletion lock within 30 days. Aggregate group daily counts (integer only) and anonymous feedback messages are not linked to your identity, and Analytics is not used in this version. Offline devices cannot be remotely wiped until they reconnect (uninstalling removes local settings immediately), and Google service logs follow Google\'s retention schedules.',
     ),
   ];
 }

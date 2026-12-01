@@ -21,19 +21,26 @@ class FakeMembershipRepository implements MembershipRepository {
     Map<String, GroupMetadata>? groups,
     Map<String, FakeInvite>? invites,
     Map<String, MemberProgressRecord>? members,
+    Map<String, int>? dailyCounts,
     StudyClock? serverClock,
   }) : groups = Map<String, GroupMetadata>.from(groups ?? {}),
        invites = Map<String, FakeInvite>.from(invites ?? {}),
        members = Map<String, MemberProgressRecord>.from(members ?? {}),
+       dailyCounts = Map<String, int>.from(dailyCounts ?? {}),
        serverClock = serverClock ?? FixedStudyClock(DateTime.utc(2026, 6, 3));
 
   final Map<String, GroupMetadata> groups;
   final Map<String, FakeInvite> invites;
   final Map<String, MemberProgressRecord> members;
+  final Map<String, int> dailyCounts;
   final StudyClock serverClock;
   final Map<String, StreamController<MemberProgressRecord?>> _controllers = {};
+  final Map<String, Set<StreamController<DailyGroupCountState>>>
+  _dailyControllers = {};
+  final List<String> watchedDailyKeys = [];
 
   bool failOnComplete = false;
+  bool dailyCountUnavailable = false;
 
   /// Helper matching the M1/M2/M3 Group Day 3 test scenario: Group started
   /// 2026-06-01 (midnight SAST = 2026-05-31T22:00Z), closes 2026-07-15,
@@ -130,6 +137,70 @@ class FakeMembershipRepository implements MembershipRepository {
   @override
   Future<GroupMetadata?> fetchGroup(String groupId) async => groups[groupId];
 
+  String _dailyKey(String groupId, String capeTownDayKey) =>
+      '$groupId/$capeTownDayKey';
+
+  @override
+  Stream<DailyGroupCountState> watchDailyCount({
+    required String groupId,
+    required String capeTownDayKey,
+  }) {
+    final key = _dailyKey(groupId, capeTownDayKey);
+    watchedDailyKeys.add(key);
+    late final StreamController<DailyGroupCountState> controller;
+    controller = StreamController<DailyGroupCountState>(
+      onListen: () {
+        if (dailyCountUnavailable) {
+          controller.add(const DailyGroupCountState.unavailable());
+        } else {
+          controller.add(DailyGroupCountState.available(dailyCounts[key] ?? 0));
+        }
+      },
+      onCancel: () {
+        _dailyControllers[key]?.remove(controller);
+        unawaited(controller.close());
+      },
+    );
+    _dailyControllers
+        .putIfAbsent(key, () => <StreamController<DailyGroupCountState>>{})
+        .add(controller);
+    return controller.stream;
+  }
+
+  void pushDailyCountState(
+    String groupId,
+    String capeTownDayKey,
+    DailyGroupCountState state,
+  ) {
+    final key = _dailyKey(groupId, capeTownDayKey);
+    if (state.status == DailyGroupCountStatus.available &&
+        state.count != null) {
+      dailyCounts[key] = state.count!;
+    }
+    final subs = _dailyControllers[key];
+    if (subs == null) {
+      return;
+    }
+    for (final c in List<StreamController<DailyGroupCountState>>.from(subs)) {
+      if (!c.isClosed) {
+        c.add(state);
+      }
+    }
+  }
+
+  void pushDailyCountError(String groupId, String capeTownDayKey) {
+    final key = _dailyKey(groupId, capeTownDayKey);
+    final subs = _dailyControllers[key];
+    if (subs == null) {
+      return;
+    }
+    for (final c in List<StreamController<DailyGroupCountState>>.from(subs)) {
+      if (!c.isClosed) {
+        c.addError(StateError('permission-denied'));
+      }
+    }
+  }
+
   @override
   Future<void> joinGroup({
     required String uid,
@@ -163,6 +234,7 @@ class FakeMembershipRepository implements MembershipRepository {
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
+    required String capeTownDayKey,
   }) async {
     if (failOnComplete) {
       throw StateError('network-error');
@@ -186,6 +258,15 @@ class FakeMembershipRepository implements MembershipRepository {
       throw StateError('not-unlocked-or-closed');
     }
 
+    final serverDayKey = formatCapeTownDayKey(toCapeTownDate(now));
+    if (serverDayKey != capeTownDayKey) {
+      throw StateError('day-key-mismatch');
+    }
+    final isFirstCompletionToday =
+        existing.lastDoneAt == null ||
+        formatCapeTownDayKey(toCapeTownDate(existing.lastDoneAt!)) !=
+            capeTownDayKey;
+
     final nextPrior = <DateTime>[...existing.priorDoneAt, ?existing.lastDoneAt];
     final updated = MemberProgressRecord(
       uid: uid,
@@ -196,6 +277,18 @@ class FakeMembershipRepository implements MembershipRepository {
     );
     members[uid] = updated;
     _controllers[uid]?.add(updated);
+
+    if (isFirstCompletionToday) {
+      final key = _dailyKey(existing.groupId, capeTownDayKey);
+      final nextCount = (dailyCounts[key] ?? 0) + 1;
+      dailyCounts[key] = nextCount;
+      pushDailyCountState(
+        existing.groupId,
+        capeTownDayKey,
+        DailyGroupCountState.available(nextCount),
+      );
+    }
+
     return CompleteStudyResult.completed;
   }
 
@@ -203,6 +296,16 @@ class FakeMembershipRepository implements MembershipRepository {
     for (final c in _controllers.values) {
       await c.close();
     }
+    for (final groupSubs in _dailyControllers.values) {
+      for (final c in List<StreamController<DailyGroupCountState>>.from(
+        groupSubs,
+      )) {
+        if (!c.isClosed) {
+          await c.close();
+        }
+      }
+    }
+    _dailyControllers.clear();
   }
 }
 
@@ -385,6 +488,122 @@ void main() {
       expect(await controller.markStudyDone(4), MarkStudyDoneResult.completed);
       expect(controller.completedCount, 4);
       expect(controller.streak.currentStreak, 2);
+    });
+
+    test('M5 daily group counter: formatCapeTownDayKey, atomic increment once per member per day, midnight switch, and sign-out cleanup', () async {
+      // SAST boundary: 21:59 UTC == 23:59 SAST (same day), 22:00 UTC == 00:00 SAST (next day).
+      expect(
+        formatCapeTownDayKey(toCapeTownDate(DateTime.utc(2026, 6, 1, 21, 59))),
+        '2026-06-01',
+      );
+      expect(
+        formatCapeTownDayKey(toCapeTownDate(DateTime.utc(2026, 6, 1, 22, 0))),
+        '2026-06-02',
+      );
+
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-a',
+        completedCount: 0,
+        clock: clock,
+      );
+      addTearDown(repo.dispose);
+
+      // Add a second member in the same group.
+      await repo.joinGroup(
+        uid: 'uid-b',
+        groupId: 'pilot-1',
+        joinCode: 'valid-secret',
+      );
+
+      final controllerA = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      final controllerB = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(controllerA.dispose);
+      addTearDown(controllerB.dispose);
+
+      await controllerA.loadForUser('uid-a');
+      await controllerB.loadForUser('uid-b');
+      await Future<void>.delayed(Duration.zero);
+
+      // Confirmed missing doc starts at 0.
+      expect(controllerA.activeDailyCountKey, '2026-06-03');
+      expect(
+        controllerA.dailyGroupCount,
+        const DailyGroupCountState.available(0),
+      );
+
+      // User A completes 3 catch-up studies on 2026-06-03 -> count increments ONCE to 1.
+      expect(await controllerA.markStudyDone(1), MarkStudyDoneResult.completed);
+      expect(await controllerA.markStudyDone(2), MarkStudyDoneResult.completed);
+      expect(await controllerA.markStudyDone(3), MarkStudyDoneResult.completed);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        controllerA.dailyGroupCount,
+        const DailyGroupCountState.available(1),
+      );
+      expect(
+        controllerB.dailyGroupCount,
+        const DailyGroupCountState.available(1),
+      );
+
+      // User B completes Study 1 on 2026-06-03 -> count increments to 2.
+      expect(await controllerB.markStudyDone(1), MarkStudyDoneResult.completed);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        controllerA.dailyGroupCount,
+        const DailyGroupCountState.available(2),
+      );
+      expect(
+        controllerB.dailyGroupCount,
+        const DailyGroupCountState.available(2),
+      );
+
+      // Repeat completion does not increment count.
+      expect(
+        await controllerB.markStudyDone(1),
+        MarkStudyDoneResult.alreadyCompleted,
+      );
+      expect(
+        controllerA.dailyGroupCount,
+        const DailyGroupCountState.available(2),
+      );
+
+      // Cape Town midnight rollover switches listener to 2026-06-04 (missing doc -> 0).
+      clock.setDate(DateTime.utc(2026, 6, 4));
+      controllerA.refreshForCurrentDate();
+      await Future<void>.delayed(Duration.zero);
+      expect(controllerA.activeDailyCountKey, '2026-06-04');
+      expect(
+        controllerA.dailyGroupCount,
+        const DailyGroupCountState.available(0),
+      );
+      expect(
+        repo.watchedDailyKeys,
+        containsAll(['pilot-1/2026-06-03', 'pilot-1/2026-06-04']),
+      );
+
+      // Completing Day 4 on 2026-06-04 increments the new day's counter to 1 without altering yesterday's 2.
+      expect(await controllerA.markStudyDone(4), MarkStudyDoneResult.completed);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        controllerA.dailyGroupCount,
+        const DailyGroupCountState.available(1),
+      );
+      expect(repo.dailyCounts['pilot-1/2026-06-03'], 2);
+      expect(repo.dailyCounts['pilot-1/2026-06-04'], 1);
+
+      // Sign-out closes listener and resets daily counter state.
+      await controllerA.clearForSignOut();
+      expect(controllerA.activeDailyCountKey, isNull);
+      expect(controllerA.dailyGroupCount, const DailyGroupCountState.loading());
     });
   });
 }

@@ -22,6 +22,22 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(uid)).data.acceptedAt is timestamp;
     }
 
+    function pad2(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    // Africa/Johannesburg is fixed at UTC+2 year-round (no DST).
+    function capeTownDayKey(ts) {
+      return string((ts + duration.value(2, 'h')).year())
+        + '-' + pad2((ts + duration.value(2, 'h')).month())
+        + '-' + pad2((ts + duration.value(2, 'h')).day());
+    }
+
+    function isFirstCompletionToday(beforeMember) {
+      return beforeMember.lastDoneAt == null
+        || capeTownDayKey(beforeMember.lastDoneAt) != capeTownDayKey(request.time);
+    }
+
     function validMemberShape(data) {
       return data.keys().hasOnly(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt'])
         && data.keys().hasAll(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt'])
@@ -30,6 +46,26 @@ service cloud.firestore {
         && data.joinCode is string
         && data.joinCode.size() > 0
         && data.priorDoneAt is list;
+    }
+
+    function validDailyCountShape(data) {
+      return data.keys().hasOnly(['count'])
+        && data.keys().hasAll(['count'])
+        && data.count is int;
+    }
+
+    // Ensures a member's first completion on a Cape Town date is paired
+    // atomically with a +1 increment on today's group counter document.
+    function dailyCounterIncrementedToday(gid) {
+      return (
+        !exists(/databases/$(database)/documents/groups/$(gid)/daily/$(capeTownDayKey(request.time)))
+        && existsAfter(/databases/$(database)/documents/groups/$(gid)/daily/$(capeTownDayKey(request.time)))
+        && getAfter(/databases/$(database)/documents/groups/$(gid)/daily/$(capeTownDayKey(request.time))).data.count == 1
+      ) || (
+        exists(/databases/$(database)/documents/groups/$(gid)/daily/$(capeTownDayKey(request.time)))
+        && getAfter(/databases/$(database)/documents/groups/$(gid)/daily/$(capeTownDayKey(request.time))).data.count
+             == get(/databases/$(database)/documents/groups/$(gid)/daily/$(capeTownDayKey(request.time))).data.count + 1
+      );
     }
 
     // Current policy version (single-document read; no listing or writes).
@@ -67,6 +103,42 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid;
       allow list, write: if false;
+
+      // Aggregate daily completion count for this group on today's Cape Town date.
+      // Contains only integer `count` (no names, UIDs, or lists).
+      match /daily/{dayKey} {
+        allow get: if isGoogleUser()
+          && !hasDeletionRequest(request.auth.uid)
+          && hasCurrentConsent(request.auth.uid)
+          && dayKey == capeTownDayKey(request.time)
+          && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+          && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid;
+
+        allow create: if isGoogleUser()
+          && !hasDeletionRequest(request.auth.uid)
+          && hasCurrentConsent(request.auth.uid)
+          && dayKey == capeTownDayKey(request.time)
+          && validDailyCountShape(request.resource.data)
+          && request.resource.data.count == 1
+          && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+          && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid
+          && isFirstCompletionToday(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)
+          && getAfter(/databases/$(database)/documents/members/$(request.auth.uid)).data.lastDoneAt == request.time;
+
+        allow update: if isGoogleUser()
+          && !hasDeletionRequest(request.auth.uid)
+          && hasCurrentConsent(request.auth.uid)
+          && dayKey == capeTownDayKey(request.time)
+          && validDailyCountShape(request.resource.data)
+          && resource.data.count is int
+          && request.resource.data.count == resource.data.count + 1
+          && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+          && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid
+          && isFirstCompletionToday(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)
+          && getAfter(/databases/$(database)/documents/members/$(request.auth.uid)).data.lastDoneAt == request.time;
+
+        allow list, delete: if false;
+      }
     }
 
     // Private per-user single-group membership and up to 25 server-validated
@@ -115,7 +187,11 @@ service cloud.firestore {
         && request.time >= get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
         && request.time < get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.closesAt
         && request.time >= get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
-             + duration.value(request.resource.data.priorDoneAt.size(), 'd');
+             + duration.value(request.resource.data.priorDoneAt.size(), 'd')
+        && (
+          !isFirstCompletionToday(resource.data)
+          || dailyCounterIncrementedToday(resource.data.groupId)
+        );
 
       allow list, delete: if false;
     }
@@ -152,7 +228,7 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // Deny everything else (including groups/{gid}/daily until M5).
+    // Deny everything else.
     match /{document=**} {
       allow read, write: if false;
     }

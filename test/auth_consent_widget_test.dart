@@ -5,6 +5,7 @@ import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/services/legal_links.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +41,7 @@ void main() {
   });
 
   testWidgets(
-    'Full M3 flow: Consent (draft Privacy/Terms + unticked checkbox) -> Google sign-in cancel/retry -> Today',
+    'Full consent flow: plain-language summary (no Analytics), offline Privacy/Terms fallbacks, unticked checkbox -> Google sign-in cancel/retry -> Today',
     (WidgetTester tester) async {
       const accountA = AuthUser(
         uid: 'uid-a',
@@ -67,6 +68,12 @@ void main() {
       addTearDown(progress.dispose);
       addTearDown(membershipRepo.dispose);
 
+      // Simulate offline device so Consent Privacy/Terms open in-app fallbacks.
+      final offlineLegalLauncher = LegalLinkLauncher(
+        reachabilityChecker: (_) async => false,
+        launcher: (_) async => false,
+      );
+
       await tester.pumpWidget(
         BibleStudyApp(
           studyRepository: testRepository,
@@ -77,32 +84,45 @@ void main() {
           passageReaderAdapter: EsvPassageReaderAdapter(
             launcher: (_) async => true,
           ),
+          legalLinkLauncher: offlineLegalLauncher,
         ),
       );
       await tester.pumpAndSettle();
 
-      // Starts on Consent screen with plain-language collection summary.
+      // Starts on Consent screen with plain-language collection summary and no Analytics.
       expect(find.text('Before you sign in'), findsOneWidget);
       expect(find.textContaining('Google name and email'), findsOneWidget);
-      expect(find.textContaining('study progress'), findsOneWidget);
-      expect(find.textContaining('usage analytics'), findsOneWidget);
+      expect(find.textContaining('study completion times'), findsOneWidget);
+      expect(find.textContaining('No Analytics'), findsOneWidget);
 
-      // Privacy Policy draft opens and returns cleanly.
+      // Privacy Policy offline fallback opens and returns cleanly.
       await tester.ensureVisible(
         find.byKey(const Key('consent_privacy_button')),
       );
       await tester.tap(find.byKey(const Key('consent_privacy_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Privacy Policy (Draft)'), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(
+        find.textContaining('https://bible-study-john.web.app/privacy'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Analytics is not used in this version'),
+        findsOneWidget,
+      );
       expect(find.textContaining('carlobam7@gmail.com'), findsWidgets);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // Terms of Use draft opens and returns cleanly.
+      // Terms of Use offline fallback opens and returns cleanly.
       await tester.ensureVisible(find.byKey(const Key('consent_terms_button')));
       await tester.tap(find.byKey(const Key('consent_terms_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Terms of Use (Draft)'), findsOneWidget);
+      expect(find.text('Terms of Use'), findsOneWidget);
+      expect(
+        find.textContaining('https://bible-study-john.web.app/terms'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining(
           "Study questions by St Luke's, used with permission.",

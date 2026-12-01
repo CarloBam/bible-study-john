@@ -19,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
     required this.settingsController,
     required this.authConsentController,
     required this.feedbackRepository,
+    this.legalLinkLauncher,
     this.timePickerBuilder,
   });
 
@@ -26,6 +27,7 @@ class SettingsScreen extends StatefulWidget {
   final LocalSettingsController settingsController;
   final AuthConsentController authConsentController;
   final FeedbackRepository feedbackRepository;
+  final LegalLinkLauncher? legalLinkLauncher;
 
   /// Optional override used by tests to simulate picking a time without
   /// interacting with the modal clock dial.
@@ -326,6 +328,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           context,
                           type: PolicyDocumentType.privacy,
                           policyVersion: auth.currentPolicyVersion,
+                          launcher: widget.legalLinkLauncher,
                         ),
                         icon: const Icon(Icons.privacy_tip_outlined),
                         label: const Text('Privacy Policy'),
@@ -337,9 +340,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           context,
                           type: PolicyDocumentType.terms,
                           policyVersion: auth.currentPolicyVersion,
+                          launcher: widget.legalLinkLauncher,
                         ),
                         icon: const Icon(Icons.description_outlined),
                         label: const Text('Terms of Use'),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('settings_delete_account_web_button'),
+                        onPressed: () => PolicyDocumentScreen.open(
+                          context,
+                          type: PolicyDocumentType.deleteAccount,
+                          policyVersion: auth.currentPolicyVersion,
+                          launcher: widget.legalLinkLauncher,
+                        ),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Account deletion guide'),
                       ),
                     ],
                   ),

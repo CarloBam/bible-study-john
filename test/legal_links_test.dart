@@ -1,0 +1,309 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bible_study/main.dart';
+import 'package:bible_study/models/auth_models.dart';
+import 'package:bible_study/models/local_settings_controller.dart';
+import 'package:bible_study/models/study.dart';
+import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/services/legal_links.dart';
+import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_consent_test.dart';
+import 'local_settings_test.dart';
+import 'study_progress_test.dart';
+
+class _LocalFileAssetBundle extends CachingAssetBundle {
+  _LocalFileAssetBundle()
+    : _json = File(StudyRepository.defaultAssetPath).readAsStringSync();
+
+  final String _json;
+
+  @override
+  Future<ByteData> load(String key) async {
+    throw UnimplementedError('Unused: $key');
+  }
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async => _json;
+}
+
+void main() {
+  group('LegalLinkLauncher', () {
+    test('builds exact hosted Firebase Hosting URLs', () {
+      const launcher = LegalLinkLauncher();
+      expect(
+        launcher.uriFor(PolicyDocumentType.privacy),
+        Uri.parse('https://bible-study-john.web.app/privacy'),
+      );
+      expect(
+        launcher.uriFor(PolicyDocumentType.terms),
+        Uri.parse('https://bible-study-john.web.app/terms'),
+      );
+      expect(
+        launcher.uriFor(PolicyDocumentType.deleteAccount),
+        Uri.parse('https://bible-study-john.web.app/delete-account'),
+      );
+    });
+
+    test('launches hosted URL when reachable and falls back when offline or failing', () async {
+      final opened = <Uri>[];
+      final online = LegalLinkLauncher(
+        reachabilityChecker: (_) async => true,
+        launcher: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      );
+      expect(await online.tryOpenHosted(PolicyDocumentType.privacy), isTrue);
+      expect(await online.tryOpenHosted(PolicyDocumentType.terms), isTrue);
+      expect(
+        await online.tryOpenHosted(PolicyDocumentType.deleteAccount),
+        isTrue,
+      );
+      expect(opened, [
+        Uri.parse('https://bible-study-john.web.app/privacy'),
+        Uri.parse('https://bible-study-john.web.app/terms'),
+        Uri.parse('https://bible-study-john.web.app/delete-account'),
+      ]);
+
+      var launcherCalledWhenOffline = false;
+      final offline = LegalLinkLauncher(
+        reachabilityChecker: (_) async => false,
+        launcher: (_) async {
+          launcherCalledWhenOffline = true;
+          return true;
+        },
+      );
+      expect(await offline.tryOpenHosted(PolicyDocumentType.privacy), isFalse);
+      expect(launcherCalledWhenOffline, isFalse);
+
+      final throwing = LegalLinkLauncher(
+        reachabilityChecker: (_) async => true,
+        launcher: (_) async => throw StateError('no browser'),
+      );
+      expect(await throwing.tryOpenHosted(PolicyDocumentType.terms), isFalse);
+    });
+  });
+
+  group('Hosting static pages & firebase.json', () {
+    test('firebase.json configures Hosting cleanUrls while preserving Firestore and emulators', () {
+      final config = jsonDecode(
+        File('firebase.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final hosting = config['hosting'] as Map<String, dynamic>;
+      expect(hosting['public'], 'hosting/public');
+      expect(hosting['cleanUrls'], isTrue);
+      expect(
+        (config['firestore'] as Map<String, dynamic>)['rules'],
+        'firestore.rules',
+      );
+      final emulators = config['emulators'] as Map<String, dynamic>;
+      expect((emulators['auth'] as Map<String, dynamic>)['port'], 9099);
+      expect((emulators['firestore'] as Map<String, dynamic>)['port'], 8080);
+    });
+
+    test(
+      'static pages in hosting/public cover required M7 disclosures accurately',
+      () {
+        for (final filePath in [
+          'hosting/public/index.html',
+          'hosting/public/privacy.html',
+          'hosting/public/terms.html',
+          'hosting/public/delete-account.html',
+          'hosting/public/404.html',
+          'hosting/public/styles.css',
+        ]) {
+          expect(
+            File(filePath).existsSync(),
+            isTrue,
+            reason: 'Missing $filePath',
+          );
+        }
+
+        final privacy = File('hosting/public/privacy.html').readAsStringSync();
+        expect(privacy, contains('Carlo Bam'));
+        expect(privacy, contains('carlobam7@gmail.com'));
+        expect(
+          privacy,
+          contains("Study questions by St Luke's, used with permission."),
+        );
+        expect(privacy, contains('18'));
+        expect(privacy, contains('Firebase Authentication'));
+        expect(privacy, contains('Consent version and date'));
+        expect(privacy, contains('Group membership and invite code'));
+        expect(privacy, contains('Study completion times'));
+        expect(privacy, contains('Group daily total (count only)'));
+        expect(privacy, contains('feedback'));
+        expect(privacy, contains('ESV.org'));
+        expect(privacy, contains('within 30 days'));
+        expect(privacy, contains('No Analytics in this version'));
+        expect(privacy, contains('No ads'));
+
+        final terms = File('hosting/public/terms.html').readAsStringSync();
+        expect(terms, contains('Carlo Bam'));
+        expect(terms, contains('carlobam7@gmail.com'));
+        expect(
+          terms,
+          contains("Study questions by St Luke's, used with permission."),
+        );
+        expect(terms, contains('18'));
+        expect(terms, contains('no Analytics in this version'));
+        expect(terms, contains('ESV.org'));
+
+        final deletePage = File('hosting/public/delete-account.html')
+            .readAsStringSync();
+        expect(deletePage, contains('Carlo Bam'));
+        expect(deletePage, contains('carlobam7@gmail.com'));
+        expect(deletePage, contains('within 30 days'));
+        expect(deletePage, contains('Delete my account and data'));
+        expect(deletePage, contains('No Analytics in this version'));
+      },
+    );
+  });
+
+  group('M7 widget integration', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    testWidgets(
+      'Settings and DeletionStatus open hosted Privacy, Terms, and Delete Account URLs when online, and fall back offline',
+      (WidgetTester tester) async {
+        const account = AuthUser(
+          uid: 'uid-m7',
+          displayName: 'Legal Tester',
+          email: 'legal@example.com',
+        );
+        final authService = FakeAuthService(user: account);
+        final consentRepo = FakeConsentRepository(
+          policyVersion: '1.0',
+          initialRecords: {
+            'uid-m7': UserConsentRecord(
+              policyVersion: '1.0',
+              acceptedAt: DateTime.utc(2026, 6, 3),
+            ),
+          },
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final membershipRepo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-m7',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: membershipRepo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        addTearDown(settings.dispose);
+        addTearDown(progress.dispose);
+        addTearDown(membershipRepo.dispose);
+
+        var isOnline = true;
+        final launchedUris = <Uri>[];
+        final legalLauncher = LegalLinkLauncher(
+          reachabilityChecker: (_) async => isOnline,
+          launcher: (uri) async {
+            launchedUris.add(uri);
+            return true;
+          },
+        );
+
+        await tester.pumpWidget(
+          BibleStudyApp(
+            studyRepository: testRepository,
+            progressController: progress,
+            settingsController: settings,
+            authService: authService,
+            consentRepository: consentRepo,
+            passageReaderAdapter: EsvPassageReaderAdapter(
+              launcher: (_) async => true,
+            ),
+            legalLinkLauncher: legalLauncher,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+
+        // Online: Privacy, Terms, and Account deletion guide open hosted URLs.
+        for (final keyName in [
+          'settings_privacy_button',
+          'settings_terms_button',
+          'settings_delete_account_web_button',
+        ]) {
+          final finder = find.byKey(Key(keyName));
+          await tester.scrollUntilVisible(finder, 250);
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
+        expect(launchedUris, [
+          Uri.parse('https://bible-study-john.web.app/privacy'),
+          Uri.parse('https://bible-study-john.web.app/terms'),
+          Uri.parse('https://bible-study-john.web.app/delete-account'),
+        ]);
+
+        // Offline: tapping Account deletion guide opens the in-app fallback copy.
+        isOnline = false;
+        final deleteGuideBtn = find.byKey(
+          const Key('settings_delete_account_web_button'),
+        );
+        await tester.ensureVisible(deleteGuideBtn);
+        await tester.tap(deleteGuideBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Delete Account & Data'), findsOneWidget);
+        expect(find.byKey(const Key('policy_offline_banner')), findsOneWidget);
+        expect(
+          find.textContaining(
+            'https://bible-study-john.web.app/delete-account',
+          ),
+          findsWidgets,
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Submit deletion -> receipt screen also links to hosted /delete-account when online.
+        isOnline = true;
+        final deleteBtn = find.byKey(
+          const Key('settings_delete_account_button'),
+        );
+        await tester.drag(
+          find.byType(SingleChildScrollView).last,
+          const Offset(0, 600),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(deleteBtn);
+        await tester.tap(deleteBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('confirm_delete_account_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Deletion request received'), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const Key('deletion_status_web_link_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('deletion_status_web_link_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          launchedUris.last,
+          Uri.parse('https://bible-study-john.web.app/delete-account'),
+        );
+      },
+    );
+  });
+}

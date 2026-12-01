@@ -10,9 +10,14 @@ import 'policy_document_screen.dart';
 /// The "I'm 18 or older and agree" checkbox always starts unticked, and
 /// Continue is enabled only when ticked.
 class ConsentScreen extends StatefulWidget {
-  const ConsentScreen({super.key, required this.controller});
+  const ConsentScreen({
+    super.key,
+    required this.controller,
+    this.legalLinkLauncher,
+  });
 
   final AuthConsentController controller;
+  final LegalLinkLauncher? legalLinkLauncher;
 
   @override
   State<ConsentScreen> createState() => _ConsentScreenState();
@@ -100,22 +105,22 @@ class _ConsentScreenState extends State<ConsentScreen> {
                           ),
                           const SizedBox(height: 12),
                           _BulletItem(
-                            text: 'Your Google name and email address to identify your account when you sign in.',
+                            text: 'Your Google name and email address (via Firebase Authentication) to identify your account when you sign in.',
                             style: readingStyle,
                           ),
                           const SizedBox(height: 10),
                           _BulletItem(
-                            text: 'Your study progress and completion dates so you can pick up where you left off.',
+                            text: 'Your accepted policy version and date, group membership and invite code, and study completion times so you can pick up where you left off.',
                             style: readingStyle,
                           ),
                           const SizedBox(height: 10),
                           _BulletItem(
-                            text: 'Later usage analytics (sign-in, study completed, and reminder opened) once enabled in a future update, without personal details or study text.',
+                            text: 'Your group\'s daily total count (a number only — no names or attendance lists) and any optional anonymous feedback you choose to send.',
                             style: readingStyle,
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'No ads, payments, or member directory. Bible passages open externally on ESV.org in your browser.',
+                            'No Analytics, ads, payments, or member directory in this version. Bible passages open externally on ESV.org in your browser.',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: AppTheme.secondaryInk,
                             ),
@@ -147,6 +152,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                               context,
                               type: PolicyDocumentType.privacy,
                               policyVersion: controller.currentPolicyVersion,
+                              launcher: widget.legalLinkLauncher,
                             ),
                             icon: const Icon(Icons.privacy_tip_outlined),
                             label: const Text('Read Privacy Policy'),
@@ -158,6 +164,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                               context,
                               type: PolicyDocumentType.terms,
                               policyVersion: controller.currentPolicyVersion,
+                              launcher: widget.legalLinkLauncher,
                             ),
                             icon: const Icon(Icons.description_outlined),
                             label: const Text('Read Terms of Use'),

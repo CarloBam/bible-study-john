@@ -179,9 +179,128 @@ void main() {
       expect(find.text('Deletion request received'), findsOneWidget);
 
       // Tapping Done returns cleanly to unticked Consent screen.
-      await tester.tap(find.byKey(const Key('deletion_receipt_done_button')));
+      final doneButton = find.byKey(const Key('deletion_receipt_done_button'));
+      await tester.ensureVisible(doneButton);
+      await tester.tap(doneButton);
       await tester.pumpAndSettle();
       expect(find.text('Before you sign in'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'M5 Today live group counter: confirmed missing 0, live increments, same-day catch-up stays flat, unavailable on error, and midnight switch',
+    (WidgetTester tester) async {
+      const account = AuthUser(
+        uid: 'uid-m5',
+        displayName: 'Counter Member',
+        email: 'counter@example.com',
+      );
+      final authService = FakeAuthService(user: account);
+      final consentRepo = FakeConsentRepository(
+        policyVersion: '1.0',
+        initialRecords: {
+          'uid-m5': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 3),
+          ),
+        },
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-m5',
+        completedCount: 0,
+        clock: clock,
+      );
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Confirmed missing counter doc shows 0 people.
+      expect(
+        find.text('0 people from your group studied today'),
+        findsOneWidget,
+      );
+
+      // Complete Day 1 -> counter atomically becomes 1 person.
+      await tester.ensureVisible(
+        find.byKey(const Key('start_today_study_button')),
+      );
+      await tester.tap(find.byKey(const Key('start_today_study_button')));
+      await tester.pumpAndSettle();
+      final markDone = find.byKey(const Key('mark_as_done_button'));
+      await tester.scrollUntilVisible(markDone, 300);
+      await tester.tap(markDone);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('1 person from your group studied today'),
+        findsOneWidget,
+      );
+
+      // Complete Day 2 catch-up on same Cape Town date -> counter stays 1!
+      await tester.ensureVisible(
+        find.byKey(const Key('start_today_study_button')),
+      );
+      await tester.tap(find.byKey(const Key('start_today_study_button')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(markDone, 300);
+      await tester.tap(markDone);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('1 person from your group studied today'),
+        findsOneWidget,
+      );
+
+      // Peer completes their first study today -> Today updates live to 2 people.
+      membershipRepo.pushDailyCountState(
+        'pilot-1',
+        '2026-06-03',
+        const DailyGroupCountState.available(2),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('2 people from your group studied today'),
+        findsOneWidget,
+      );
+
+      // Offline/permission error displays "Count unavailable" (never 0).
+      membershipRepo.pushDailyCountError('pilot-1', '2026-06-03');
+      await tester.pumpAndSettle();
+      expect(find.text('Count unavailable'), findsOneWidget);
+      expect(find.text('0 people from your group studied today'), findsNothing);
+
+      // Cape Town midnight rollover switches to 2026-06-04 and recovers to confirmed missing 0.
+      clock.setDate(DateTime.utc(2026, 6, 4));
+      progress.refreshForCurrentDate();
+      await tester.pumpAndSettle();
+      expect(progress.activeDailyCountKey, '2026-06-04');
+      expect(
+        find.text('0 people from your group studied today'),
+        findsOneWidget,
+      );
     },
   );
 }

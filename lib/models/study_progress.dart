@@ -16,6 +16,37 @@ enum MembershipLoadStatus { signedOut, loading, needsGroup, ready, error }
 /// Result of attempting to save a study completion to Firestore.
 enum MarkStudyDoneResult { completed, alreadyCompleted, notAllowed, failed }
 
+/// Live state of today's aggregate group counter (`groups/{gid}/daily/{dayKey}`).
+enum DailyGroupCountStatus { loading, available, unavailable }
+
+/// Immutable snapshot of today's aggregate group counter.
+@immutable
+class DailyGroupCountState {
+  const DailyGroupCountState._({required this.status, this.count});
+
+  const DailyGroupCountState.loading()
+    : this._(status: DailyGroupCountStatus.loading);
+
+  const DailyGroupCountState.available(int count)
+    : this._(status: DailyGroupCountStatus.available, count: count);
+
+  const DailyGroupCountState.unavailable()
+    : this._(status: DailyGroupCountStatus.unavailable);
+
+  final DailyGroupCountStatus status;
+  final int? count;
+
+  @override
+  bool operator ==(Object other) {
+    return other is DailyGroupCountState &&
+        other.status == status &&
+        other.count == count;
+  }
+
+  @override
+  int get hashCode => Object.hash(status, count);
+}
+
 /// South Africa Standard Time (Africa/Johannesburg) is fixed at UTC+2 with no
 /// daylight saving time transitions.
 const Duration capeTownUtcOffset = Duration(hours: 2);
@@ -31,6 +62,16 @@ DateTime toCapeTownDate(DateTime instant) {
 /// arithmetic is never affected by local device DST transitions.
 DateTime capeTownDateOnly(DateTime value) =>
     DateTime.utc(value.year, value.month, value.day);
+
+/// Formats a Cape Town calendar date as `YYYY-MM-DD` for
+/// `groups/{gid}/daily/{capeTownDayKey}` document IDs.
+String formatCapeTownDayKey(DateTime capeTownDate) {
+  final date = capeTownDateOnly(capeTownDate);
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
+}
 
 /// Returns the Monday (UTC date-only) of the Monday–Sunday week containing
 /// [capeTownDate].
@@ -329,6 +370,9 @@ class StudyProgressController extends ChangeNotifier {
   GroupMetadata? _group;
   StudyGroupSchedule? _schedule;
   StreamSubscription<MemberProgressRecord?>? _memberSubscription;
+  StreamSubscription<DailyGroupCountState>? _dailyCountSubscription;
+  String? _activeDailyCountKey;
+  DailyGroupCountState _dailyGroupCount = const DailyGroupCountState.loading();
   Timer? _midnightTimer;
 
   bool _isBusy = false;
@@ -342,6 +386,8 @@ class StudyProgressController extends ChangeNotifier {
   MemberProgressRecord? get member => _member;
   GroupMetadata? get group => _group;
   StudyGroupSchedule? get schedule => _schedule;
+  DailyGroupCountState get dailyGroupCount => _dailyGroupCount;
+  String? get activeDailyCountKey => _activeDailyCountKey;
 
   DateTime get today => clock.todayCapeTown();
 
@@ -448,6 +494,8 @@ class StudyProgressController extends ChangeNotifier {
     _member = null;
     _group = null;
     _schedule = null;
+    _activeDailyCountKey = null;
+    _dailyGroupCount = const DailyGroupCountState.loading();
     _errorMessage = null;
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.loading;
@@ -546,6 +594,7 @@ class StudyProgressController extends ChangeNotifier {
       final result = await repository.completeStudy(
         uid: uid,
         studyNumber: studyNumber,
+        capeTownDayKey: formatCapeTownDayKey(today),
       );
       if (_activeUid != uid) {
         return MarkStudyDoneResult.notAllowed;
@@ -571,13 +620,22 @@ class StudyProgressController extends ChangeNotifier {
     }
   }
 
-  /// Re-evaluates group calendar day and streak (called on midnight rollover or
-  /// app resume).
+  /// Re-evaluates group calendar day, streak, and today's group counter
+  /// listener (called on Cape Town midnight rollover or app resume).
   void refreshForCurrentDate() {
     if (_status != MembershipLoadStatus.ready) {
       return;
     }
     _armMidnightTimer();
+    final uid = _activeUid;
+    final group = _group;
+    if (uid != null && group != null) {
+      final dayKey = formatCapeTownDayKey(today);
+      if (dayKey != _activeDailyCountKey ||
+          _dailyGroupCount.status == DailyGroupCountStatus.unavailable) {
+        _subscribeToDailyCount(uid: uid, groupId: group.id, dayKey: dayKey);
+      }
+    }
     notifyListeners();
   }
 
@@ -592,9 +650,16 @@ class StudyProgressController extends ChangeNotifier {
     if (sub != null) {
       unawaited(sub.cancel());
     }
+    final dailySub = _dailyCountSubscription;
+    _dailyCountSubscription = null;
+    if (dailySub != null) {
+      unawaited(dailySub.cancel());
+    }
     _member = null;
     _group = null;
     _schedule = null;
+    _activeDailyCountKey = null;
+    _dailyGroupCount = const DailyGroupCountState.loading();
     _isBusy = false;
     _errorMessage = null;
     _joinErrorMessage = null;
@@ -624,6 +689,11 @@ class StudyProgressController extends ChangeNotifier {
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.ready;
     _armMidnightTimer();
+    _subscribeToDailyCount(
+      uid: uid,
+      groupId: group.id,
+      dayKey: formatCapeTownDayKey(today),
+    );
 
     _memberSubscription = repository
         .watchMember(uid)
@@ -633,9 +703,16 @@ class StudyProgressController extends ChangeNotifier {
               return;
             }
             if (updated == null) {
+              final dailySub = _dailyCountSubscription;
+              _dailyCountSubscription = null;
+              if (dailySub != null) {
+                unawaited(dailySub.cancel());
+              }
               _member = null;
               _group = null;
               _schedule = null;
+              _activeDailyCountKey = null;
+              _dailyGroupCount = const DailyGroupCountState.loading();
               _status = MembershipLoadStatus.needsGroup;
               notifyListeners();
               return;
@@ -649,6 +726,41 @@ class StudyProgressController extends ChangeNotifier {
           },
         );
     notifyListeners();
+  }
+
+  void _subscribeToDailyCount({
+    required String uid,
+    required String groupId,
+    required String dayKey,
+  }) {
+    final oldSub = _dailyCountSubscription;
+    _dailyCountSubscription = null;
+    if (oldSub != null) {
+      unawaited(oldSub.cancel());
+    }
+    _activeDailyCountKey = dayKey;
+    _dailyGroupCount = const DailyGroupCountState.loading();
+
+    _dailyCountSubscription = repository
+        .watchDailyCount(groupId: groupId, capeTownDayKey: dayKey)
+        .listen(
+          (state) {
+            if (_activeUid != uid || _activeDailyCountKey != dayKey) {
+              return;
+            }
+            if (_dailyGroupCount != state) {
+              _dailyGroupCount = state;
+              notifyListeners();
+            }
+          },
+          onError: (_) {
+            if (_activeUid != uid || _activeDailyCountKey != dayKey) {
+              return;
+            }
+            _dailyGroupCount = const DailyGroupCountState.unavailable();
+            notifyListeners();
+          },
+        );
   }
 
   void _armMidnightTimer() {
@@ -669,12 +781,18 @@ class StudyProgressController extends ChangeNotifier {
     if (sub != null) {
       await sub.cancel();
     }
+    final dailySub = _dailyCountSubscription;
+    _dailyCountSubscription = null;
+    if (dailySub != null) {
+      await dailySub.cancel();
+    }
   }
 
   @override
   void dispose() {
     _midnightTimer?.cancel();
     unawaited(_memberSubscription?.cancel());
+    unawaited(_dailyCountSubscription?.cancel());
     super.dispose();
   }
 }

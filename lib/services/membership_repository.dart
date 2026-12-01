@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/study_progress.dart';
@@ -5,13 +7,24 @@ import '../models/study_progress.dart';
 /// Outcome of a transactional study completion write.
 enum CompleteStudyResult { completed, alreadyCompleted }
 
-/// Data access boundary for `members/{uid}` and `groups/{gid}` (M4).
+/// Data access boundary for `members/{uid}`, `groups/{gid}`, and
+/// `groups/{gid}/daily/{capeTownDayKey}` (M4–M5).
 abstract interface class MembershipRepository {
   Future<MemberProgressRecord?> fetchMember(String uid);
 
   Stream<MemberProgressRecord?> watchMember(String uid);
 
   Future<GroupMetadata?> fetchGroup(String groupId);
+
+  /// Listens to today's aggregate group counter (`groups/{gid}/daily/{dayKey}`).
+  ///
+  /// Emits `DailyGroupCountState.available(0)` ONLY when the document is
+  /// confirmed missing from the server, and `DailyGroupCountState.unavailable()`
+  /// on offline cache misses or permission/network errors.
+  Stream<DailyGroupCountState> watchDailyCount({
+    required String groupId,
+    required String capeTownDayKey,
+  });
 
   Future<void> joinGroup({
     required String uid,
@@ -20,11 +33,14 @@ abstract interface class MembershipRepository {
   });
 
   /// Saves completion of [studyNumber] (1..25) once inside a transaction,
-  /// appending the previous trusted `lastDoneAt` to `priorDoneAt` and writing
-  /// `FieldValue.serverTimestamp()` to `lastDoneAt`.
+  /// appending the previous trusted `lastDoneAt` to `priorDoneAt`, writing
+  /// `FieldValue.serverTimestamp()` to `lastDoneAt`, and incrementing
+  /// `groups/{gid}/daily/{capeTownDayKey}` by 1 only on the member's first
+  /// confirmed completion on [capeTownDayKey].
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
+    required String capeTownDayKey,
   });
 }
 
@@ -35,6 +51,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
 
   static const String membersCollection = 'members';
   static const String groupsCollection = 'groups';
+  static const String dailySubcollection = 'daily';
 
   static const String groupIdField = 'groupId';
   static const String joinCodeField = 'joinCode';
@@ -45,6 +62,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
   static const String startsAtField = 'startsAt';
   static const String closesAtField = 'closesAt';
   static const String enabledField = 'enabled';
+  static const String countField = 'count';
 
   final FirebaseFirestore _firestore;
 
@@ -108,6 +126,48 @@ class FirestoreMembershipRepository implements MembershipRepository {
   }
 
   @override
+  Stream<DailyGroupCountState> watchDailyCount({
+    required String groupId,
+    required String capeTownDayKey,
+  }) {
+    final docRef = _firestore
+        .collection(groupsCollection)
+        .doc(groupId)
+        .collection(dailySubcollection)
+        .doc(capeTownDayKey);
+    return docRef
+        .snapshots(includeMetadataChanges: true)
+        .transform(
+          StreamTransformer<
+            DocumentSnapshot<Map<String, dynamic>>,
+            DailyGroupCountState
+          >.fromHandlers(
+            handleData: (snapshot, sink) {
+              if (!snapshot.exists) {
+                // Show 0 only when the server confirms the document is missing.
+                // Offline cache misses surface as unavailable instead of 0.
+                if (snapshot.metadata.isFromCache) {
+                  sink.add(const DailyGroupCountState.unavailable());
+                } else {
+                  sink.add(const DailyGroupCountState.available(0));
+                }
+                return;
+              }
+              final rawCount = snapshot.data()?[countField];
+              if (rawCount is int && rawCount >= 0) {
+                sink.add(DailyGroupCountState.available(rawCount));
+              } else {
+                sink.add(const DailyGroupCountState.unavailable());
+              }
+            },
+            handleError: (error, stackTrace, sink) {
+              sink.add(const DailyGroupCountState.unavailable());
+            },
+          ),
+        );
+  }
+
+  @override
   Future<void> joinGroup({
     required String uid,
     required String groupId,
@@ -125,10 +185,11 @@ class FirestoreMembershipRepository implements MembershipRepository {
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
+    required String capeTownDayKey,
   }) {
-    final docRef = _firestore.collection(membersCollection).doc(uid);
+    final memberRef = _firestore.collection(membersCollection).doc(uid);
     return _firestore.runTransaction<CompleteStudyResult>((transaction) async {
-      final snapshot = await transaction.get(docRef);
+      final snapshot = await transaction.get(memberRef);
       if (!snapshot.exists) {
         throw StateError('Member document does not exist.');
       }
@@ -136,6 +197,11 @@ class FirestoreMembershipRepository implements MembershipRepository {
       final data = snapshot.data();
       if (data == null) {
         throw StateError('Member document is empty.');
+      }
+
+      final groupId = data[groupIdField]?.toString().trim();
+      if (groupId == null || groupId.isEmpty) {
+        throw StateError('Member document is missing groupId.');
       }
 
       final rawPrior = data[priorDoneAtField];
@@ -160,14 +226,44 @@ class FirestoreMembershipRepository implements MembershipRepository {
         );
       }
 
+      final isFirstCompletionToday =
+          lastTimestamp == null ||
+          formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
+              capeTownDayKey;
+
+      DocumentReference<Map<String, dynamic>>? dailyRef;
+      DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
+      if (isFirstCompletionToday) {
+        dailyRef = _firestore
+            .collection(groupsCollection)
+            .doc(groupId)
+            .collection(dailySubcollection)
+            .doc(capeTownDayKey);
+        // Firestore requires all transaction reads before any writes.
+        dailySnapshot = await transaction.get(dailyRef);
+      }
+
       final nextPrior = <Timestamp>[...priorTimestamps, ?lastTimestamp];
 
-      transaction.update(docRef, {
+      transaction.update(memberRef, {
         groupIdField: data[groupIdField],
         joinCodeField: data[joinCodeField],
         priorDoneAtField: nextPrior,
         lastDoneAtField: FieldValue.serverTimestamp(),
       });
+
+      if (isFirstCompletionToday && dailyRef != null && dailySnapshot != null) {
+        if (!dailySnapshot.exists) {
+          transaction.set(dailyRef, {countField: 1});
+        } else {
+          final rawCount = dailySnapshot.data()?[countField];
+          if (rawCount is! int || rawCount < 0) {
+            throw StateError('Daily counter document has an invalid count.');
+          }
+          transaction.update(dailyRef, {countField: rawCount + 1});
+        }
+      }
+
       return CompleteStudyResult.completed;
     });
   }

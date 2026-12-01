@@ -17,6 +17,7 @@ import 'screens/sign_in_screen.dart';
 import 'services/auth_service.dart';
 import 'services/consent_repository.dart';
 import 'services/feedback_repository.dart';
+import 'services/legal_links.dart';
 import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
@@ -24,8 +25,8 @@ import 'widgets/passage_reader.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // Milestone M4: Firebase Auth + Firestore consent, membership, progress, and
-  // deletion requests; no group counter or Analytics yet.
+  // Milestone M7: Firebase Auth + Firestore + hosted legal/deletion pages
+  // with offline in-app fallbacks. M6 Analytics is deferred (no Analytics).
   runApp(const BibleStudyApp());
 }
 
@@ -42,6 +43,7 @@ class BibleStudyApp extends StatefulWidget {
     this.consentRepository,
     this.feedbackRepository,
     this.passageReaderAdapter,
+    this.legalLinkLauncher,
     this.timePickerBuilder,
   });
 
@@ -55,6 +57,7 @@ class BibleStudyApp extends StatefulWidget {
   final ConsentRepository? consentRepository;
   final FeedbackRepository? feedbackRepository;
   final PassageReaderAdapter? passageReaderAdapter;
+  final LegalLinkLauncher? legalLinkLauncher;
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
 
@@ -74,6 +77,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   late final AuthConsentController _authConsentController;
   late final bool _ownsAuthConsentController;
   late final PassageReaderAdapter _passageReaderAdapter;
+  late final LegalLinkLauncher _legalLinkLauncher;
   late final FeedbackRepository _feedbackRepository;
   late final ValueNotifier<int> _openTodaySignal;
   late final AppLifecycleListener _lifecycleListener;
@@ -115,6 +119,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
     _passageReaderAdapter =
         widget.passageReaderAdapter ?? EsvPassageReaderAdapter();
+    _legalLinkLauncher = widget.legalLinkLauncher ?? const LegalLinkLauncher();
     _feedbackRepository =
         widget.feedbackRepository ?? FirestoreFeedbackRepository();
     _openTodaySignal = ValueNotifier<int>(0);
@@ -261,6 +266,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                   authConsentController: auth,
                   passageReaderAdapter: _passageReaderAdapter,
                   feedbackRepository: _feedbackRepository,
+                  legalLinkLauncher: _legalLinkLauncher,
                   openTodaySignal: _openTodaySignal,
                   timePickerBuilder: widget.timePickerBuilder,
                 );
@@ -338,12 +344,14 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           ),
           AuthGateStatus.deletionPending => DeletionStatusScreen(
             controller: auth,
+            legalLinkLauncher: _legalLinkLauncher,
           ),
           AuthGateStatus.needsConsent => ConsentScreen(
             key: ValueKey<String>(
               'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
             ),
             controller: auth,
+            legalLinkLauncher: _legalLinkLauncher,
           ),
           AuthGateStatus.needsSignIn => SignInScreen(controller: auth),
           AuthGateStatus.ready => _buildAuthenticatedArea(auth),

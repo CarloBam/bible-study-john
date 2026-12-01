@@ -80,6 +80,10 @@ class TodayScreen extends StatelessWidget {
                 ),
               },
               const SizedBox(height: 16),
+              _GroupDailyCountCard(
+                dailyGroupCount: progressController.dailyGroupCount,
+              ),
+              const SizedBox(height: 16),
               _ProgressSummaryFooter(progressController: progressController),
             ],
           ),
@@ -286,6 +290,68 @@ class _StateCard extends StatelessWidget {
               const SizedBox(height: 20),
               OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupDailyCountCard extends StatelessWidget {
+  const _GroupDailyCountCard({required this.dailyGroupCount});
+
+  final DailyGroupCountState dailyGroupCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (
+      IconData icon,
+      Color iconColor,
+      String label,
+      TextStyle? textStyle,
+    ) = switch (dailyGroupCount.status) {
+      DailyGroupCountStatus.loading => (
+        Icons.groups_outlined,
+        AppTheme.secondaryInk,
+        "Checking today's group count...",
+        theme.textTheme.bodyMedium?.copyWith(color: AppTheme.secondaryInk),
+      ),
+      DailyGroupCountStatus.available => (
+        Icons.groups_outlined,
+        AppTheme.primary,
+        dailyGroupCount.count == 1
+            ? '1 person from your group studied today'
+            : '${dailyGroupCount.count} people from your group studied today',
+        theme.textTheme.bodyLarge?.copyWith(
+          color: AppTheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      DailyGroupCountStatus.unavailable => (
+        Icons.cloud_off_outlined,
+        AppTheme.secondaryInk,
+        'Count unavailable',
+        theme.textTheme.bodyMedium?.copyWith(color: AppTheme.secondaryInk),
+      ),
+    };
+
+    return Card(
+      key: const Key('today_group_count_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ExcludeSemantics(child: Icon(icon, size: 28, color: iconColor)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                label,
+                key: const Key('today_group_count'),
+                style: textStyle,
+              ),
+            ),
           ],
         ),
       ),

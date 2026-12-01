@@ -2,14 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/auth_consent_controller.dart';
 import '../theme/app_theme.dart';
+import 'policy_document_screen.dart';
 
 /// Shown when a user has just submitted an account deletion request (receipt
 /// confirmation after sign-out) or when an account with a pending deletion
 /// request signs back in (access frozen during cleanup).
 class DeletionStatusScreen extends StatelessWidget {
-  const DeletionStatusScreen({super.key, required this.controller});
+  const DeletionStatusScreen({
+    super.key,
+    required this.controller,
+    this.legalLinkLauncher,
+  });
 
   final AuthConsentController controller;
+  final LegalLinkLauncher? legalLinkLauncher;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +84,18 @@ class DeletionStatusScreen extends StatelessWidget {
                               : controller.signOut,
                           child: const Text('Sign out'),
                         ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('deletion_status_web_link_button'),
+                        onPressed: () => PolicyDocumentScreen.open(
+                          context,
+                          type: PolicyDocumentType.deleteAccount,
+                          policyVersion: controller.currentPolicyVersion,
+                          launcher: legalLinkLauncher,
+                        ),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Account deletion guide'),
+                      ),
                     ],
                   ),
                 ),

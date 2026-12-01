@@ -6,6 +6,7 @@ import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/services/feedback_repository.dart';
+import 'package:bible_study/services/legal_links.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,10 @@ void main() {
       feedbackRepository: feedbackRepo,
       passageReaderAdapter: EsvPassageReaderAdapter(
         launcher: (_) async => true,
+      ),
+      legalLinkLauncher: LegalLinkLauncher(
+        reachabilityChecker: (_) async => false,
+        launcher: (_) async => false,
       ),
     );
   }
