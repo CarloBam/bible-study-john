@@ -337,8 +337,8 @@ async function run() {
 
   // Groups for M4 + M5 scenarios.
   for (const [gid, name, startsAt, closesAt, enabled] of [
-    ['pilot-1', "St Luke's Pilot 1", startsDay3, closesFuture, true],
-    ['pilot-2', "St Luke's Pilot 2", startsDay3, closesFuture, true],
+    ['pilot-1', 'Church Group Pilot 1', startsDay3, closesFuture, true],
+    ['pilot-2', 'Church Group Pilot 2', startsDay3, closesFuture, true],
     ['pilot-twodev', 'Two-Device Pilot', startsDay3, closesFuture, true],
     ['pilot-catchup', 'Catch-Up Pilot', startsDay3, closesFuture, true],
     ['pilot-rollover', 'Midnight Rollover Pilot', startsDay4, closesFuture, true],

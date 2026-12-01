@@ -1,4 +1,4 @@
-package com.kovalabs.bible_study
+package com.kovalabs.biblestudy
 
 import android.content.Intent
 import android.net.Uri
@@ -34,6 +34,6 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private const val APP_SETTINGS_CHANNEL = "com.kovalabs.bible_study/app_settings"
+        private const val APP_SETTINGS_CHANNEL = "com.kovalabs.biblestudy/app_settings"
     }
 }

@@ -63,7 +63,7 @@ class DeletionStatusScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Carlo Bam verifies and completes deletion requests within 30 days. For help, email carlobam7@gmail.com.',
+                        'Carlo Bam verifies and completes deletion requests within 30 days. For help, email $publicSupportEmail.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: palette.secondaryInk,
                         ),

@@ -142,7 +142,7 @@ void main() {
       await tester.tap(find.byKey(const Key('join_group_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text("St Luke's Pilot"), findsOneWidget);
+      expect(find.text('Church Group Pilot'), findsOneWidget);
       expect(find.text('Group day 3 of 25'), findsOneWidget);
       expect(find.text('Day 1 of 25'), findsOneWidget);
       expect(find.text('Streak: 0 days'), findsOneWidget);

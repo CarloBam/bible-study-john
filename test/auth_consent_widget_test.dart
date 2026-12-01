@@ -110,7 +110,7 @@ void main() {
         find.textContaining('Analytics is not used in this version'),
         findsOneWidget,
       );
-      expect(find.textContaining('carlobam7@gmail.com'), findsWidgets);
+      expect(find.textContaining(publicSupportEmail), findsWidgets);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -125,7 +125,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          "Study questions by St Luke's, used with permission.",
+          'Study questions provided for your church group, used with permission.',
         ),
         findsOneWidget,
       );

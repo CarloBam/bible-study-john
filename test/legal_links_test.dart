@@ -127,10 +127,12 @@ void main() {
 
         final privacy = File('hosting/public/privacy.html').readAsStringSync();
         expect(privacy, contains('Carlo Bam'));
-        expect(privacy, contains('carlobam7@gmail.com'));
+        expect(privacy, contains(publicSupportEmail));
         expect(
           privacy,
-          contains("Study questions by St Luke's, used with permission."),
+          contains(
+            'Study questions provided for your church group, used with permission.',
+          ),
         );
         expect(privacy, contains('18'));
         expect(privacy, contains('Firebase Authentication'));
@@ -146,10 +148,12 @@ void main() {
 
         final terms = File('hosting/public/terms.html').readAsStringSync();
         expect(terms, contains('Carlo Bam'));
-        expect(terms, contains('carlobam7@gmail.com'));
+        expect(terms, contains(publicSupportEmail));
         expect(
           terms,
-          contains("Study questions by St Luke's, used with permission."),
+          contains(
+            'Study questions provided for your church group, used with permission.',
+          ),
         );
         expect(terms, contains('18'));
         expect(terms, contains('no Analytics in this version'));
@@ -158,7 +162,7 @@ void main() {
         final deletePage = File('hosting/public/delete-account.html')
             .readAsStringSync();
         expect(deletePage, contains('Carlo Bam'));
-        expect(deletePage, contains('carlobam7@gmail.com'));
+        expect(deletePage, contains(publicSupportEmail));
         expect(deletePage, contains('within 30 days'));
         expect(deletePage, contains('Delete my account and data'));
         expect(deletePage, contains('No Analytics in this version'));

@@ -35,7 +35,7 @@ class SettingsScreen extends StatefulWidget {
   timePickerBuilder;
 
   static const String sourceCredit =
-      "Study questions by St Luke's, used with permission.";
+      'Study questions provided for your church group, used with permission.';
 
   static const String previewSentence =
       'The Word became flesh and made his dwelling among us — adjust the size until reading feels comfortable.';

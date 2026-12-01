@@ -4,7 +4,7 @@ import '../services/legal_links.dart';
 import '../theme/app_theme.dart';
 
 export '../services/legal_links.dart'
-    show LegalLinkLauncher, PolicyDocumentType;
+    show LegalLinkLauncher, PolicyDocumentType, publicSupportEmail;
 
 /// Offline in-app copy of the hosted Privacy Policy, Terms of Use, and Delete
 /// Account pages (`https://bible-study-john.web.app/privacy`, `/terms`,
@@ -161,7 +161,8 @@ class PolicyDocumentScreen extends StatelessWidget {
   static const List<({String heading, String body})> _privacySections = [
     (
       heading: 'Who runs this app',
-      body: "John: 25 Days is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults aged 18 and older at St Luke's in Cape Town. Contact: carlobam7@gmail.com.",
+      body:
+          'John: 25 Days is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults aged 18 and older in your church group. Contact: $publicSupportEmail.',
     ),
     (
       heading: 'What the app stores',
@@ -181,14 +182,15 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'Deletion within 30 days and study closure',
-      body: 'You can request deletion at any time in Settings ("Delete my account and data") or by emailing carlobam7@gmail.com from the Google email address you used to sign in (see https://bible-study-john.web.app/delete-account). Carlo Bam verifies ownership and removes your Firebase Authentication account and personal Firestore records within 30 days. Local reminders are cancelled on sign-out or deletion; offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
+      body:
+          'You can request deletion at any time in Settings ("Delete my account and data") or by emailing $publicSupportEmail from the Google email address you used to sign in (see https://bible-study-john.web.app/delete-account). Carlo Bam verifies ownership and removes your Firebase Authentication account and personal Firestore records within 30 days. Local reminders are cancelled on sign-out or deletion; offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
     ),
   ];
 
   static const List<({String heading, String body})> _termsSections = [
     (
       heading: 'Eligibility and purpose (Adults 18+ only)',
-      body: "John: 25 Days is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study at St Luke's, Cape Town. By using the app, you confirm that you are 18 or older.",
+      body: 'John: 25 Days is provided free of charge for invited adults aged 18 and older participating in the 25-day Gospel of John study with your church group. By using the app, you confirm that you are 18 or older.',
     ),
     (
       heading: 'Your account and invite code',
@@ -196,7 +198,7 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'Content credit and external links',
-      body: "Study questions by St Luke's, used with permission. Bible passage links open https://www.esv.org in your external browser, which is governed by ESV.org's own terms and privacy policy.",
+      body: "Study questions provided for your church group, used with permission. Bible passage links open https://www.esv.org in your external browser, which is governed by ESV.org's own terms and privacy policy.",
     ),
     (
       heading: 'No ads and no Analytics in this version',
@@ -204,7 +206,8 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'Service availability and retirement',
-      body: 'This study app is operated on a volunteer basis by Carlo Bam (carlobam7@gmail.com) for the duration of the 25-day study. When the study closes, access expires and member data is removed. If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
+      body:
+          'This study app is operated on a volunteer basis by Carlo Bam ($publicSupportEmail) for the duration of the 25-day study. When the study closes, access expires and member data is removed. If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
     ),
   ];
 
@@ -215,7 +218,8 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'Delete by email (no sign-in needed)',
-      body: 'Email carlobam7@gmail.com from the Google email address you used in the app with the subject "Delete my John: 25 Days account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
+      body:
+          'Email $publicSupportEmail from the Google email address you used in the app with the subject "Delete my John: 25 Days account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
     ),
     (
       heading: 'What is removed and timing',

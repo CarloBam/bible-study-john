@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/auth_service.dart';
 import '../services/consent_repository.dart';
+import '../services/legal_links.dart';
 import 'auth_models.dart';
 
 /// Manages the Consent -> Google sign-in -> Membership/Today launch gate,
@@ -277,7 +278,8 @@ class AuthConsentController extends ChangeNotifier {
       _status = AuthGateStatus.deletionPending;
       return true;
     } catch (_) {
-      _errorMessage = 'Could not submit your deletion request right now. Please check your connection and try again, or email carlobam7@gmail.com.';
+      _errorMessage =
+          'Could not submit your deletion request right now. Please check your connection and try again, or email $publicSupportEmail.';
       return false;
     } finally {
       _isBusy = false;

@@ -329,11 +329,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('All 25 studies'), findsOneWidget);
 
-      // Settings shows St Luke's source credit.
+      // Settings shows source credit.
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       final creditFinder = find.text(
-        "Study questions by St Luke's, used with permission.",
+        'Study questions provided for your church group, used with permission.',
       );
       await tester.scrollUntilVisible(creditFinder, 300);
       expect(creditFinder, findsOneWidget);

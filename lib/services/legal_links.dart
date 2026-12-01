@@ -3,6 +3,10 @@ import 'package:url_launcher/url_launcher.dart';
 import 'host_reachability_stub.dart'
     if (dart.library.io) 'host_reachability_io.dart';
 
+/// Single source of truth for the public support contact email displayed in the
+/// app. Replace `[PUBLIC_EMAIL]` before publishing to Play.
+const String publicSupportEmail = '[PUBLIC_EMAIL]';
+
 /// Legal and account-deletion documents hosted on Firebase Hosting with
 /// matching offline in-app fallbacks.
 enum PolicyDocumentType { privacy, terms, deleteAccount }

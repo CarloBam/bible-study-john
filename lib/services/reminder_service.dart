@@ -113,7 +113,7 @@ class AndroidLocalReminderService implements ReminderService {
       'Daily reminder to read your John: 25 Days study';
   static const String openTodayPayload = 'open_today';
   static const MethodChannel _appSettingsChannel = MethodChannel(
-    'com.kovalabs.bible_study/app_settings',
+    'com.kovalabs.biblestudy/app_settings',
   );
 
   static const int baseNotificationId = 1000;

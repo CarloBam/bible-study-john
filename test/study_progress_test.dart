@@ -69,7 +69,7 @@ class FakeMembershipRepository implements MembershipRepository {
 
     final group = GroupMetadata(
       id: 'pilot-1',
-      name: "St Luke's Pilot",
+      name: 'Church Group Pilot',
       startsAt: startsAtUtc,
       closesAt: closesAtUtc,
       enabled: true,
