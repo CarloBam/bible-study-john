@@ -186,16 +186,16 @@ class AppPalette extends ThemeExtension<AppPalette> {
 ///
 /// Supports five colour themes (`Classic`, `Blush`, `Lavender`, `Sage`, `Sky`),
 /// light and dark modes, an optional warm cream journaling-paper background
-/// within each theme, and five app-wide text levels starting at 16 lp body /
-/// 18 lp reading (default Medium). System text scaling is never clamped.
+/// within each theme, and three app-wide text levels starting at 13 lp body /
+/// 15 lp reading (default Medium). System text scaling is never clamped.
 class AppTheme {
   AppTheme._();
 
-  /// Minimum reading text size (>= 17 logical pixels at Extra small).
-  static const double readingFontSize = 17.0;
+  /// Minimum reading text size (>= 15 logical pixels at Small).
+  static const double readingFontSize = 15.0;
 
-  /// Minimum body text size (>= 15 logical pixels at Extra small).
-  static const double bodyFontSize = 15.0;
+  /// Minimum body text size (>= 13 logical pixels at Small).
+  static const double bodyFontSize = 13.0;
 
   static const double cardRadius = 18.0;
   static const double controlRadius = 14.0;

@@ -38,7 +38,7 @@ class SettingsScreen extends StatefulWidget {
       'Study questions provided for your church group, used with permission.';
 
   static const String previewSentence =
-      'The Word became flesh and made his dwelling among us — adjust the size until reading feels comfortable.';
+      'The Word became flesh and made his dwelling among us — choose Small, Medium, or Large for comfortable reading.';
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();

@@ -92,26 +92,38 @@ void main() {
   });
 
   group('AppTextSize', () {
-    test('has 5 strictly increasing whole-number levels (~5% reduced) with Medium default', () {
-      expect(AppTextSize.values.length, 5);
+    test('has 3 strictly increasing whole-number levels (Small 13/15, Medium 15/17 default, Large 19/21)', () {
+      expect(AppTextSize.values.length, 3);
       expect(AppTextSize.values.map((e) => e.label).toList(), [
-        'Extra small',
         'Small',
         'Medium',
         'Large',
-        'Extra large',
       ]);
 
-      expect(AppTextSize.extraSmall.bodyFontSize, 15.0);
-      expect(AppTextSize.extraSmall.readingFontSize, 17.0);
-      expect(AppTextSize.small.bodyFontSize, 17.0);
-      expect(AppTextSize.small.readingFontSize, 19.0);
-      expect(AppTextSize.medium.bodyFontSize, 19.0);
-      expect(AppTextSize.medium.readingFontSize, 21.0);
-      expect(AppTextSize.large.bodyFontSize, 21.0);
-      expect(AppTextSize.large.readingFontSize, 23.0);
-      expect(AppTextSize.extraLarge.bodyFontSize, 23.0);
-      expect(AppTextSize.extraLarge.readingFontSize, 26.0);
+      expect(AppTextSize.small.bodyFontSize, 13.0);
+      expect(AppTextSize.small.readingFontSize, 15.0);
+      expect(AppTextSize.small.passageReferenceFontSize, 17.0);
+      expect(AppTextSize.small.headlineMediumSize, 21.0);
+      expect(AppTextSize.small.headlineSmallSize, 17.0);
+      expect(AppTextSize.small.titleLargeSize, 16.0);
+      expect(AppTextSize.small.titleMediumSize, 15.0);
+
+      expect(AppTextSize.medium.bodyFontSize, 15.0);
+      expect(AppTextSize.medium.readingFontSize, 17.0);
+      expect(AppTextSize.medium.passageReferenceFontSize, 19.0);
+      expect(AppTextSize.medium.headlineMediumSize, 23.0);
+      expect(AppTextSize.medium.headlineSmallSize, 19.0);
+      expect(AppTextSize.medium.titleLargeSize, 18.0);
+      expect(AppTextSize.medium.titleMediumSize, 17.0);
+
+      expect(AppTextSize.large.bodyFontSize, 19.0);
+      expect(AppTextSize.large.readingFontSize, 21.0);
+      expect(AppTextSize.large.passageReferenceFontSize, 23.0);
+      expect(AppTextSize.large.headlineMediumSize, 27.0);
+      expect(AppTextSize.large.headlineSmallSize, 23.0);
+      expect(AppTextSize.large.titleLargeSize, 22.0);
+      expect(AppTextSize.large.titleMediumSize, 20.0);
+
       expect(AppTextSize.defaultSize, AppTextSize.medium);
 
       for (final size in AppTextSize.values) {
@@ -135,8 +147,11 @@ void main() {
         );
       }
 
-      expect(AppTextSize.fromStorageKey('extraSmall'), AppTextSize.extraSmall);
-      expect(AppTextSize.fromStorageKey('extraLarge'), AppTextSize.extraLarge);
+      expect(AppTextSize.fromStorageKey('small'), AppTextSize.small);
+      expect(AppTextSize.fromStorageKey('medium'), AppTextSize.medium);
+      expect(AppTextSize.fromStorageKey('large'), AppTextSize.large);
+      expect(AppTextSize.fromStorageKey('extraSmall'), AppTextSize.medium);
+      expect(AppTextSize.fromStorageKey('extraLarge'), AppTextSize.large);
       expect(AppTextSize.fromStorageKey('unknown'), AppTextSize.medium);
       expect(AppTextSize.fromStorageKey(null), AppTextSize.medium);
     });
@@ -203,15 +218,61 @@ void main() {
       expect(first.reminderEnabled, isFalse);
       expect(first.reminderTime, const ReminderTime(hour: 7, minute: 0));
 
-      await first.setTextSize(AppTextSize.extraSmall);
-      expect(first.textSize, AppTextSize.extraSmall);
+      await first.setTextSize(AppTextSize.small);
+      expect(first.textSize, AppTextSize.small);
 
       final restored = LocalSettingsController(
         reminderService: FakeReminderService(),
       );
       addTearDown(restored.dispose);
       await restored.initialize(onReminderTap: () {}, remainingActiveDays: 42);
-      expect(restored.textSize, AppTextSize.extraSmall);
+      expect(restored.textSize, AppTextSize.small);
+    });
+
+    test('migrates all 5 legacy text size keys once without re-migrating on subsequent restarts', () async {
+      final expectedMappings = <String, AppTextSize>{
+        'extraSmall': AppTextSize.medium,
+        'small': AppTextSize.medium,
+        'medium': AppTextSize.large,
+        'large': AppTextSize.large,
+        'extraLarge': AppTextSize.large,
+      };
+
+      for (final entry in expectedMappings.entries) {
+        SharedPreferences.setMockInitialValues({
+          LocalSettingsController.textSizeKey: entry.key,
+        });
+
+        final migrated = LocalSettingsController(
+          reminderService: FakeReminderService(),
+        );
+        await migrated.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 42,
+        );
+        expect(
+          migrated.textSize,
+          entry.value,
+          reason: 'Legacy ${entry.key} should migrate to ${entry.value}',
+        );
+        migrated.dispose();
+
+        // A second restart must preserve the migrated value without migrating again.
+        final secondBoot = LocalSettingsController(
+          reminderService: FakeReminderService(),
+        );
+        await secondBoot.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 42,
+        );
+        expect(
+          secondBoot.textSize,
+          entry.value,
+          reason:
+              'Second boot after migrating ${entry.key} must stay ${entry.value}',
+        );
+        secondBoot.dispose();
+      }
     });
 
     test(

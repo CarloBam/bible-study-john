@@ -15,6 +15,8 @@ class LocalSettingsController extends ChangeNotifier {
        _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
 
   static const String textSizeKey = 'app_text_size';
+  static const String textSizeSchemaVersionKey = 'app_text_size_schema_version';
+  static const int currentTextSizeSchemaVersion = 2;
   static const String themeModeKey = 'app_theme_mode';
   static const String colorThemeKey = 'app_color_theme';
   static const String warmCreamKey = 'app_warm_cream_background';
@@ -65,7 +67,22 @@ class LocalSettingsController extends ChangeNotifier {
     required int remainingActiveDays,
   }) async {
     final prefs = await _getPrefs();
-    _textSize = AppTextSize.fromStorageKey(prefs.getString(textSizeKey));
+    final savedTextSizeKey = prefs.getString(textSizeKey);
+    final savedSchemaVersion = prefs.getInt(textSizeSchemaVersionKey) ?? 1;
+    if (savedSchemaVersion < currentTextSizeSchemaVersion) {
+      if (savedTextSizeKey != null) {
+        _textSize = AppTextSize.migrateFromLegacyKey(savedTextSizeKey);
+        await prefs.setString(textSizeKey, _textSize.storageKey);
+      } else {
+        _textSize = AppTextSize.defaultSize;
+      }
+      await prefs.setInt(
+        textSizeSchemaVersionKey,
+        currentTextSizeSchemaVersion,
+      );
+    } else {
+      _textSize = AppTextSize.fromStorageKey(savedTextSizeKey);
+    }
     _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
     _colorTheme = AppColorTheme.fromStorageKey(prefs.getString(colorThemeKey));
     _warmCreamBackground = prefs.getBool(warmCreamKey) ?? false;
@@ -108,6 +125,7 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setString(textSizeKey, value.storageKey);
+    await prefs.setInt(textSizeSchemaVersionKey, currentTextSizeSchemaVersion);
   }
 
   Future<void> setThemeMode(AppThemeMode value) async {

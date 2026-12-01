@@ -1,14 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Five app-wide text size levels persisted on device.
+/// Three app-wide text size levels persisted on device.
 ///
-/// Minimum level ([extraSmall]) uses 15 logical pixels for body text and 17
-/// logical pixels for reading content. [medium] is the default for new users.
-/// Android system text scaling is always applied on top.
+/// Minimum level ([small]) uses 13 logical pixels for body text and 15 logical
+/// pixels for reading content. [medium] is the default for new users. Android
+/// system text scaling is always applied on top.
 enum AppTextSize {
-  extraSmall(
-    storageKey: 'extraSmall',
-    label: 'Extra small',
+  small(
+    storageKey: 'small',
+    label: 'Small',
+    bodyFontSize: 13.0,
+    readingFontSize: 15.0,
+    passageReferenceFontSize: 17.0,
+    headlineMediumSize: 21.0,
+    headlineSmallSize: 17.0,
+    titleLargeSize: 16.0,
+    titleMediumSize: 15.0,
+  ),
+  medium(
+    storageKey: 'medium',
+    label: 'Medium',
     bodyFontSize: 15.0,
     readingFontSize: 17.0,
     passageReferenceFontSize: 19.0,
@@ -17,20 +28,9 @@ enum AppTextSize {
     titleLargeSize: 18.0,
     titleMediumSize: 17.0,
   ),
-  small(
-    storageKey: 'small',
-    label: 'Small',
-    bodyFontSize: 17.0,
-    readingFontSize: 19.0,
-    passageReferenceFontSize: 21.0,
-    headlineMediumSize: 25.0,
-    headlineSmallSize: 21.0,
-    titleLargeSize: 20.0,
-    titleMediumSize: 18.0,
-  ),
-  medium(
-    storageKey: 'medium',
-    label: 'Medium',
+  large(
+    storageKey: 'large',
+    label: 'Large',
     bodyFontSize: 19.0,
     readingFontSize: 21.0,
     passageReferenceFontSize: 23.0,
@@ -38,28 +38,6 @@ enum AppTextSize {
     headlineSmallSize: 23.0,
     titleLargeSize: 22.0,
     titleMediumSize: 20.0,
-  ),
-  large(
-    storageKey: 'large',
-    label: 'Large',
-    bodyFontSize: 21.0,
-    readingFontSize: 23.0,
-    passageReferenceFontSize: 25.0,
-    headlineMediumSize: 29.0,
-    headlineSmallSize: 25.0,
-    titleLargeSize: 24.0,
-    titleMediumSize: 22.0,
-  ),
-  extraLarge(
-    storageKey: 'extraLarge',
-    label: 'Extra large',
-    bodyFontSize: 23.0,
-    readingFontSize: 26.0,
-    passageReferenceFontSize: 28.0,
-    headlineMediumSize: 31.0,
-    headlineSmallSize: 28.0,
-    titleLargeSize: 26.0,
-    titleMediumSize: 24.0,
   );
 
   const AppTextSize({
@@ -86,11 +64,27 @@ enum AppTextSize {
   final double titleLargeSize;
   final double titleMediumSize;
 
+  /// Migrates saved keys from the previous 5-preset schema (`extraSmall`,
+  /// `small`, `medium`, `large`, `extraLarge`) to the 3-preset schema.
+  static AppTextSize migrateFromLegacyKey(String? key) {
+    return switch (key) {
+      'extraSmall' || 'small' => AppTextSize.medium,
+      'medium' || 'large' || 'extraLarge' => AppTextSize.large,
+      _ => defaultSize,
+    };
+  }
+
   static AppTextSize fromStorageKey(String? key) {
     for (final value in AppTextSize.values) {
       if (value.storageKey == key) {
         return value;
       }
+    }
+    if (key == 'extraSmall') {
+      return AppTextSize.medium;
+    }
+    if (key == 'extraLarge') {
+      return AppTextSize.large;
     }
     return defaultSize;
   }

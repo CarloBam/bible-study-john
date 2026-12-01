@@ -79,7 +79,7 @@ void main() {
   }
 
   testWidgets(
-    'Settings shows 5 text sizes (Medium default, Extra small 15/17), updates live preview, and persists',
+    'Settings shows 3 text sizes (Medium default 15/17, Small 13/15, Large 19/21), updates live preview, and persists',
     (WidgetTester tester) async {
       final service = FakeReminderService(supported: true);
       final settings = LocalSettingsController(reminderService: service);
@@ -103,12 +103,12 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
 
-      // Verify all five levels in order and Medium as default.
-      expect(find.text('Extra small'), findsOneWidget);
+      // Verify the three levels in order and that legacy Extra small / Extra large are gone.
+      expect(find.text('Extra small'), findsNothing);
       expect(find.text('Small'), findsOneWidget);
       expect(find.text('Medium'), findsOneWidget);
       expect(find.text('Large'), findsOneWidget);
-      expect(find.text('Extra large'), findsOneWidget);
+      expect(find.text('Extra large'), findsNothing);
 
       final initialPreview = tester.widget<Text>(
         find.byKey(const Key('text_size_preview_sentence')),
@@ -118,35 +118,28 @@ void main() {
         AppTextSize.medium.readingFontSize,
       );
 
-      // Select Extra small -> preview updates to 17 lp reading.
-      final extraSmallFinder = find.byKey(
-        const Key('text_size_option_extraSmall'),
-      );
-      await tester.scrollUntilVisible(extraSmallFinder, 200);
-      await tester.tap(extraSmallFinder);
+      // Select Small -> preview updates to 15 lp reading.
+      final smallFinder = find.byKey(const Key('text_size_option_small'));
+      await tester.scrollUntilVisible(smallFinder, 200);
+      await tester.tap(smallFinder);
       await tester.pumpAndSettle();
 
-      final extraSmallPreview = tester.widget<Text>(
+      final smallPreview = tester.widget<Text>(
         find.byKey(const Key('text_size_preview_sentence')),
       );
-      expect(extraSmallPreview.style?.fontSize, 17.0);
+      expect(smallPreview.style?.fontSize, 15.0);
 
-      // Switch to Extra large and verify preview updates immediately.
-      final extraLargeFinder = find.byKey(
-        const Key('text_size_option_extraLarge'),
-      );
-      await tester.scrollUntilVisible(extraLargeFinder, 200);
-      expect(tester.getSize(extraLargeFinder).height, greaterThanOrEqualTo(48));
-      await tester.tap(extraLargeFinder);
+      // Switch to Large and verify preview updates immediately.
+      final largeFinder = find.byKey(const Key('text_size_option_large'));
+      await tester.scrollUntilVisible(largeFinder, 200);
+      expect(tester.getSize(largeFinder).height, greaterThanOrEqualTo(48));
+      await tester.tap(largeFinder);
       await tester.pumpAndSettle();
 
       final updatedPreview = tester.widget<Text>(
         find.byKey(const Key('text_size_preview_sentence')),
       );
-      expect(
-        updatedPreview.style?.fontSize,
-        AppTextSize.extraLarge.readingFontSize,
-      );
+      expect(updatedPreview.style?.fontSize, AppTextSize.large.readingFontSize);
 
       // Switch to Today and verify app-wide reading text scaled up.
       await tester.tap(find.text('Today'));
@@ -154,12 +147,9 @@ void main() {
       final todayIntro = tester.widget<Text>(
         find.text('What do you think it costs to forgive someone?'),
       );
-      expect(
-        todayIntro.style?.fontSize,
-        AppTextSize.extraLarge.readingFontSize,
-      );
+      expect(todayIntro.style?.fontSize, AppTextSize.large.readingFontSize);
 
-      // Simulate restart with a brand-new controller and verify Extra large is restored.
+      // Simulate restart with a brand-new controller and verify Large is restored.
       final restoredSettings = LocalSettingsController(
         reminderService: FakeReminderService(supported: true),
       );
@@ -181,14 +171,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(restoredSettings.textSize, AppTextSize.extraLarge);
+      expect(restoredSettings.textSize, AppTextSize.large);
       final restoredIntro = tester.widget<Text>(
         find.text('What do you think it costs to forgive someone?'),
       );
-      expect(
-        restoredIntro.style?.fontSize,
-        AppTextSize.extraLarge.readingFontSize,
-      );
+      expect(restoredIntro.style?.fontSize, AppTextSize.large.readingFontSize);
     },
   );
 
@@ -350,7 +337,7 @@ void main() {
   );
 
   testWidgets(
-    'Extra large text size + 200% system scaling on small handset renders without overflow',
+    'Large text size + 200% system scaling on small handset renders without overflow',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1.0;
@@ -358,7 +345,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       SharedPreferences.setMockInitialValues({
-        LocalSettingsController.textSizeKey: AppTextSize.extraLarge.storageKey,
+        LocalSettingsController.textSizeKey: AppTextSize.large.storageKey,
+        LocalSettingsController.textSizeSchemaVersionKey:
+            LocalSettingsController.currentTextSizeSchemaVersion,
         LocalSettingsController.reminderEnabledKey: true,
       });
 
