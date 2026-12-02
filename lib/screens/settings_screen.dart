@@ -39,7 +39,7 @@ class SettingsScreen extends StatefulWidget {
       'Study questions provided for your church group, used with permission.';
 
   static const String previewSentence =
-      'The Word became flesh and made his dwelling among us — choose Small, Medium, or Large for comfortable reading.';
+      'The Word became flesh and made his dwelling among us. Choose Small, Medium, or Large for comfortable reading.';
 
   static const String passagesNote =
       'Passages open on ESV.org in an in-app reading window.';
@@ -228,7 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Column(
-              key: const Key('xiaomi_battery_guidance_notice'),
+              key: const Key('battery_guidance_notice'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -238,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Some phones stop apps in the background to save battery. On Xiaomi phones, turn on Autostart and set Battery saver to "No restrictions" so reminders can arrive.',
+                  'Some phones stop apps running in the background to save battery, which can block reminders. Open app settings and allow this app to run in the background (sometimes called Autostart), then set its battery use to "Unrestricted" or "No restrictions".',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: palette.secondaryInk,
                   ),

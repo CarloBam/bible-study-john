@@ -320,7 +320,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Completed — reading again'), findsOneWidget);
+      expect(find.text('Completed, reading again'), findsOneWidget);
       expect(find.text('Pray'), findsOneWidget);
       expect(find.text('Read'), findsOneWidget);
       expect(find.text('Read on ESV.org'), findsOneWidget);

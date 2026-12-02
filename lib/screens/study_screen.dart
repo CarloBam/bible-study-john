@@ -237,7 +237,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     const SizedBox(height: 12),
                     _StatusBanner(
                       icon: Icons.check_circle,
-                      text: 'Completed — reading again',
+                      text: 'Completed, reading again',
                       background: doneStyle.background,
                       foreground: doneStyle.foreground,
                       border: doneStyle.border,

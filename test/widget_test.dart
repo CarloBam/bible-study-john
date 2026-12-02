@@ -328,7 +328,7 @@ void main() {
       await tester.tap(find.byKey(const Key('study_tile_1')));
       await tester.pumpAndSettle();
       expect(find.text('The Word Became a Man'), findsOneWidget);
-      expect(find.text('Completed — reading again'), findsOneWidget);
+      expect(find.text('Completed, reading again'), findsOneWidget);
       expect(find.byKey(const Key('mark_as_done_button')), findsNothing);
 
       // Back button returns cleanly to Progress tab.

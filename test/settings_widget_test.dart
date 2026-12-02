@@ -180,7 +180,7 @@ void main() {
   );
 
   testWidgets(
-    'Daily reminder handles denial, enable + time pick, replacement, Xiaomi note, and notification tap to Today',
+    'Daily reminder handles denial, enable + time pick, replacement, battery note, and notification tap to Today',
     (WidgetTester tester) async {
       final service = FakeReminderService(
         supported: true,
@@ -273,7 +273,7 @@ void main() {
         const ReminderTime(hour: 6, minute: 15),
       );
 
-      // Xiaomi Autostart / Battery saver guidance lives behind
+      // Autostart / battery guidance lives behind
       // "Reminders not arriving?" and offers an Open app settings button.
       final helpRow = find.byKey(const Key('reminders_help_row'));
       await tester.scrollUntilVisible(helpRow, 200);
@@ -281,7 +281,7 @@ void main() {
       await tester.tap(helpRow);
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const Key('xiaomi_battery_guidance_notice')),
+        find.byKey(const Key('battery_guidance_notice')),
         findsOneWidget,
       );
       expect(find.textContaining('Autostart'), findsOneWidget);

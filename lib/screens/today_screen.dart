@@ -57,7 +57,7 @@ class TodayScreen extends StatelessWidget {
       StudyJourneyState.beforeStart =>
         'A quiet 25-day journey through the Gospel of John is just ahead.',
       StudyJourneyState.active =>
-        "Take a quiet moment with God's Word today — there is no rush.",
+        "Take a quiet moment with God's Word today. There is no rush.",
       StudyJourneyState.caughtUp => "Rest in what you read today. Tomorrow's study will be waiting for you.",
       StudyJourneyState.complete =>
         'Thank you for walking through the Gospel of John over these 25 days.',

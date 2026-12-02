@@ -85,7 +85,7 @@ abstract interface class ReminderService {
   Future<void> openNotificationSettings();
 
   /// Opens this app's Android App Info screen (where Autostart and Battery
-  /// saver settings live on Xiaomi/HyperOS and similar devices).
+  /// saver settings live on many Android phones, such as Xiaomi, Samsung and Huawei).
   Future<void> openAppSettings();
 
   Future<String> getCurrentTimeZone();

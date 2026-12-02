@@ -116,7 +116,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                           ),
                           const SizedBox(height: 10),
                           _BulletItem(
-                            text: 'Your group\'s daily total count (a number only — no names or attendance lists) and any optional anonymous feedback you choose to send.',
+                            text: 'Your group\'s daily total count (a number only, with no names or attendance lists) and any optional anonymous feedback you choose to send.',
                             style: readingStyle,
                           ),
                           const SizedBox(height: 14),

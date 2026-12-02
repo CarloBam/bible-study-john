@@ -30,7 +30,7 @@ void main() {
         expect(studies.last.passage, 'John 21:15–19');
         expect(
           studies.last.soWhat[1],
-          'Do you love Jesus — and how does your life show it?',
+          'Do you love Jesus, and how does your life show it?',
         );
       },
     );
