@@ -6,11 +6,11 @@ import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
 import '../widgets/skeleton_placeholders.dart';
+import '../widgets/soft_card.dart';
 
-/// Warm, inviting Today tab featuring a time-of-day greeting, a prominent
-/// "Today's study" card (or before-start / caught-up / complete / closed card),
-/// compact streak, group count, and progress badges, and a gentle encouraging
-/// closing line.
+/// Calm Today tab: a quiet date and greeting header, one main card for
+/// today's study (or the before-start / caught-up / complete / closed state),
+/// a single three-column stats card, and a gentle closing line.
 class TodayScreen extends StatelessWidget {
   const TodayScreen({
     super.key,
@@ -18,12 +18,26 @@ class TodayScreen extends StatelessWidget {
     required this.progressController,
     required this.onOpenStudy,
     required this.onOpenProgress,
+    this.firstName,
   });
 
   final List<Study> studies;
   final StudyProgressController progressController;
   final ValueChanged<Study> onOpenStudy;
   final VoidCallback onOpenProgress;
+
+  /// First name from the signed-in Google account, used only for the
+  /// on-screen greeting. Null or empty shows the plain greeting.
+  final String? firstName;
+
+  /// First word of a display name, or null when there is nothing usable.
+  static String? firstNameFrom(String? displayName) {
+    final trimmed = displayName?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    return trimmed.split(RegExp(r'\s+')).first;
+  }
 
   /// Friendly time-of-day greeting using Cape Town (`Africa/Johannesburg`)
   /// wall-clock hour.
@@ -67,22 +81,24 @@ class TodayScreen extends StatelessWidget {
         final greeting = greetingForInstant(progressController.clock.nowUtc());
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _WarmGreetingHeader(
+              _TodayHeader(
                 greeting: greeting,
+                firstName: firstName,
                 progressController: progressController,
               ),
               if (progressController.hasSyncError) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 _SyncErrorNotice(progressController: progressController),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
               switch (state) {
                 StudyJourneyState.beforeStart => _StateCard(
                   icon: Icons.event_outlined,
+                  eyebrow: 'Starting soon',
                   title: 'Study starts soon',
                   message: schedule != null
                       ? 'Your group begins on ${_formatDate(schedule.startsAt)}. Day 1 will unlock automatically on the start date.'
@@ -90,6 +106,7 @@ class TodayScreen extends StatelessWidget {
                 ),
                 StudyJourneyState.closed => _StateCard(
                   icon: Icons.lock_clock,
+                  eyebrow: 'Study closed',
                   title: 'Study group closed',
                   message:
                       'This 25-day study period has ended. You completed ${progressController.completedCount} of ${progressController.totalStudies} studies.',
@@ -102,6 +119,7 @@ class TodayScreen extends StatelessWidget {
                 ),
                 StudyJourneyState.complete => _StateCard(
                   icon: Icons.emoji_events_outlined,
+                  eyebrow: 'Finished',
                   title: 'All 25 studies completed',
                   message:
                       'Well done! You have completed all ${progressController.totalStudies} studies in the Gospel of John. You can reread any study from Progress.',
@@ -110,9 +128,9 @@ class TodayScreen extends StatelessWidget {
                 ),
                 StudyJourneyState.caughtUp => _StateCard(
                   icon: Icons.check_circle_outline,
+                  eyebrow: 'Done for today',
                   title: 'All caught up for today',
-                  message:
-                      'You have finished all unlocked studies through Day ${progressController.unlockedCount} of ${progressController.totalStudies}. Day ${progressController.unlockedCount + 1} unlocks tomorrow.',
+                  message: _caughtUpMessage(),
                   actionLabel: 'View progress',
                   onAction: onOpenProgress,
                 ),
@@ -124,15 +142,23 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               },
-              const SizedBox(height: 16),
-              _TodayBadgesRow(progressController: progressController),
-              const SizedBox(height: 16),
-              _EncouragingLineCard(message: encouragementForState(state)),
+              const SizedBox(height: 14),
+              _StatsCard(progressController: progressController),
+              const SizedBox(height: 22),
+              _EncouragingLine(message: encouragementForState(state)),
             ],
           ),
         );
       },
     );
+  }
+
+  String _caughtUpMessage() {
+    final nextDay = progressController.unlockedCount + 1;
+    if (nextDay > progressController.totalStudies || nextDay > studies.length) {
+      return 'You have finished every unlocked study.';
+    }
+    return 'Day $nextDay, ${studies[nextDay - 1].title}, unlocks tomorrow.';
   }
 
   static String _formatDate(DateTime date) {
@@ -154,14 +180,40 @@ class TodayScreen extends StatelessWidget {
   }
 }
 
-class _WarmGreetingHeader extends StatelessWidget {
-  const _WarmGreetingHeader({
+class _TodayHeader extends StatelessWidget {
+  const _TodayHeader({
     required this.greeting,
+    required this.firstName,
     required this.progressController,
   });
 
   final String greeting;
+  final String? firstName;
   final StudyProgressController progressController;
+
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +221,13 @@ class _WarmGreetingHeader extends StatelessWidget {
     final palette = AppTheme.paletteOf(context);
     final groupName = progressController.group?.name;
     final catchUp = progressController.catchUpCount;
+    final local = progressController.clock.nowUtc().toUtc().add(
+      capeTownUtcOffset,
+    );
+    final dateLine =
+        '${_weekdays[local.weekday - 1]} ${local.day} ${_months[local.month - 1]}';
+    final name = firstName?.trim() ?? '';
+    final greetingText = name.isEmpty ? greeting : '$greeting, $name';
 
     final String dayLabel;
     if (progressController.isBeforeStart) {
@@ -179,60 +238,44 @@ class _WarmGreetingHeader extends StatelessWidget {
       dayLabel =
           'Group day ${progressController.groupCalendarDay} of ${progressController.totalStudies}';
     }
-
-    final greetingSize =
-        (theme.textTheme.headlineMedium?.fontSize ?? 28.0) + 3.0;
+    final quiet = theme.textTheme.bodyMedium?.copyWith(
+      color: palette.secondaryInk,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          greeting,
-          key: const Key('today_greeting'),
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontSize: greetingSize,
-            letterSpacing: -0.3,
+          dateLine,
+          key: const Key('today_date_line'),
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: palette.secondaryInk,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
+        Text(
+          greetingText,
+          key: const Key('today_greeting'),
+          style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: -0.3),
+        ),
+        const SizedBox(height: 6),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          key: const Key('today_group_name_chip'),
+          spacing: 6,
+          runSpacing: 2,
           children: [
-            if (groupName != null)
-              Container(
-                key: const Key('today_group_name_chip'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: palette.primary.withValues(alpha: 0.35),
-                    width: 1.2,
-                  ),
-                ),
-                child: Text(
-                  groupName,
-                  key: const Key('today_group_name_text'),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: palette.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+            Text(dayLabel, style: quiet),
+            if (groupName != null && groupName.trim().isNotEmpty) ...[
+              ExcludeSemantics(child: Text('·', style: quiet)),
+              Text(
+                groupName,
+                key: const Key('today_group_name_text'),
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: quiet,
               ),
-            Text(
-              dayLabel,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: palette.secondaryInk,
-              ),
-            ),
+            ],
           ],
         ),
         if (catchUp > 0) ...[
@@ -241,9 +284,7 @@ class _WarmGreetingHeader extends StatelessWidget {
             catchUp == 1
                 ? 'You have 1 earlier study to catch up in order.'
                 : 'You have $catchUp earlier studies to catch up in order.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: palette.secondaryInk,
-            ),
+            style: quiet,
           ),
         ],
       ],
@@ -266,110 +307,70 @@ class _ActiveStudyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    final readingStyle = AppTheme.readingStyle(context);
     final isCatchingUp = study.study < progressController.groupCalendarDay;
-    final missedStyle = TileStatusStyle.forStatus(
-      context,
-      StudyTileStatus.missed,
-    );
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: palette.primary, width: 1.8),
-      ),
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: palette.primaryContainer,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ExcludeSemantics(
-                      child: Icon(
-                        Icons.auto_stories_outlined,
-                        size: 22,
-                        color: palette.onPrimaryContainer,
-                      ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.auto_stories_outlined,
+                      size: 20,
+                      color: palette.primary,
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        "Today's study",
-                        key: const Key('today_study_eyebrow'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: palette.onPrimaryContainer,
-                        ),
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    isCatchingUp ? 'NEXT UP' : "TODAY'S STUDY",
+                    key: const Key('today_study_eyebrow'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: palette.primary,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              Text(
+                'Day ${study.study} of ${progressController.totalStudies}',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: palette.secondaryInk,
                 ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Day ${study.study} of ${progressController.totalStudies}',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: palette.onPrimaryContainer,
-                      ),
-                    ),
-                    if (isCatchingUp)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: missedStyle.background,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: missedStyle.border),
-                        ),
-                        child: Text(
-                          'Next up',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: missedStyle.foreground,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(study.title, style: theme.textTheme.headlineMedium),
-                const SizedBox(height: 6),
-                Text(
-                  study.passage,
-                  style: AppTheme.passageReferenceStyle(context)
-                      .copyWith(color: palette.primary),
-                ),
-                const SizedBox(height: 12),
-                Text(study.intro, style: readingStyle),
-                const SizedBox(height: 18),
-                FilledButton(
-                  key: const Key('start_today_study_button'),
-                  onPressed: onStart,
-                  child: const Text("Start today's study"),
-                ),
-              ],
-            ),
+          const SizedBox(height: 12),
+          Text(study.title, style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text(
+            study.passage,
+            style: AppTheme.passageReferenceStyle(context)
+                .copyWith(color: palette.primary),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            study.intro,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.readingStyle(context)
+                .copyWith(color: palette.secondaryInk),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            key: const Key('start_today_study_button'),
+            onPressed: onStart,
+            child: const Text("Start today's study"),
           ),
         ],
       ),
@@ -380,6 +381,7 @@ class _ActiveStudyCard extends StatelessWidget {
 class _StateCard extends StatelessWidget {
   const _StateCard({
     required this.icon,
+    required this.eyebrow,
     required this.title,
     required this.message,
     this.actionLabel,
@@ -387,6 +389,7 @@ class _StateCard extends StatelessWidget {
   });
 
   final IconData icon;
+  final String eyebrow;
   final String title;
   final String message;
   final String? actionLabel;
@@ -396,45 +399,56 @@ class _StateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: palette.subtleBorder, width: 1.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    final done = TileStatusStyle.forStatus(context, StudyTileStatus.done);
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(icon, size: 20, color: done.foreground),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: EyebrowLabel(eyebrow, color: done.foreground)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(title, style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: palette.secondaryInk,
+              height: 1.5,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: palette.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
+              child: TextButton.icon(
+                onPressed: onAction,
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                 ),
-                child: Icon(icon, size: 32, color: palette.onPrimaryContainer),
+                label: Text(actionLabel!),
               ),
             ),
-            const SizedBox(height: 14),
-            Text(title, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 10),
-            Text(message, style: AppTheme.readingStyle(context)),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
+          ] else
+            const SizedBox(height: 6),
+        ],
       ),
     );
   }
 }
 
-class _TodayBadgesRow extends StatelessWidget {
-  const _TodayBadgesRow({required this.progressController});
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({required this.progressController});
 
   final StudyProgressController progressController;
 
@@ -446,79 +460,100 @@ class _TodayBadgesRow extends StatelessWidget {
     final streakDays = streak.currentStreak;
     final streakLabel = streakDays == 1 ? '1 day' : '$streakDays days';
     final dailyGroupCount = progressController.dailyGroupCount;
+    final total = progressController.totalStudies;
+    final completed = progressController.completedCount;
 
     final (
-      IconData countIcon,
-      Color countBg,
-      Color countFg,
-      Color countBorder,
-      String countLabel,
+      String countValue,
+      String countCaption,
+      String countSemantics,
     ) = switch (dailyGroupCount.status) {
       DailyGroupCountStatus.loading => (
-        Icons.groups_outlined,
-        palette.cardSurface,
-        palette.secondaryInk,
-        palette.subtleBorder,
+        '…',
+        'checking',
         "Checking today's group count...",
       ),
       DailyGroupCountStatus.available => (
-        Icons.groups_outlined,
-        palette.primaryContainer,
-        palette.onPrimaryContainer,
-        palette.primary.withValues(alpha: 0.4),
+        '${dailyGroupCount.count}',
+        'studied today',
         dailyGroupCount.count == 1
             ? '1 person from your group studied today'
             : '${dailyGroupCount.count} people from your group studied today',
       ),
       DailyGroupCountStatus.unavailable => (
-        Icons.cloud_off_outlined,
-        palette.cardSurface,
-        palette.secondaryInk,
-        palette.subtleBorder,
+        '–',
+        'count unavailable',
         'Count unavailable',
       ),
     };
 
+    final divider = VerticalDivider(
+      width: 1,
+      thickness: 1,
+      color: palette.subtleBorder.withValues(alpha: 0.7),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            _VisualBadge(
-              key: const Key('today_streak_summary'),
-              icon: Icons.local_fire_department_outlined,
-              label: 'Streak: $streakLabel',
-              textKey: const Key('today_streak_value'),
-              background: palette.secondaryContainer,
-              foreground: palette.onSecondaryContainer,
-              borderColor: palette.secondary.withValues(alpha: 0.4),
+        SoftCard(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Stat(
+                    key: const Key('today_streak_summary'),
+                    valueKey: const Key('today_streak_value'),
+                    icon: Icons.local_fire_department_outlined,
+                    iconColor: palette.secondary,
+                    value: '$streakDays',
+                    caption: 'day streak',
+                    semanticsLabel: 'Streak: $streakLabel',
+                  ),
+                ),
+                divider,
+                Expanded(
+                  child: _Stat(
+                    key: const Key('today_completed_summary'),
+                    icon: Icons.bookmark_added_outlined,
+                    iconColor: palette.primary,
+                    value: '$completed',
+                    suffix: '/$total',
+                    caption: 'studies done',
+                    semanticsLabel: '$completed of $total studies completed',
+                  ),
+                ),
+                divider,
+                Expanded(
+                  child: _Stat(
+                    key: const Key('today_group_count_card'),
+                    valueKey: const Key('today_group_count'),
+                    icon:
+                        dailyGroupCount.status ==
+                            DailyGroupCountStatus.unavailable
+                        ? Icons.cloud_off_outlined
+                        : Icons.groups_outlined,
+                    iconColor: TileStatusStyle.forStatus(
+                      context,
+                      StudyTileStatus.done,
+                    ).foreground,
+                    value: countValue,
+                    caption: countCaption,
+                    semanticsLabel: countSemantics,
+                  ),
+                ),
+              ],
             ),
-            _VisualBadge(
-              icon: Icons.bookmark_added_outlined,
-              label:
-                  '${progressController.completedCount} of ${progressController.totalStudies} studies completed',
-              background: palette.cardSurface,
-              foreground: palette.onSurface,
-              borderColor: palette.subtleBorder,
-            ),
-            _VisualBadge(
-              key: const Key('today_group_count_card'),
-              icon: countIcon,
-              label: countLabel,
-              textKey: const Key('today_group_count'),
-              background: countBg,
-              foreground: countFg,
-              borderColor: countBorder,
-            ),
-          ],
+          ),
         ),
         if (streak.graceUsedThisWeek) ...[
           const SizedBox(height: 8),
           Text(
             'Grace day used this week (1 missed day bridged).',
-            style: theme.textTheme.bodyMedium?.copyWith(
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
               color: palette.secondaryInk,
             ),
           ),
@@ -528,55 +563,78 @@ class _TodayBadgesRow extends StatelessWidget {
   }
 }
 
-class _VisualBadge extends StatelessWidget {
-  const _VisualBadge({
+class _Stat extends StatelessWidget {
+  const _Stat({
     super.key,
     required this.icon,
-    required this.label,
-    required this.background,
-    required this.foreground,
-    required this.borderColor,
-    this.textKey,
+    required this.iconColor,
+    required this.value,
+    required this.caption,
+    required this.semanticsLabel,
+    this.suffix,
+    this.valueKey,
   });
 
   final IconData icon;
-  final String label;
-  final Color background;
-  final Color foreground;
-  final Color borderColor;
-  final Key? textKey;
+  final Color iconColor;
+  final String value;
+  final String? suffix;
+  final String caption;
+  final String semanticsLabel;
+  final Key? valueKey;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1.5),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ExcludeSemantics(child: Icon(icon, size: 20, color: foreground)),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              label,
-              key: textKey,
-              style: theme.textTheme.labelLarge?.copyWith(color: foreground),
+    final palette = AppTheme.paletteOf(context);
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 20, color: iconColor),
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(
+                text: value,
+                children: [
+                  if (suffix != null)
+                    TextSpan(
+                      text: suffix,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: palette.secondaryInk,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                ],
+              ),
+              key: valueKey,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              caption,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.secondaryInk,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _EncouragingLineCard extends StatelessWidget {
-  const _EncouragingLineCard({required this.message});
+class _EncouragingLine extends StatelessWidget {
+  const _EncouragingLine({required this.message});
 
   final String message;
 
@@ -584,34 +642,17 @@ class _EncouragingLineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    return Container(
+    return Padding(
       key: const Key('today_encouragement'),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.subtleBorder, width: 1.5),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ExcludeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(Icons.spa_outlined, size: 22, color: palette.primary),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              message,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: palette.secondaryInk,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: palette.secondaryInk,
+          fontStyle: FontStyle.italic,
+          height: 1.5,
+        ),
       ),
     );
   }

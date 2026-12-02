@@ -128,6 +128,9 @@ class _HomeShellState extends State<HomeShell> {
                 progressController: widget.progressController,
                 onOpenStudy: _openStudy,
                 onOpenProgress: () => _selectTab(1),
+                firstName: TodayScreen.firstNameFrom(
+                  widget.authConsentController.currentUser?.displayName,
+                ),
               ),
               ProgressScreen(
                 studies: widget.studies,

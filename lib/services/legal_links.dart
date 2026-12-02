@@ -4,8 +4,8 @@ import 'host_reachability_stub.dart'
     if (dart.library.io) 'host_reachability_io.dart';
 
 /// Single source of truth for the public support contact email displayed in the
-/// app. Replace `[PUBLIC_EMAIL]` before publishing to Play.
-const String publicSupportEmail = '[PUBLIC_EMAIL]';
+/// app and on the hosted policy pages.
+const String publicSupportEmail = 'kovalabs.apps@gmail.com';
 
 /// Legal and account-deletion documents hosted on Firebase Hosting with
 /// matching offline in-app fallbacks.

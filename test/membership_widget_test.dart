@@ -151,7 +151,7 @@ void main() {
       expect(find.text('Church Group Pilot'), findsOneWidget);
       expect(find.text('Group day 3 of 25'), findsOneWidget);
       expect(find.text('Day 1 of 25'), findsOneWidget);
-      expect(find.text('Streak: 0 days'), findsOneWidget);
+      expect(find.bySemanticsLabel('Streak: 0 days'), findsOneWidget);
 
       // Complete Day 1 -> Streak becomes 1 day, Today advances to Day 2.
       await tester.ensureVisible(
@@ -166,8 +166,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Day 2 of 25'), findsOneWidget);
-      expect(find.text('Streak: 1 day'), findsOneWidget);
-      expect(find.text('1 of 25 studies completed'), findsOneWidget);
+      expect(find.bySemanticsLabel('Streak: 1 day'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('1 of 25 studies completed'),
+        findsOneWidget,
+      );
 
       // Turn on reminder, then tap "Delete my account and data" in Settings.
       await tester.tap(find.text('Settings'));
@@ -262,7 +265,7 @@ void main() {
 
       // Confirmed missing counter doc shows 0 people.
       expect(
-        find.text('0 people from your group studied today'),
+        find.bySemanticsLabel('0 people from your group studied today'),
         findsOneWidget,
       );
 
@@ -279,7 +282,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('1 person from your group studied today'),
+        find.bySemanticsLabel('1 person from your group studied today'),
         findsOneWidget,
       );
 
@@ -295,7 +298,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('1 person from your group studied today'),
+        find.bySemanticsLabel('1 person from your group studied today'),
         findsOneWidget,
       );
 
@@ -307,15 +310,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('2 people from your group studied today'),
+        find.bySemanticsLabel('2 people from your group studied today'),
         findsOneWidget,
       );
 
       // Offline/permission error displays "Count unavailable" (never 0).
       membershipRepo.pushDailyCountError('pilot-1', '2026-06-03');
       await tester.pumpAndSettle();
-      expect(find.text('Count unavailable'), findsOneWidget);
-      expect(find.text('0 people from your group studied today'), findsNothing);
+      expect(find.bySemanticsLabel('Count unavailable'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('0 people from your group studied today'),
+        findsNothing,
+      );
 
       // Cape Town midnight rollover switches to 2026-06-04 and recovers to confirmed missing 0.
       clock.setDate(DateTime.utc(2026, 6, 4));
@@ -323,7 +329,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(progress.activeDailyCountKey, '2026-06-04');
       expect(
-        find.text('0 people from your group studied today'),
+        find.bySemanticsLabel('0 people from your group studied today'),
         findsOneWidget,
       );
     },
@@ -401,7 +407,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Day 3 of 25'), findsOneWidget);
-      expect(find.text('2 of 25 studies completed'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2 of 25 studies completed'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('today_sync_error_notice')), findsNothing);
 
       // Connectivity returns, but Firestore rejects sync with permission-denied.

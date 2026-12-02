@@ -225,7 +225,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('feedback_done_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Feedback'), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings_send_feedback_button')),
+        findsOneWidget,
+      );
     },
   );
 

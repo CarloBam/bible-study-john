@@ -4,9 +4,11 @@ import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
 import '../widgets/skeleton_placeholders.dart';
+import '../widgets/soft_card.dart';
 
-/// Displays all 25 studies as clearly labelled tiles (`Done`, `Today`,
-/// `Missed`, `Locked`) with clear text alongside colour and 48dp+ tap targets.
+/// Calm Progress tab: a summary card with all 25 studies as a 5 x 5 grid of
+/// numbered day buttons (Done, Today, Missed, Locked, each with a text
+/// legend and full screen reader labels), then Up next and Read again lists.
 class ProgressScreen extends StatelessWidget {
   const ProgressScreen({
     super.key,
@@ -78,153 +80,40 @@ class ProgressScreen extends StatelessWidget {
             studies.isEmpty) {
           return const ProgressLoadingSkeleton();
         }
-        final theme = Theme.of(context);
-        final bodySize = AppTheme.metricsOf(context).bodyFontSize;
-        final effectiveScale =
-            MediaQuery.textScalerOf(context).scale(bodySize) / 18.0;
+        final doneStudies = [
+          for (final study in studies)
+            if (progressController.statusForStudy(study.study) ==
+                StudyTileStatus.done)
+              study,
+        ];
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            // Switch to a single column on small handsets, larger app text
-            // levels, or high system text scaling (e.g. 200%) so every tile
-            // stays readable with zero overflow.
-            final useTwoColumns =
-                constraints.maxWidth >= 380 && effectiveScale < 1.35;
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ProgressHeader(progressController: progressController),
-                  const SizedBox(height: 16),
-                  Text('All 25 studies', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 12),
-                  if (useTwoColumns)
-                    _TwoColumnTileList(
-                      studies: studies,
-                      progressController: progressController,
-                      onTap: (study) => _handleTileTap(context, study),
-                    )
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < studies.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 12),
-                          _StudyTile(
-                            study: studies[i],
-                            status: progressController.statusForStudy(
-                              studies[i].study,
-                            ),
-                            isNextStudy:
-                                progressController.nextStudyNumber ==
-                                studies[i].study,
-                            onTap: () => _handleTileTap(context, studies[i]),
-                          ),
-                        ],
-                      ],
-                    ),
-                ],
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _GridCard(
+                studies: studies,
+                progressController: progressController,
+                onTap: (study) => _handleTileTap(context, study),
               ),
-            );
-          },
+              const SizedBox(height: 14),
+              _UpNextCard(
+                studies: studies,
+                progressController: progressController,
+                doneStudies: doneStudies,
+                onOpen: (study) => _handleTileTap(context, study),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 }
 
-class _ProgressHeader extends StatelessWidget {
-  const _ProgressHeader({required this.progressController});
-
-  final StudyProgressController progressController;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppTheme.paletteOf(context);
-    final next = progressController.nextStudyNumber;
-    final streak = progressController.streak;
-    final streakLabel = streak.currentStreak == 1
-        ? '1 day'
-        : '${streak.currentStreak} days';
-    final ratio = progressController.totalStudies > 0
-        ? (progressController.completedCount / progressController.totalStudies)
-              .clamp(0.0, 1.0)
-        : 0.0;
-
-    final String groupLine;
-    if (progressController.isBeforeStart) {
-      groupLine = 'Group has not started yet';
-    } else if (progressController.isClosed) {
-      groupLine = 'Group study period closed';
-    } else {
-      groupLine =
-          'Group day ${progressController.groupCalendarDay} of ${progressController.totalStudies}';
-    }
-
-    final String nextLine;
-    if (next != null) {
-      nextLine = 'Your next study: Day $next';
-    } else if (progressController.completedCount >=
-        progressController.totalStudies) {
-      nextLine = 'All 25 studies completed';
-    } else if (progressController.isBeforeStart) {
-      nextLine = 'Day 1 unlocks when the group starts';
-    } else if (progressController.isClosed) {
-      nextLine = 'Tap any finished study to reread it';
-    } else {
-      nextLine = 'All caught up for today';
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              groupLine,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: palette.primary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${progressController.completedCount} of ${progressController.totalStudies} completed · Streak: $streakLabel',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 8,
-                backgroundColor: palette.primaryContainer,
-                valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
-                semanticsLabel:
-                    '${progressController.completedCount} of ${progressController.totalStudies} studies completed',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              nextLine,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: palette.secondaryInk,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TwoColumnTileList extends StatelessWidget {
-  const _TwoColumnTileList({
+class _GridCard extends StatelessWidget {
+  const _GridCard({
     required this.studies,
     required this.progressController,
     required this.onTap,
@@ -236,53 +125,82 @@ class _TwoColumnTileList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < studies.length; i += 2) {
-      final first = studies[i];
-      final second = (i + 1 < studies.length) ? studies[i + 1] : null;
-      rows.add(
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    final streakDays = progressController.streak.currentStreak;
+
+    final String groupLine;
+    if (progressController.isBeforeStart) {
+      groupLine = 'Group has not started yet';
+    } else if (progressController.isClosed) {
+      groupLine = 'Group study period closed';
+    } else {
+      groupLine =
+          'Group day ${progressController.groupCalendarDay} of ${progressController.totalStudies}';
+    }
+
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 12,
+            runSpacing: 4,
             children: [
-              Expanded(
-                child: _StudyTile(
-                  study: first,
-                  status: progressController.statusForStudy(first.study),
-                  isNextStudy:
-                      progressController.nextStudyNumber == first.study,
-                  onTap: () => onTap(first),
+              Text('All 25 studies', style: theme.textTheme.titleLarge),
+              Text(
+                '${progressController.completedCount} done · Streak ${streakDays == 1 ? '1 day' : '$streakDays days'}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.secondaryInk,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: second != null
-                    ? _StudyTile(
-                        study: second,
-                        status: progressController.statusForStudy(second.study),
-                        isNextStudy:
-                            progressController.nextStudyNumber == second.study,
-                        onTap: () => onTap(second),
-                      )
-                    : const SizedBox.shrink(),
               ),
             ],
           ),
-        ),
-      );
-      if (i + 2 < studies.length) {
-        rows.add(const SizedBox(height: 12));
-      }
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
+          const SizedBox(height: 4),
+          Text(
+            groupLine,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: palette.secondaryInk,
+            ),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 10.0;
+              final cell = (constraints.maxWidth - gap * 4) / 5;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final study in studies)
+                    SizedBox(
+                      width: cell,
+                      height: cell.clamp(48.0, 64.0),
+                      child: _DayButton(
+                        study: study,
+                        status: progressController.statusForStudy(study.study),
+                        isNextStudy:
+                            progressController.nextStudyNumber == study.study,
+                        onTap: () => onTap(study),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          const _Legend(),
+        ],
+      ),
     );
   }
 }
 
-class _StudyTile extends StatelessWidget {
-  const _StudyTile({
+class _DayButton extends StatelessWidget {
+  const _DayButton({
     required this.study,
     required this.status,
     required this.isNextStudy,
@@ -312,76 +230,281 @@ class _StudyTile extends StatelessWidget {
       StudyTileStatus.locked => 'Locked. Unlocks on group day ${study.study}.',
     };
 
+    final (Color fill, Color ink, BorderSide side) = switch (status) {
+      StudyTileStatus.done => (
+        style.border,
+        palette.isDark ? const Color(0xFF0E1A12) : Colors.white,
+        BorderSide.none,
+      ),
+      StudyTileStatus.today || StudyTileStatus.missed => (
+        style.background,
+        style.foreground,
+        BorderSide(color: style.border, width: isNextStudy ? 3 : 2),
+      ),
+      StudyTileStatus.locked => (
+        style.background,
+        style.foreground,
+        BorderSide.none,
+      ),
+    };
+
     return Semantics(
       button: true,
       label: 'Day ${study.study}, ${study.title}, $semanticsNote',
-      child: Material(
-        color: style.background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: style.border, width: style.borderWidth),
-        ),
-        child: InkWell(
-          key: Key('study_tile_${study.study}'),
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 76, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Day ${study.study}',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: style.foreground,
-                          ),
-                        ),
+      excludeSemantics: true,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Material(
+            color: fill,
+            shape: CircleBorder(side: side),
+            child: InkWell(
+              key: Key('study_tile_${study.study}'),
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text(
+                      '${study.study}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 6),
-                      Icon(style.icon, size: 22, color: style.foreground),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    study.title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: palette.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        style.label,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: style.foreground,
-                        ),
-                      ),
-                      if (isNextStudy)
-                        Text(
-                          '· Next',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: palette.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    Widget item(StudyTileStatus status) {
+      final style = TileStatusStyle.forStatus(context, status);
+      final filled = status == StudyTileStatus.done;
+      final outlined =
+          status == StudyTileStatus.today || status == StudyTileStatus.missed;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: filled ? style.border : style.background,
+              border: outlined
+                  ? Border.all(color: style.border, width: 2)
+                  : (status == StudyTileStatus.locked
+                        ? Border.all(color: style.border, width: 1)
+                        : null),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            style.label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.secondaryInk,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      children: [
+        item(StudyTileStatus.done),
+        item(StudyTileStatus.today),
+        item(StudyTileStatus.missed),
+        item(StudyTileStatus.locked),
+      ],
+    );
+  }
+}
+
+class _UpNextCard extends StatelessWidget {
+  const _UpNextCard({
+    required this.studies,
+    required this.progressController,
+    required this.doneStudies,
+    required this.onOpen,
+  });
+
+  final List<Study> studies;
+  final StudyProgressController progressController;
+  final List<Study> doneStudies;
+  final ValueChanged<Study> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.paletteOf(context);
+    final next = progressController.nextStudyNumber;
+
+    Widget? upNext;
+    if (next != null && next <= studies.length) {
+      final study = studies[next - 1];
+      upNext = _ListRow(
+        key: const Key('progress_up_next_row'),
+        leading: '${study.study}',
+        title: study.title,
+        subtitle: study.study < progressController.groupCalendarDay
+            ? 'Ready to catch up'
+            : 'Ready today',
+        trailing: Icon(Icons.chevron_right, color: palette.secondaryInk),
+        onTap: () => onOpen(study),
+      );
+    } else {
+      final nextLocked = progressController.unlockedCount + 1;
+      final String subtitle;
+      if (progressController.completedCount >=
+          progressController.totalStudies) {
+        subtitle = 'All 25 studies completed';
+      } else if (progressController.isBeforeStart) {
+        subtitle = 'Day 1 unlocks when the group starts';
+      } else if (progressController.isClosed) {
+        subtitle = 'Tap any finished study to reread it';
+      } else {
+        subtitle = 'Unlocks tomorrow';
+      }
+      final hasLockedStudy =
+          !progressController.isClosed &&
+          nextLocked >= 1 &&
+          nextLocked <= studies.length &&
+          progressController.completedCount < progressController.totalStudies;
+      upNext = _ListRow(
+        key: const Key('progress_up_next_row'),
+        leading: hasLockedStudy ? '$nextLocked' : null,
+        title: hasLockedStudy
+            ? studies[nextLocked - 1].title
+            : 'Nothing waiting right now',
+        subtitle: subtitle,
+        trailing: hasLockedStudy
+            ? Icon(Icons.lock_outline, color: palette.secondaryInk)
+            : null,
+      );
+    }
+
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 10, 20, 2),
+            child: EyebrowLabel('Up next'),
+          ),
+          upNext,
+          if (doneStudies.isNotEmpty) ...[
+            Divider(
+              height: 17,
+              indent: 20,
+              endIndent: 20,
+              color: palette.subtleBorder.withValues(alpha: 0.7),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 2, 20, 2),
+              child: EyebrowLabel('Read again'),
+            ),
+            for (final study in doneStudies)
+              _ListRow(
+                leading: '${study.study}',
+                leadingColor: TileStatusStyle.forStatus(
+                  context,
+                  StudyTileStatus.done,
+                ).foreground,
+                title: study.title,
+                trailing: Icon(
+                  Icons.chevron_right,
+                  color: palette.secondaryInk,
+                ),
+                onTap: () => onOpen(study),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ListRow extends StatelessWidget {
+  const _ListRow({
+    super.key,
+    required this.title,
+    this.leading,
+    this.leadingColor,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String title;
+  final String? leading;
+  final Color? leadingColor;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              SizedBox(
+                width: 28,
+                child: Text(
+                  leading!,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: leadingColor ?? palette.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.bodyLarge),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.secondaryInk,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) {
+      return content;
+    }
+    return InkWell(onTap: onTap, child: content);
   }
 }

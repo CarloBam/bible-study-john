@@ -5,13 +5,14 @@ import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study_progress.dart';
 import '../services/feedback_repository.dart';
+import '../widgets/soft_card.dart';
 import '../theme/app_theme.dart';
 import 'feedback_screen.dart';
 import 'policy_document_screen.dart';
 
-/// Settings tab providing app-wide text size controls with live preview,
-/// Android-only daily local reminders (hidden on web), Privacy & Terms,
-/// Send feedback, account Sign out / Delete, and source credit.
+/// Settings tab as a calm grouped list: Reading (text size, colour theme,
+/// warm cream, night mode), Android-only daily reminder (hidden on web),
+/// Account, About (feedback, policies, deletion guide) and a credit footer.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -39,6 +40,9 @@ class SettingsScreen extends StatefulWidget {
 
   static const String previewSentence =
       'The Word became flesh and made his dwelling among us — choose Small, Medium, or Large for comfortable reading.';
+
+  static const String passagesNote =
+      'Passages open on ESV.org in an in-app reading window.';
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -211,6 +215,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _showReminderHelp() async {
+    final settings = widget.settingsController;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final palette = AppTheme.paletteOf(sheetContext);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              key: const Key('xiaomi_battery_guidance_notice'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Reminders not arriving?',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Some phones stop apps in the background to save battery. On Xiaomi phones, turn on Autostart and set Battery saver to "No restrictions" so reminders can arrive.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: palette.secondaryInk,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  key: const Key('open_app_settings_button'),
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    settings.openAppSettings();
+                  },
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Open app settings'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -225,220 +275,324 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final settings = widget.settingsController;
         final auth = widget.authConsentController;
         final user = auth.currentUser;
+        final name = user?.displayName?.trim() ?? '';
+        final email = user?.email?.trim() ?? '';
+        final version = currentAppVersion.split('+').first;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _TextSizeSection(
-                selectedSize: settings.textSize,
-                onSelect: settings.setTextSize,
-              ),
-              const SizedBox(height: 16),
-              _AppearanceSection(
-                selectedMode: settings.themeMode,
-                selectedTheme: settings.colorTheme,
-                warmCream: settings.warmCreamBackground,
-                onSelectMode: settings.setThemeMode,
-                onSelectTheme: settings.setColorTheme,
-                onToggleWarmCream: settings.setWarmCreamBackground,
-              ),
-              if (settings.remindersSupported) ...[
-                const SizedBox(height: 16),
-                _DailyReminderSection(
-                  enabled: settings.reminderEnabled,
-                  reminderTime: settings.reminderTime,
-                  permissionDenied: settings.permissionDenied,
-                  busy: _updatingReminder,
-                  onToggle: _handleReminderToggle,
-                  onChangeTime: _handleChangeTime,
-                  onOpenNotificationSettings: settings.openNotificationSettings,
-                  onOpenAppSettings: settings.openAppSettings,
-                ),
-              ],
-              const SizedBox(height: 16),
-              Card(
-                key: const Key('account_section'),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Account',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: palette.primary,
+              const _SectionLabel('Reading'),
+              SoftCard(
+                key: const Key('text_size_section'),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _FieldLabel('Text size'),
+                    const SizedBox(height: 8),
+                    _Segmented(
+                      semanticsPrefix: 'Text size',
+                      options: [
+                        for (final size in AppTextSize.values)
+                          _SegmentOption(
+                            key: Key('text_size_option_${size.storageKey}'),
+                            label: size.label,
+                            selected: size == settings.textSize,
+                            onTap: () => settings.setTextSize(size),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (user?.displayName != null &&
-                          user!.displayName!.trim().isNotEmpty)
-                        Text(
-                          user.displayName!,
-                          style: theme.textTheme.labelLarge,
-                        ),
-                      if (user?.email != null &&
-                          user!.email!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          user.email!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: palette.secondaryInk,
-                          ),
-                        ),
                       ],
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        key: const Key('settings_sign_out_button'),
-                        onPressed: auth.isBusy ? null : auth.signOut,
-                        icon: const Icon(Icons.logout),
-                        label: Text(auth.isBusy ? 'Signing out…' : 'Sign out'),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      SettingsScreen.previewSentence,
+                      key: const Key('text_size_preview_sentence'),
+                      style: AppTheme.readingStyle(context)
+                          .copyWith(color: palette.secondaryInk),
+                    ),
+                    const SizedBox(height: 18),
+                    KeyedSubtree(
+                      key: const Key('appearance_section'),
+                      child: _ColourThemePicker(
+                        selected: settings.colorTheme,
+                        onSelect: settings.setColorTheme,
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        key: const Key('settings_delete_account_button'),
-                        onPressed: auth.isBusy ? null : _handleDeleteAccount,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: palette.error,
-                          side: BorderSide(color: palette.error, width: 2),
-                        ),
-                        icon: const Icon(Icons.delete_outline),
-                        label: const Text('Delete my account and data'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Privacy and Terms',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: palette.primary,
+                    ),
+                    const SizedBox(height: 18),
+                    _FieldLabel('Night mode'),
+                    const SizedBox(height: 8),
+                    _Segmented(
+                      semanticsPrefix: 'Night mode',
+                      options: [
+                        for (final mode in AppThemeMode.values)
+                          _SegmentOption(
+                            key: Key('theme_mode_${mode.storageKey}'),
+                            label: mode.label,
+                            selected: mode == settings.themeMode,
+                            onTap: () => settings.setThemeMode(mode),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        key: const Key('settings_privacy_button'),
-                        onPressed: () => PolicyDocumentScreen.open(
-                          context,
-                          type: PolicyDocumentType.privacy,
-                          policyVersion: auth.currentPolicyVersion,
-                          launcher: widget.legalLinkLauncher,
-                        ),
-                        icon: const Icon(Icons.privacy_tip_outlined),
-                        label: const Text('Privacy Policy'),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        key: const Key('settings_terms_button'),
-                        onPressed: () => PolicyDocumentScreen.open(
-                          context,
-                          type: PolicyDocumentType.terms,
-                          policyVersion: auth.currentPolicyVersion,
-                          launcher: widget.legalLinkLauncher,
-                        ),
-                        icon: const Icon(Icons.description_outlined),
-                        label: const Text('Terms of Use'),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        key: const Key('settings_delete_account_web_button'),
-                        onPressed: () => PolicyDocumentScreen.open(
-                          context,
-                          type: PolicyDocumentType.deleteAccount,
-                          policyVersion: auth.currentPolicyVersion,
-                          launcher: widget.legalLinkLauncher,
-                        ),
-                        icon: const Icon(Icons.open_in_new),
-                        label: const Text('Account deletion guide'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                key: const Key('feedback_section'),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Feedback',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: palette.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Spotted a bug or have an idea? Send anonymous feedback without personal details.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: palette.secondaryInk,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        key: const Key('settings_send_feedback_button'),
-                        onPressed: () => FeedbackScreen.open(
-                          context,
-                          repository: widget.feedbackRepository,
-                        ),
-                        icon: const Icon(Icons.feedback_outlined),
-                        label: const Text('Send feedback'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'About and credit',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: palette.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Bible Study: John',
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        SettingsScreen.sourceCredit,
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      key: const Key('warm_cream_switch'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Warm cream background',
                         style: theme.textTheme.bodyLarge,
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Bible passages open externally on ESV.org in your device browser.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                      subtitle: Text(
+                        'A soft paper tint behind your theme.',
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: palette.secondaryInk,
                         ),
                       ),
+                      value: settings.warmCreamBackground,
+                      onChanged: settings.setWarmCreamBackground,
+                    ),
+                  ],
+                ),
+              ),
+              if (settings.remindersSupported) ...[
+                const _SectionLabel('Reminders'),
+                SoftCard(
+                  key: const Key('daily_reminder_section'),
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SwitchListTile(
+                        key: const Key('daily_reminder_switch'),
+                        contentPadding: const EdgeInsets.fromLTRB(20, 4, 14, 4),
+                        title: Text(
+                          'Daily reminder',
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                        subtitle: settings.reminderEnabled
+                            ? null
+                            : Text(
+                                'A gentle nudge on this phone each day.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: palette.secondaryInk,
+                                ),
+                              ),
+                        value: settings.reminderEnabled,
+                        onChanged: _updatingReminder
+                            ? null
+                            : _handleReminderToggle,
+                      ),
+                      if (settings.reminderEnabled) ...[
+                        const _RowDivider(),
+                        _RowTile(
+                          key: const Key('change_reminder_time_button'),
+                          title: 'Time',
+                          onTap: _updatingReminder ? null : _handleChangeTime,
+                          trailing: Text(
+                            settings.reminderTime.format24Hour(),
+                            key: const Key('reminder_time_label'),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: palette.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const _RowDivider(),
+                        _RowTile(
+                          key: const Key('reminders_help_row'),
+                          title: 'Reminders not arriving?',
+                          titleColor: palette.primary,
+                          onTap: _showReminderHelp,
+                        ),
+                      ],
+                      if (settings.permissionDenied)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          child: Container(
+                            key: const Key('reminder_permission_denied_notice'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: palette.errorContainer,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Notifications are turned off for this app. You can still read every study normally, or allow notifications in Android settings to enable reminders.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: palette.onErrorContainer,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton(
+                                    key: const Key(
+                                      'open_notification_settings_button',
+                                    ),
+                                    onPressed:
+                                        settings.openNotificationSettings,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: palette.onErrorContainer,
+                                      minimumSize: const Size(48, 48),
+                                    ),
+                                    child: const Text(
+                                      'Open notification settings',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
+                ),
+              ],
+              const _SectionLabel('Account'),
+              SoftCard(
+                key: const Key('account_section'),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (name.isNotEmpty || email.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                        child: Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: CircleAvatar(
+                                radius: 20,
+                                backgroundColor: palette.primaryContainer,
+                                foregroundColor: palette.onPrimaryContainer,
+                                child: Text(
+                                  _initials(name.isNotEmpty ? name : email),
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: palette.onPrimaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (name.isNotEmpty)
+                                    Text(
+                                      name,
+                                      style: theme.textTheme.bodyLarge,
+                                    ),
+                                  if (email.isNotEmpty)
+                                    Text(
+                                      email,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: palette.secondaryInk,
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const _RowDivider(),
+                    ],
+                    _RowTile(
+                      key: const Key('settings_sign_out_button'),
+                      title: auth.isBusy ? 'Signing out…' : 'Sign out',
+                      onTap: auth.isBusy ? null : auth.signOut,
+                    ),
+                    const _RowDivider(),
+                    _RowTile(
+                      key: const Key('settings_delete_account_button'),
+                      title: 'Delete my account and data',
+                      titleColor: palette.error,
+                      onTap: auth.isBusy ? null : _handleDeleteAccount,
+                    ),
+                  ],
+                ),
+              ),
+              const _SectionLabel('About'),
+              SoftCard(
+                key: const Key('feedback_section'),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _RowTile(
+                      key: const Key('settings_send_feedback_button'),
+                      title: 'Send feedback',
+                      subtitle: 'Anonymous. No personal details.',
+                      onTap: () => FeedbackScreen.open(
+                        context,
+                        repository: widget.feedbackRepository,
+                      ),
+                    ),
+                    const _RowDivider(),
+                    _RowTile(
+                      key: const Key('settings_privacy_button'),
+                      title: 'Privacy Policy',
+                      onTap: () => PolicyDocumentScreen.open(
+                        context,
+                        type: PolicyDocumentType.privacy,
+                        policyVersion: auth.currentPolicyVersion,
+                        launcher: widget.legalLinkLauncher,
+                      ),
+                    ),
+                    const _RowDivider(),
+                    _RowTile(
+                      key: const Key('settings_terms_button'),
+                      title: 'Terms of Use',
+                      onTap: () => PolicyDocumentScreen.open(
+                        context,
+                        type: PolicyDocumentType.terms,
+                        policyVersion: auth.currentPolicyVersion,
+                        launcher: widget.legalLinkLauncher,
+                      ),
+                    ),
+                    const _RowDivider(),
+                    _RowTile(
+                      key: const Key('settings_delete_account_web_button'),
+                      title: 'Account deletion guide',
+                      trailingIcon: Icons.open_in_new,
+                      onTap: () => PolicyDocumentScreen.open(
+                        context,
+                        type: PolicyDocumentType.deleteAccount,
+                        policyVersion: auth.currentPolicyVersion,
+                        launcher: widget.legalLinkLauncher,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text(
+                'Bible Study: John · Version $version',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.secondaryInk,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                SettingsScreen.sourceCredit,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.secondaryInk,
+                ),
+              ),
+              Text(
+                SettingsScreen.passagesNote,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.secondaryInk,
                 ),
               ),
             ],
@@ -447,192 +601,284 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
   }
+
+  static String _initials(String value) {
+    final parts = value
+        .split(RegExp(r'[\s@._]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) {
+      return '?';
+    }
+    final first = parts.first[0];
+    final second = parts.length > 1 ? parts[1][0] : '';
+    return (first + second).toUpperCase();
+  }
 }
 
-class _AppearanceSection extends StatelessWidget {
-  const _AppearanceSection({
-    required this.selectedMode,
-    required this.selectedTheme,
-    required this.warmCream,
-    required this.onSelectMode,
-    required this.onSelectTheme,
-    required this.onToggleWarmCream,
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+      child: Semantics(header: true, child: EyebrowLabel(text)),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(fontWeight: FontWeight.w600),
+    );
+  }
+}
+
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.paletteOf(context);
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: 20,
+      color: palette.subtleBorder.withValues(alpha: 0.7),
+    );
+  }
+}
+
+class _RowTile extends StatelessWidget {
+  const _RowTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.titleColor,
+    this.trailing,
+    this.trailingIcon = Icons.chevron_right,
+    this.onTap,
   });
 
-  final AppThemeMode selectedMode;
-  final AppColorTheme selectedTheme;
-  final bool warmCream;
-  final ValueChanged<AppThemeMode> onSelectMode;
-  final ValueChanged<AppColorTheme> onSelectTheme;
-  final ValueChanged<bool> onToggleWarmCream;
+  final String title;
+  final String? subtitle;
+  final Color? titleColor;
+  final Widget? trailing;
+  final IconData trailingIcon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-
-    return Card(
-      key: const Key('appearance_section'),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Appearance',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: palette.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Choose night mode and a gentle colour theme saved on this device.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: palette.secondaryInk,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Night mode',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: palette.onSurface,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
+            child: Row(
               children: [
-                for (final mode in AppThemeMode.values)
-                  _ThemeModeChip(
-                    mode: mode,
-                    selected: mode == selectedMode,
-                    onTap: () => onSelectMode(mode),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: titleColor,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.secondaryInk,
+                          ),
+                        ),
+                    ],
                   ),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+                const SizedBox(width: 4),
+                ExcludeSemantics(
+                  child: Icon(
+                    trailingIcon,
+                    size: trailingIcon == Icons.chevron_right ? 22 : 18,
+                    color: palette.secondaryInk,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 20),
-            Text(
-              'Colour theme',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: palette.onSurface,
-              ),
-            ),
-            const SizedBox(height: 10),
-            for (var i = 0; i < AppColorTheme.values.length; i++) ...[
-              if (i > 0) const SizedBox(height: 10),
-              _ColorThemeOptionTile(
-                option: AppColorTheme.values[i],
-                selected: AppColorTheme.values[i] == selectedTheme,
-                brightness: palette.brightness,
-                onTap: () => onSelectTheme(AppColorTheme.values[i]),
-              ),
-            ],
-            const SizedBox(height: 14),
-            SwitchListTile(
-              key: const Key('warm_cream_switch'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                'Warm cream background',
-                style: theme.textTheme.labelLarge,
-              ),
-              subtitle: Text(
-                'Use a soft journaling-paper tint behind your chosen theme.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: palette.secondaryInk,
-                ),
-              ),
-              value: warmCream,
-              onChanged: onToggleWarmCream,
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _ThemeModeChip extends StatelessWidget {
-  const _ThemeModeChip({
-    required this.mode,
+class _SegmentOption {
+  const _SegmentOption({
+    required this.key,
+    required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final AppThemeMode mode;
+  final Key key;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
+}
 
-  IconData get _icon => switch (mode) {
-    AppThemeMode.system => Icons.brightness_auto_outlined,
-    AppThemeMode.light => Icons.light_mode_outlined,
-    AppThemeMode.dark => Icons.dark_mode_outlined,
-  };
+/// Compact segmented control with one 48dp+ button per option.
+class _Segmented extends StatelessWidget {
+  const _Segmented({required this.semanticsPrefix, required this.options});
+
+  final String semanticsPrefix;
+  final List<_SegmentOption> options;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Night mode ${mode.label}${selected ? ', selected' : ''}',
-      child: Material(
-        color: selected ? palette.primaryContainer : palette.cardSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? palette.primary : palette.subtleBorder,
-            width: selected ? 2.5 : 1.5,
-          ),
-        ),
-        child: InkWell(
-          key: Key('theme_mode_${mode.storageKey}'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 92),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      _icon,
-                      size: 20,
-                      color: selected
-                          ? palette.onPrimaryContainer
-                          : palette.secondaryInk,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      mode.label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: selected
-                            ? palette.onPrimaryContainer
-                            : palette.onSurface,
+    final track = Color.alphaBlend(
+      palette.onSurface.withValues(alpha: 0.07),
+      palette.cardSurface,
+    );
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: track,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: options[i].selected,
+                label:
+                    '$semanticsPrefix ${options[i].label}${options[i].selected ? ', selected' : ''}',
+                excludeSemantics: true,
+                child: Material(
+                  color: options[i].selected
+                      ? palette.cardSurface
+                      : Colors.transparent,
+                  elevation: options[i].selected ? 1 : 0,
+                  shadowColor: const Color(0x33000000),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    key: options[i].key,
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: options[i].onTap,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              options[i].label,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: options[i].selected
+                                    ? palette.primary
+                                    : palette.secondaryInk,
+                                fontWeight: options[i].selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _ColorThemeOptionTile extends StatelessWidget {
-  const _ColorThemeOptionTile({
+class _ColourThemePicker extends StatelessWidget {
+  const _ColourThemePicker({required this.selected, required this.onSelect});
+
+  final AppColorTheme selected;
+  final ValueChanged<AppColorTheme> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: 'Colour theme',
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+            children: [
+              TextSpan(
+                text: ' · ${selected.label}',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: palette.secondaryInk,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            for (final option in AppColorTheme.values)
+              _Swatch(
+                option: option,
+                selected: option == selected,
+                brightness: palette.brightness,
+                onTap: () => onSelect(option),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          selected.description,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: palette.secondaryInk,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
     required this.option,
     required this.selected,
     required this.brightness,
@@ -646,419 +892,44 @@ class _ColorThemeOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final activePalette = AppTheme.paletteOf(context);
-    final previewPalette = AppTheme.paletteFor(
+    final active = AppTheme.paletteOf(context);
+    final preview = AppTheme.paletteFor(
       colorTheme: option,
       brightness: brightness,
     );
-
     return Semantics(
       button: true,
       selected: selected,
       label:
           'Colour theme ${option.label}, ${option.description}${selected ? ', selected' : ''}',
+      excludeSemantics: true,
       child: Material(
-        color: selected
-            ? activePalette.primaryContainer
-            : activePalette.cardSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+        color: Colors.transparent,
+        shape: CircleBorder(
           side: BorderSide(
-            color: selected
-                ? activePalette.primary
-                : activePalette.subtleBorder,
-            width: selected ? 2.5 : 1.5,
+            color: selected ? active.primary : Colors.transparent,
+            width: 2.5,
           ),
         ),
         child: InkWell(
           key: Key('color_theme_${option.storageKey}'),
-          borderRadius: BorderRadius.circular(14),
+          customBorder: const CircleBorder(),
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: previewPalette.swatchPastel,
-                        border: Border.all(
-                          color: previewPalette.swatchPrimary,
-                          width: 4,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          option.label,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: selected
-                                ? activePalette.onPrimaryContainer
-                                : activePalette.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          option.description,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: selected
-                                ? activePalette.onPrimaryContainer
-                                : activePalette.secondaryInk,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    selected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: selected
-                        ? activePalette.primary
-                        : activePalette.secondaryInk,
-                    size: 24,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TextSizeSection extends StatelessWidget {
-  const _TextSizeSection({required this.selectedSize, required this.onSelect});
-
-  final AppTextSize selectedSize;
-  final ValueChanged<AppTextSize> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppTheme.paletteOf(context);
-    final readingStyle = AppTheme.readingStyle(context);
-
-    return Card(
-      key: const Key('text_size_section'),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Text size',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: palette.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Choose a comfortable reading size. Your phone system text size is also respected.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: palette.secondaryInk,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              key: const Key('text_size_preview_box'),
-              padding: const EdgeInsets.all(16),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Container(
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: palette.subtleBorder, width: 1.5),
+                shape: BoxShape.circle,
+                color: preview.swatchPastel,
+                border: Border.all(color: preview.swatchPrimary, width: 5),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Preview (${selectedSize.label})',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: palette.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    SettingsScreen.previewSentence,
-                    key: const Key('text_size_preview_sentence'),
-                    style: readingStyle,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            for (var i = 0; i < AppTextSize.values.length; i++) ...[
-              if (i > 0) const SizedBox(height: 10),
-              _TextSizeOptionTile(
-                option: AppTextSize.values[i],
-                selected: AppTextSize.values[i] == selectedSize,
-                onTap: () => onSelect(AppTextSize.values[i]),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TextSizeOptionTile extends StatelessWidget {
-  const _TextSizeOptionTile({
-    required this.option,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AppTextSize option;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppTheme.paletteOf(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Text size ${option.label}${selected ? ', selected' : ''}',
-      child: Material(
-        color: selected ? palette.primaryContainer : palette.cardSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? palette.primary : palette.subtleBorder,
-            width: selected ? 2.5 : 1.5,
-          ),
-        ),
-        child: InkWell(
-          key: Key('text_size_option_${option.storageKey}'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: selected ? palette.primary : palette.secondaryInk,
-                    size: 24,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          option.label,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: selected
-                                ? palette.onPrimaryContainer
-                                : palette.onSurface,
-                          ),
-                        ),
-                        if (selected) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Active',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: palette.primary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              child: selected
+                  ? Icon(Icons.check, size: 18, color: preview.swatchPrimary)
+                  : null,
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DailyReminderSection extends StatelessWidget {
-  const _DailyReminderSection({
-    required this.enabled,
-    required this.reminderTime,
-    required this.permissionDenied,
-    required this.busy,
-    required this.onToggle,
-    required this.onChangeTime,
-    required this.onOpenNotificationSettings,
-    required this.onOpenAppSettings,
-  });
-
-  final bool enabled;
-  final ReminderTime reminderTime;
-  final bool permissionDenied;
-  final bool busy;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onChangeTime;
-  final VoidCallback onOpenNotificationSettings;
-  final VoidCallback onOpenAppSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppTheme.paletteOf(context);
-    final formattedTime = reminderTime.format24Hour();
-
-    return Card(
-      key: const Key('daily_reminder_section'),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Daily reminder',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: palette.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              key: const Key('daily_reminder_switch'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                'Remind me each day',
-                style: theme.textTheme.labelLarge,
-              ),
-              subtitle: Text(
-                enabled ? 'On — daily on this phone around $formattedTime.' : 'Off — choose a time to get a gentle daily reminder on this phone.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: palette.secondaryInk,
-                ),
-              ),
-              value: enabled,
-              onChanged: busy ? null : onToggle,
-            ),
-            if (enabled) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: palette.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: palette.primary, width: 1.5),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Reminder time: $formattedTime',
-                      key: const Key('reminder_time_label'),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: palette.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Delivered around this time using battery-friendly local scheduling and restored after restart.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: palette.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const Key('change_reminder_time_button'),
-                      onPressed: busy ? null : onChangeTime,
-                      icon: const Icon(Icons.schedule),
-                      label: const Text('Change time'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                key: const Key('xiaomi_battery_guidance_notice'),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: palette.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: palette.subtleBorder, width: 1.5),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'On Xiaomi phones, turn on Autostart and set Battery saver to "No restrictions" so reminders can arrive.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: palette.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const Key('open_app_settings_button'),
-                      onPressed: onOpenAppSettings,
-                      icon: const Icon(Icons.tune),
-                      label: const Text('Open app settings'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (permissionDenied) ...[
-              const SizedBox(height: 12),
-              Container(
-                key: const Key('reminder_permission_denied_notice'),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: palette.errorContainer,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: palette.error, width: 1.5),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Notifications are turned off for this app. You can still read every study normally, or allow notifications in Android settings to enable reminders.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: palette.onErrorContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const Key('open_notification_settings_button'),
-                      onPressed: onOpenNotificationSettings,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: palette.error,
-                        side: BorderSide(color: palette.error, width: 2),
-                      ),
-                      icon: const Icon(Icons.settings_outlined),
-                      label: const Text('Open notification settings'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
         ),
       ),
     );

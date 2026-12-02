@@ -258,7 +258,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Warm Today screen elements visible with zero overflow at 200% on 320x568.
-        expect(find.text('Good morning'), findsOneWidget);
+        expect(find.textContaining('Good morning'), findsOneWidget);
         expect(find.byKey(const Key('today_study_eyebrow')), findsOneWidget);
         expect(find.byKey(const Key('today_streak_summary')), findsOneWidget);
         expect(find.byKey(const Key('today_group_count_card')), findsOneWidget);

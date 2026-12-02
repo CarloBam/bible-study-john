@@ -245,7 +245,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(settings.reminderEnabled, isTrue);
-      expect(find.text('Reminder time: 08:30'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('reminder_time_label'))).data,
+        '08:30',
+      );
       expect(
         service.scheduledCalls.last.time,
         const ReminderTime(hour: 8, minute: 30),
@@ -261,13 +264,22 @@ void main() {
       await tester.tap(changeTimeButton);
       await tester.pumpAndSettle();
 
-      expect(find.text('Reminder time: 06:15'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('reminder_time_label'))).data,
+        '06:15',
+      );
       expect(
         service.scheduledCalls.last.time,
         const ReminderTime(hour: 6, minute: 15),
       );
 
-      // Xiaomi Autostart / Battery saver guidance + Open app settings button.
+      // Xiaomi Autostart / Battery saver guidance lives behind
+      // "Reminders not arriving?" and offers an Open app settings button.
+      final helpRow = find.byKey(const Key('reminders_help_row'));
+      await tester.scrollUntilVisible(helpRow, 200);
+      await tester.pumpAndSettle();
+      await tester.tap(helpRow);
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('xiaomi_battery_guidance_notice')),
         findsOneWidget,
@@ -277,8 +289,6 @@ void main() {
       final openAppSettingsButton = find.byKey(
         const Key('open_app_settings_button'),
       );
-      await tester.scrollUntilVisible(openAppSettingsButton, 200);
-      await tester.pumpAndSettle();
       await tester.tap(openAppSettingsButton);
       await tester.pumpAndSettle();
       expect(service.openAppSettingsCalls, 1);
