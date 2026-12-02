@@ -196,22 +196,29 @@ void main() {
       await tester.pumpAndSettle();
 
       // Confirm deletion in dialog.
+      expect(
+        find.text(
+          'This permanently deletes your progress and your sign-in. '
+          'You can rejoin later with an invite code.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('confirm_delete_account_button')));
       await tester.pumpAndSettle();
 
-      // Verifies deletions/{uid} created, reminders cancelled, signed out, receipt shown!
-      expect(consentRepo.deletions.contains('uid-m4'), isTrue);
+      // Verifies Firestore docs + Auth user deleted, reminders cancelled, signed out,
+      // and returned cleanly to the sign-in flow with confirmation notice.
+      expect(consentRepo.deletedUids, ['uid-m4']);
+      expect(authService.deleteCalls, 1);
       expect(settings.reminderEnabled, isFalse);
       expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
       expect(authService.signOutCalls, 1);
-      expect(find.text('Deletion request received'), findsOneWidget);
-
-      // Tapping Done returns cleanly to unticked Consent screen.
-      final doneButton = find.byKey(const Key('deletion_receipt_done_button'));
-      await tester.ensureVisible(doneButton);
-      await tester.tap(doneButton);
-      await tester.pumpAndSettle();
       expect(find.text('Before you sign in'), findsOneWidget);
+      expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
+      expect(
+        find.text('Your account and data have been deleted.'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -462,8 +469,8 @@ void main() {
       expect(find.byKey(const Key('today_sync_error_notice')), findsNothing);
       expect(membershipRepo.members['uid-offline-ui']?.completedCount, 2);
 
-      // Queue Day 3 offline, then request account deletion from Settings ->
-      // verifies pending completions for uid-offline-ui are cleared from SharedPreferences!
+      // Queue Day 3 offline, then attempt deletion while offline -> blocked cleanly with Retry,
+      // then reconnect and tap Retry -> succeeds and clears pending completions!
       connectivity.setOnline(false, emit: false);
       expect(await progress.markStudyDone(3), MarkStudyDoneResult.savedOffline);
       final store = PendingCompletionStore();
@@ -484,8 +491,106 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm_delete_account_button')));
       await tester.pumpAndSettle();
 
+      // Offline failure keeps user signed in, touches no Firestore docs, and offers Retry.
+      expect(consentRepo.deletedUids, isEmpty);
+      expect(authService.deleteCalls, 0);
+      expect(
+        find.text(
+          'You appear to be offline. Connect to the internet and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsOneWidget);
+
+      // Reconnect (without emitting background sync so pending item stays queued) and tap Retry.
+      connectivity.setOnline(true, emit: false);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(consentRepo.deletedUids, ['uid-offline-ui']);
+      expect(authService.deleteCalls, 1);
       expect(await store.loadForUid('uid-offline-ui'), isEmpty);
       expect(progress.pendingCompletions, isEmpty);
+      expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Account deletion widget test: requires-recent-login triggers Google re-auth and retries once',
+    (WidgetTester tester) async {
+      const account = AuthUser(
+        uid: 'uid-reauth',
+        displayName: 'Reauth Member',
+        email: 'reauth@example.com',
+      );
+      final authService = FakeAuthService(
+        user: account,
+        requireReauthOnceOnDelete: true,
+        nextReauthOutcome: const ReauthSuccess(),
+      );
+      final consentRepo = FakeConsentRepository(
+        policyVersion: '1.0',
+        initialRecords: {
+          'uid-reauth': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 3),
+          ),
+        },
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final membershipRepo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-reauth',
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: true);
+      final progress = StudyProgressController(
+        repository: membershipRepo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(membershipRepo.dispose);
+      addTearDown(connectivity.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final deleteButton = find.byKey(
+        const Key('settings_delete_account_button'),
+      );
+      await tester.scrollUntilVisible(deleteButton, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_delete_account_button')));
+      await tester.pumpAndSettle();
+
+      expect(consentRepo.deletedUids, ['uid-reauth']);
+      expect(authService.reauthCalls, 1);
+      expect(authService.deleteCalls, 2);
+      expect(authService.signOutCalls, 1);
+      expect(find.text('Before you sign in'), findsOneWidget);
+      expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
     },
   );
 

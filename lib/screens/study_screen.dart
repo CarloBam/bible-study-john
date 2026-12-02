@@ -6,6 +6,7 @@ import '../services/feedback_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/lesson_header.dart';
 import '../widgets/passage_reader.dart';
+import '../widgets/verse_share.dart';
 import 'feedback_screen.dart';
 import 'study_finish_screen.dart';
 
@@ -24,6 +25,7 @@ class StudyScreen extends StatefulWidget {
     required this.passageReaderAdapter,
     required this.feedbackRepository,
     this.nextStudy,
+    this.verseSharer = const SystemVerseSharer(),
   });
 
   /// Total steps in a guided unfinished study:
@@ -38,6 +40,8 @@ class StudyScreen extends StatefulWidget {
 
   /// The following lesson, shown on the finish screen as "Up next".
   final Study? nextStudy;
+
+  final VerseSharer verseSharer;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -391,7 +395,14 @@ class _StudyScreenState extends State<StudyScreen> {
                     _PacedSection(
                       key: const ValueKey<String>('study_section_verse'),
                       animate: animateSections,
-                      child: CarryVerseCard(study: widget.study),
+                      child: CarryVerseCard(
+                        study: widget.study,
+                        onShare: () => VerseShareScreen.open(
+                          context,
+                          study: widget.study,
+                          sharer: widget.verseSharer,
+                        ),
+                      ),
                     ),
                   ],
 

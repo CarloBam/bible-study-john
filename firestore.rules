@@ -10,10 +10,6 @@ service cloud.firestore {
       return isGoogleUser() && request.auth.uid == uid;
     }
 
-    function hasDeletionRequest(uid) {
-      return exists(/databases/$(database)/documents/deletions/$(uid));
-    }
-
     function hasCurrentConsent(uid) {
       return exists(/databases/$(database)/documents/users/$(uid))
         && exists(/databases/$(database)/documents/config/policy)
@@ -78,7 +74,6 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && !hasDeletionRequest(uid)
         && request.resource.data.keys().hasOnly(['policyVersion', 'acceptedAt'])
         && request.resource.data.keys().hasAll(['policyVersion', 'acceptedAt'])
         && request.resource.data.policyVersion is string
@@ -86,7 +81,8 @@ service cloud.firestore {
         && request.resource.data.policyVersion
              == get(/databases/$(database)/documents/config/policy).data.policyVersion
         && request.resource.data.acceptedAt == request.time;
-      allow list, delete: if false;
+      allow delete: if isOwner(uid);
+      allow list: if false;
     }
 
     // Operator-owned invites: validated inside members/{uid} create only.
@@ -94,11 +90,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Authorised group metadata: readable only by an active, non-deleted member
+    // Authorised group metadata: readable only by an active member
     // with current consent. No listing or client writes.
     match /groups/{gid} {
       allow get: if isGoogleUser()
-        && !hasDeletionRequest(request.auth.uid)
         && hasCurrentConsent(request.auth.uid)
         && exists(/databases/$(database)/documents/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid;
@@ -108,14 +103,12 @@ service cloud.firestore {
       // Contains only integer `count` (no names, UIDs, or lists).
       match /daily/{dayKey} {
         allow get: if isGoogleUser()
-          && !hasDeletionRequest(request.auth.uid)
           && hasCurrentConsent(request.auth.uid)
           && dayKey == capeTownDayKey(request.time)
           && exists(/databases/$(database)/documents/members/$(request.auth.uid))
           && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.groupId == gid;
 
         allow create: if isGoogleUser()
-          && !hasDeletionRequest(request.auth.uid)
           && hasCurrentConsent(request.auth.uid)
           && dayKey == capeTownDayKey(request.time)
           && validDailyCountShape(request.resource.data)
@@ -126,7 +119,6 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/members/$(request.auth.uid)).data.lastDoneAt == request.time;
 
         allow update: if isGoogleUser()
-          && !hasDeletionRequest(request.auth.uid)
           && hasCurrentConsent(request.auth.uid)
           && dayKey == capeTownDayKey(request.time)
           && validDailyCountShape(request.resource.data)
@@ -145,11 +137,9 @@ service cloud.firestore {
     // completion timestamps.
     match /members/{uid} {
       allow get: if isOwner(uid)
-        && !hasDeletionRequest(uid)
         && hasCurrentConsent(uid);
 
       allow create: if isOwner(uid)
-        && !hasDeletionRequest(uid)
         && hasCurrentConsent(uid)
         && validMemberShape(request.resource.data)
         && request.resource.data.priorDoneAt.size() == 0
@@ -166,7 +156,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.closesAt > request.time;
 
       allow update: if isOwner(uid)
-        && !hasDeletionRequest(uid)
         && hasCurrentConsent(uid)
         && validMemberShape(request.resource.data)
         && request.resource.data.groupId == resource.data.groupId
@@ -193,27 +182,21 @@ service cloud.firestore {
           || dailyCounterIncrementedToday(resource.data.groupId)
         );
 
-      allow list, delete: if false;
+      allow delete: if isOwner(uid);
+      allow list: if false;
     }
 
-    // Private deletion request: owner may read/create even with stale consent.
-    // Remains locked until operator purges the account and records.
+    // Legacy private deletion requests: retired for new in-app deletions.
+    // Owner may still read or delete an old doc so nobody is locked out.
     match /deletions/{uid} {
-      allow get: if isOwner(uid);
-      allow create: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['requestedAt', 'status'])
-        && request.resource.data.keys().hasAll(['requestedAt', 'status'])
-        && request.resource.data.status == 'pending'
-        && request.resource.data.requestedAt == request.time;
-      allow list, update, delete: if false;
+      allow get, delete: if isOwner(uid);
+      allow list, create, update: if false;
     }
 
     // Anonymous in-app feedback: signed-in Google users with current consent
-    // (and no pending deletion lock) may create only; no client read, list,
-    // update, or delete.
+    // may create only; no client read, list, update, or delete.
     match /feedback/{feedbackId} {
       allow create: if isGoogleUser()
-        && !hasDeletionRequest(request.auth.uid)
         && hasCurrentConsent(request.auth.uid)
         && request.resource.data.keys().hasOnly(['type', 'message', 'appVersion', 'createdAt'])
         && request.resource.data.keys().hasAll(['type', 'message', 'appVersion', 'createdAt'])

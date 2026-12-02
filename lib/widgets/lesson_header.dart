@@ -261,20 +261,11 @@ class LessonHeader extends StatelessWidget {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
-            child: Container(
-              key: const Key('lesson_header_thread'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: colours.chipBackground,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                study.thread!,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colours.chipText,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+            child: _ThreadBadge(
+              label: study.thread!,
+              note: study.threadNote,
+              background: colours.chipBackground,
+              foreground: colours.chipText,
             ),
           ),
         ],
@@ -296,11 +287,126 @@ class LessonHeader extends StatelessWidget {
   }
 }
 
+class _ThreadBadge extends StatelessWidget {
+  const _ThreadBadge({
+    required this.label,
+    required this.note,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final String? note;
+  final Color background;
+  final Color foreground;
+
+  Future<void> _showExplanation(BuildContext context, String explanation) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final palette = AppTheme.paletteOf(sheetContext);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              key: const Key('thread_note_sheet'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 10),
+                Text(
+                  explanation,
+                  style: AppTheme.readingStyle(sheetContext)
+                      .copyWith(color: palette.secondaryInk),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  key: const Key('thread_note_close_button'),
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final explanation = note;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (explanation != null) ...[
+            const SizedBox(width: 6),
+            ExcludeSemantics(
+              child: Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: foreground,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (explanation == null) {
+      return KeyedSubtree(key: const Key('lesson_header_thread'), child: pill);
+    }
+
+    return Semantics(
+      button: true,
+      label: '$label. Tap for a short explanation.',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('lesson_header_thread'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _showExplanation(context, explanation),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              child: pill,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A verse to take into the day, shown once a study is completed.
 class CarryVerseCard extends StatelessWidget {
-  const CarryVerseCard({super.key, required this.study});
+  const CarryVerseCard({super.key, required this.study, this.onShare});
 
   final Study study;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -335,11 +441,31 @@ class CarryVerseCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
-              '${study.verseRef} · WEB',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: palette.secondaryInk,
-              ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '${study.verseRef} · ESV',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.secondaryInk,
+                  ),
+                ),
+                if (onShare != null)
+                  TextButton.icon(
+                    key: const Key('carry_verse_share_button'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: accent,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: onShare,
+                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    label: const Text('Share verse'),
+                  ),
+              ],
             ),
           ],
         ),

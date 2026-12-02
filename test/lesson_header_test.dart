@@ -31,7 +31,7 @@ Widget _host(Widget child, {ThemeData? theme, double textScale = 1}) {
 
 void main() {
   group('Lesson details in john_studies.json', () {
-    test('every study has a scene, motif and a WEB verse', () {
+    test('every study has a scene, motif, ESV verse, and thread_note when threaded', () {
       final studies = _loadStudies();
       for (final study in studies) {
         expect(study.scene, isNotNull, reason: 'Day ${study.study} scene');
@@ -39,6 +39,14 @@ void main() {
         expect(study.verseRef, startsWith('John '));
         expect(study.verseText, isNotNull);
         expect(study.verseText!.contains('—'), isFalse);
+        if (study.thread != null) {
+          expect(
+            study.threadNote,
+            isNotNull,
+            reason: 'Day ${study.study} thread_note',
+          );
+          expect(study.threadNote!.contains('—'), isFalse);
+        }
       }
     });
 
@@ -107,7 +115,7 @@ void main() {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 LessonHeader(study: study, totalStudies: 25),
-                CarryVerseCard(study: study),
+                CarryVerseCard(study: study, onShare: () {}),
               ],
             ),
             theme: AppTheme.light(textSize: AppTextSize.large),
@@ -116,6 +124,155 @@ void main() {
         );
         expect(tester.takeException(), isNull, reason: 'Day ${study.study}');
       }
+    });
+
+    testWidgets(
+      'tapping a thread badge with a note opens an explanation sheet',
+      (tester) async {
+        final day2 = _loadStudies()[1]; // "Echo · Day 24"
+        await tester.pumpWidget(
+          _host(LessonHeader(study: day2, totalStudies: 25)),
+        );
+
+        final badge = find.byKey(const Key('lesson_header_thread'));
+        expect(badge, findsOneWidget);
+        expect(tester.getSize(badge).height, greaterThanOrEqualTo(48));
+        expect(
+          find.bySemanticsLabel('${day2.thread}. Tap for a short explanation.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(badge);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('thread_note_sheet')), findsOneWidget);
+        expect(find.text(day2.thread!), findsWidgets);
+        expect(find.text(day2.threadNote!), findsOneWidget);
+        expect(
+          find.byKey(const Key('thread_note_close_button')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('thread_note_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('thread_note_sheet')), findsNothing);
+      },
+    );
+
+    testWidgets('thread badge without a note is not tappable', (tester) async {
+      const unnoted = Study(
+        study: 1,
+        title: 'Test Study',
+        passage: 'John 1:1–5',
+        intro: 'Intro',
+        whatDoesItSay: 'Say',
+        whatDoesItMean: 'Mean',
+        soWhat: ['One', 'Two'],
+        part: StudyPart.prologue,
+        thread: 'Plain badge',
+      );
+      await tester.pumpWidget(
+        _host(const LessonHeader(study: unnoted, totalStudies: 25)),
+      );
+
+      final badge = find.byKey(const Key('lesson_header_thread'));
+      expect(badge, findsOneWidget);
+      await tester.tap(badge);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('thread_note_sheet')), findsNothing);
+    });
+
+    testWidgets(
+      'CarryVerseCard labels verse as ESV and supports Share verse button',
+      (tester) async {
+        var shared = false;
+        final day1 = _loadStudies()[0];
+        await tester.pumpWidget(
+          _host(CarryVerseCard(study: day1, onShare: () => shared = true)),
+        );
+
+        expect(find.text('John 1:14 · ESV'), findsOneWidget);
+        expect(find.textContaining('WEB'), findsNothing);
+        final shareBtn = find.byKey(const Key('carry_verse_share_button'));
+        expect(shareBtn, findsOneWidget);
+        expect(tester.getSize(shareBtn).height, greaterThanOrEqualTo(48));
+        await tester.tap(shareBtn);
+        await tester.pumpAndSettle();
+        expect(shared, isTrue);
+      },
+    );
+
+    testWidgets('tapping a thread badge with a note opens an explanation sheet', (
+      tester,
+    ) async {
+      final day2 = _loadStudies()[1]; // "Echo · Day 24"
+      await tester.pumpWidget(
+        _host(LessonHeader(study: day2, totalStudies: 25)),
+      );
+
+      final badge = find.byKey(const Key('lesson_header_thread'));
+      expect(badge, findsOneWidget);
+      expect(tester.getSize(badge).height, greaterThanOrEqualTo(48));
+      expect(
+        find.bySemanticsLabel(
+          '${day2.thread}. Tap for a short explanation.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(badge);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('thread_note_sheet')), findsOneWidget);
+      expect(find.text(day2.thread!), findsWidgets);
+      expect(find.text(day2.threadNote!), findsOneWidget);
+      expect(find.byKey(const Key('thread_note_close_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('thread_note_close_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('thread_note_sheet')), findsNothing);
+    });
+
+    testWidgets('thread badge without a note is not tappable', (tester) async {
+      const unnoted = Study(
+        study: 1,
+        title: 'Test Study',
+        passage: 'John 1:1–5',
+        intro: 'Intro',
+        whatDoesItSay: 'Say',
+        whatDoesItMean: 'Mean',
+        soWhat: ['One', 'Two'],
+        part: StudyPart.prologue,
+        thread: 'Plain badge',
+      );
+      await tester.pumpWidget(
+        _host(const LessonHeader(study: unnoted, totalStudies: 25)),
+      );
+
+      final badge = find.byKey(const Key('lesson_header_thread'));
+      expect(badge, findsOneWidget);
+      await tester.tap(badge);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('thread_note_sheet')), findsNothing);
+    });
+
+    testWidgets('CarryVerseCard labels verse as ESV and supports Share verse button', (
+      tester,
+    ) async {
+      var shared = false;
+      final day1 = _loadStudies()[0];
+      await tester.pumpWidget(
+        _host(CarryVerseCard(study: day1, onShare: () => shared = true)),
+      );
+
+      expect(find.text('John 1:14 · ESV'), findsOneWidget);
+      expect(find.textContaining('WEB'), findsNothing);
+      final shareBtn = find.byKey(const Key('carry_verse_share_button'));
+      expect(shareBtn, findsOneWidget);
+      expect(tester.getSize(shareBtn).height, greaterThanOrEqualTo(48));
+      await tester.tap(shareBtn);
+      await tester.pumpAndSettle();
+      expect(shared, isTrue);
     });
   });
 }

@@ -40,7 +40,7 @@ class SystemVerseSharer extends VerseSharer {
 
 /// Plain text that travels with the image, or alone when copying.
 String verseShareText(Study study) {
-  return '${study.verseText}\n${study.verseRef} (WEB)\n\n'
+  return '${study.verseText}\n${study.verseRef} (ESV)\n\n'
       'From Bible Study: John, Day ${study.study}';
 }
 
@@ -165,7 +165,7 @@ class VerseShareCard extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                '${study.verseRef} · WEB',
+                '${study.verseRef} · ESV',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -304,7 +304,7 @@ class _VerseShareScreenState extends State<VerseShareScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'The World English Bible is public domain, so this verse is free to share.',
+                'Verse from the ESV®. Shared with credit to Crossway.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),

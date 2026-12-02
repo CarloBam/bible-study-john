@@ -25,20 +25,21 @@
 
   <main id="main">
     <h1>Delete Your Account and Data</h1>
-    <p class="meta">Operator: Carlo Bam &middot; Support: <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a></p>
+    <p class="meta">Support: <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a></p>
 
     <div class="callout">
       <p>
-        You can request permanent deletion of your <strong>Bible Study: John</strong> account and personal records at any time, either inside the app or by email below. Verified requests are completed <strong>within 30 days</strong>.
+        You can permanently delete your <strong>Bible Study: John</strong> account and personal records at any time. Deleting inside the app is <strong>immediate</strong>. If you have uninstalled the app, email requests are completed by the app administrator <strong>within 30 days</strong>.
       </p>
     </div>
 
     <section class="card">
-      <h2>Option 1: Request deletion inside the app (fastest)</h2>
+      <h2>Option 1: Delete immediately inside the app (fastest)</h2>
       <ol>
         <li>Open <strong>Bible Study: John</strong> on your phone and go to the <strong>Settings</strong> tab.</li>
         <li>Tap <strong>Delete my account and data</strong> and confirm.</li>
-        <li>Your private deletion request is recorded immediately, access to your account is frozen, local reminders on that phone are cancelled, and you are signed out.</li>
+        <li>If your sign-in session is older, Google will ask you to confirm your account.</li>
+        <li>Your Firestore consent record, group membership and study progress, and Firebase Authentication sign-in are deleted immediately. Local reminders are cancelled, queued offline completions on that phone are cleared, and you are signed out. You can rejoin later with an invite code.</li>
       </ol>
       <p>
         If you see a screen asking you to accept an updated Privacy Policy or Terms and you prefer not to continue, you can also tap <strong>Delete my account and data</strong> directly on that screen.
@@ -46,12 +47,12 @@
     </section>
 
     <section class="card">
-      <h2>Option 2: Request deletion by email (no app or sign-in needed)</h2>
+      <h2>Option 2: Request deletion by email (if you uninstalled the app)</h2>
       <p>
-        If you have already uninstalled the app, cannot sign in, or prefer to contact us directly, send an email to <a href="mailto:kovalabs.apps@gmail.com?subject=Delete%20my%20Bible%20Study%3A%20John%20account&body=Please%20delete%20my%20Bible%20Study%3A%20John%20account%20and%20all%20associated%20personal%20records.%0A%0AGoogle%20email%20address%20used%20in%20the%20app%3A%20">kovalabs.apps@gmail.com</a>:
+        If you have already uninstalled the app, cannot sign in, or prefer to contact the app administrator directly, send an email to <a href="mailto:kovalabs.apps@gmail.com?subject=Delete%20my%20Bible%20Study%3A%20John%20account&body=Please%20delete%20my%20Bible%20Study%3A%20John%20account%20and%20all%20associated%20personal%20records.%0A%0AGoogle%20email%20address%20used%20in%20the%20app%3A%20">kovalabs.apps@gmail.com</a>:
       </p>
       <ul>
-        <li><strong>Send from:</strong> the Google email address you used to sign in to Bible Study: John (so we can verify account ownership).</li>
+        <li><strong>Send from:</strong> the Google email address you used to sign in to Bible Study: John (so the app administrator can verify account ownership).</li>
         <li><strong>Subject:</strong> <code>Delete my Bible Study: John account</code></li>
         <li><strong>Message:</strong> confirm that you want your Bible Study: John account and personal study records permanently deleted.</li>
       </ul>
@@ -65,12 +66,12 @@
 
     <section class="card">
       <h2>What gets deleted</h2>
-      <p>Once Carlo Bam verifies your request, the following records are permanently removed within 30 days:</p>
+      <p>In-app deletion removes these records immediately. For email requests, the app administrator verifies ownership and removes them within 30 days:</p>
       <ul>
         <li>Your <strong>Firebase Authentication</strong> account (Google user ID, display name, and email address stored for this app).</li>
         <li>Your private <strong>consent record</strong> (policy version and acceptance date).</li>
         <li>Your private <strong>group membership and study progress</strong> (group ID, invite code, and all study completion timestamps).</li>
-        <li>Your private <strong>deletion request lock</strong> (removed once your Authentication account and personal records have been deleted).</li>
+        <li>Any legacy <strong>deletion request record</strong> tied to your account.</li>
       </ul>
       <p>
         Your Google account itself is never affected. Only your sign-in record and data inside Bible Study: John are deleted.
@@ -90,7 +91,7 @@
           <strong>No Analytics in this version:</strong> No Analytics data is collected in this release.
         </li>
         <li>
-          <strong>Offline devices &amp; provider logs:</strong> Local settings (text size and reminders) live on your device. Signing out or uninstalling the app clears local settings immediately; we cannot remotely erase a phone that stays offline. Standard Google Cloud / Firebase infrastructure logs follow Google's own retention schedules.
+          <strong>Offline devices &amp; provider logs:</strong> Local settings and queued offline completions live on your device. Deleting your account in the app clears reminders and queued offline completions on that phone right away; uninstalling removes all local data immediately. We cannot remotely erase a phone that stays offline, and standard Google Cloud / Firebase infrastructure logs follow Google's own retention schedules.
         </li>
       </ul>
     </section>
@@ -98,13 +99,13 @@
     <section class="card">
       <h2>After the study ends</h2>
       <p>
-        When the 25-day study closes, member accounts and personal study records are removed as part of study retirement. This page stays online even after the app is unpublished so you can always contact <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a> about your data.
+        When the 25-day study closes, member accounts and personal study records are removed as part of study retirement. This page stays online even after the app is unpublished so you can always contact the app administrator at <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a> about your data.
       </p>
     </section>
   </main>
 
   <footer class="site-footer">
-    <p>Bible Study: John &middot; Operated by Carlo Bam (<a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a>)</p>
+    <p>Bible Study: John &middot; Support: <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a></p>
     <p>Study questions provided for your church group, used with permission.</p>
   </footer>
 </body>

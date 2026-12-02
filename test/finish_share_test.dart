@@ -1,12 +1,28 @@
 import 'dart:io';
 
 import 'package:bible_study/models/study.dart';
+import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/screens/study_finish_screen.dart';
+import 'package:bible_study/screens/study_screen.dart';
+import 'package:bible_study/services/feedback_repository.dart';
 import 'package:bible_study/theme/app_theme.dart';
+import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:bible_study/widgets/verse_share.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'study_progress_test.dart';
+
+class _NoopFeedbackRepository implements FeedbackRepository {
+  @override
+  Future<void> submitFeedback({
+    required FeedbackType type,
+    required String message,
+    required String appVersion,
+  }) async {}
+}
 
 class _FakeSharer extends VerseSharer {
   Uint8List? image;
@@ -85,9 +101,73 @@ void main() {
     expect(sharer.image, isNotNull);
     // PNG signature.
     expect(sharer.image!.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
-    expect(sharer.imageText, contains('John 21:17 (WEB)'));
+    expect(sharer.imageText, contains('John 21:17 (ESV)'));
     expect(sharer.imageText, contains('Day 25'));
+    expect(
+      find.text('Verse from the ESV®. Shared with credit to Crossway.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('WEB'), findsNothing);
   });
+
+  testWidgets(
+    're-reading a completed study offers Share verse on CarryVerseCard',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final studies = _studies();
+      final sharer = _FakeSharer();
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-share',
+        completedCount: 1,
+        clock: clock,
+      );
+      final connectivity = FakeConnectivityMonitor();
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+        scheduleSyncTimer: false,
+      );
+      addTearDown(progress.dispose);
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+      await progress.loadForUser('uid-share');
+
+      await tester.pumpWidget(
+        _app(
+          StudyScreen(
+            study: studies[0],
+            progressController: progress,
+            passageReaderAdapter: EsvPassageReaderAdapter(
+              launcher: (_) async => true,
+            ),
+            feedbackRepository: _NoopFeedbackRepository(),
+            verseSharer: sharer,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('carry_verse_card')), findsOneWidget);
+      expect(find.text('John 1:14 · ESV'), findsOneWidget);
+      final shareBtn = find.byKey(const Key('carry_verse_share_button'));
+      expect(shareBtn, findsOneWidget);
+      expect(find.text('Share verse'), findsOneWidget);
+
+      await tester.ensureVisible(shareBtn);
+      await tester.tap(shareBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('verse_share_card')), findsOneWidget);
+      expect(find.text('John 1:14 · ESV'), findsOneWidget);
+      expect(
+        find.text('Verse from the ESV®. Shared with credit to Crossway.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('if the image cannot be shared, the text is shared instead', (
     tester,

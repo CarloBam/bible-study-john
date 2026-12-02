@@ -13,8 +13,8 @@ class PolicyConfigException implements Exception {
 }
 
 /// Reads the active policy version (`config/policy`), reads/writes each
-/// user's private consent record (`users/{uid}`), and manages private deletion
-/// requests (`deletions/{uid}`).
+/// user's private consent record (`users/{uid}`), and deletes all
+/// user-specific Firestore documents during immediate account deletion.
 abstract interface class ConsentRepository {
   Future<String> fetchCurrentPolicyVersion();
 
@@ -25,13 +25,13 @@ abstract interface class ConsentRepository {
     required String policyVersion,
   });
 
-  Future<bool> hasDeletionRequest(String uid);
-
-  Future<void> createDeletionRequest(String uid);
+  /// Deletes every Firestore document owned by [uid] (`members/{uid}`,
+  /// `users/{uid}`, and any legacy `deletions/{uid}`).
+  Future<void> deleteUserData(String uid);
 }
 
-/// Firestore implementation backed by `config/policy`, `users/{uid}`, and
-/// `deletions/{uid}`.
+/// Firestore implementation backed by `config/policy`, `users/{uid}`,
+/// `members/{uid}`, and legacy `deletions/{uid}`.
 class FirestoreConsentRepository implements ConsentRepository {
   FirestoreConsentRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -39,13 +39,11 @@ class FirestoreConsentRepository implements ConsentRepository {
   static const String configCollection = 'config';
   static const String policyDocumentId = 'policy';
   static const String usersCollection = 'users';
+  static const String membersCollection = 'members';
   static const String deletionsCollection = 'deletions';
 
   static const String policyVersionField = 'policyVersion';
   static const String acceptedAtField = 'acceptedAt';
-  static const String requestedAtField = 'requestedAt';
-  static const String statusField = 'status';
-  static const String pendingStatus = 'pending';
 
   final FirebaseFirestore _firestore;
 
@@ -115,24 +113,11 @@ class FirestoreConsentRepository implements ConsentRepository {
   }
 
   @override
-  Future<bool> hasDeletionRequest(String uid) async {
-    final snapshot = await _firestore
-        .collection(deletionsCollection)
-        .doc(uid)
-        .get();
-    return snapshot.exists;
-  }
-
-  @override
-  Future<void> createDeletionRequest(String uid) async {
-    final docRef = _firestore.collection(deletionsCollection).doc(uid);
-    final existing = await docRef.get();
-    if (existing.exists) {
-      return;
-    }
-    await docRef.set({
-      requestedAtField: FieldValue.serverTimestamp(),
-      statusField: pendingStatus,
-    });
+  Future<void> deleteUserData(String uid) async {
+    final batch = _firestore.batch()
+      ..delete(_firestore.collection(membersCollection).doc(uid))
+      ..delete(_firestore.collection(usersCollection).doc(uid))
+      ..delete(_firestore.collection(deletionsCollection).doc(uid));
+    await batch.commit().timeout(const Duration(seconds: 15));
   }
 }

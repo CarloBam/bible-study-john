@@ -165,11 +165,11 @@ class PolicyDocumentScreen extends StatelessWidget {
     (
       heading: 'Who runs this app',
       body:
-          'Bible Study: John is a free, noncommercial 25-day Gospel of John study operated by Carlo Bam for invited adults aged 18 and older in your church group. Contact: $publicSupportEmail. Last updated: $privacyLastUpdated.',
+          'Bible Study: John is a free, noncommercial 25-day Gospel of John study operated on a volunteer basis for invited adults aged 18 and older in your church group. Contact the app administrator at $publicSupportEmail. Last updated: $privacyLastUpdated.',
     ),
     (
       heading: 'What the app stores',
-      body: 'Google account (via Firebase Authentication): your Google user ID, display name, and email address so you can sign in (kept in Firebase Auth and not copied into the study database). In Firestore: your accepted policy version and acceptance date, your group membership and invite code, up to 25 server-recorded study completion times (no written answers), and your group daily total (integer count only, with no names, emails, user IDs, or attendance lists). If you choose to send in-app feedback, we save only the feedback type, your message (up to 1,000 characters), the app version, and the server submission time, with no name, email, user ID, or device identifiers. Local data on your device: your text size, colour theme (including warm cream background), night mode, daily reminder enabled state and time, and a one-time reading tip flag stay on your phone only. If you mark a study done while offline, the study number and completion time are saved on your phone (keyed to your account) until they sync, and are then removed (or cleared if you request account deletion).',
+      body: 'Google account (via Firebase Authentication): your Google user ID, display name, and email address so you can sign in (kept in Firebase Auth and not copied into the study database). In Firestore: your accepted policy version and acceptance date, your group membership and invite code, up to 25 server-recorded study completion times (no written answers), and your group daily total (integer count only, with no names, emails, user IDs, or attendance lists). If you choose to send in-app feedback, we save only the feedback type, your message (up to 1,000 characters), the app version, and the server submission time, with no name, email, user ID, or device identifiers. Local data on your device: your text size, colour theme (including warm cream background), night mode, daily reminder enabled state and time, and a one-time reading tip flag stay on your phone only. If you mark a study done while offline, the study number and completion time are saved on your phone (keyed to your account) until they sync, and are then removed (or cleared immediately if you delete your account).',
     ),
     (
       heading: 'No ads and no Analytics in this version',
@@ -188,9 +188,9 @@ class PolicyDocumentScreen extends StatelessWidget {
       body: 'Tapping "Read on ESV.org" opens https://www.esv.org in an in-app reading window (falling back to your device\'s web browser if needed). Your device sends a normal web request directly to ESV.org, governed by ESV.org\'s own privacy policy and terms. This app does not use the ESV API, does not cache Bible text, and does not send your account details to ESV.org.',
     ),
     (
-      heading: 'Deletion within 30 days and study closure',
+      heading: 'Deleting your account and study closure',
       body:
-          'You can request deletion at any time in Settings ("Delete my account and data") or by emailing $publicSupportEmail from the Google email address you used to sign in (see https://bible-study-john.web.app/delete-account). Carlo Bam verifies ownership and removes your Firebase Authentication account and personal Firestore records within 30 days. Local reminders are cancelled on sign-out or deletion, and queued offline completions for your account are cleared on deletion; offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
+          'You can delete your account immediately inside the app in Settings ("Delete my account and data", or on the updated-policy screen). This deletes your Firestore consent record, group membership and study progress, and Firebase Authentication sign-in right away, cancels local reminders, clears queued offline completions on that phone, and signs you out. You can rejoin later with an invite code. If you have already uninstalled the app or cannot sign in, email $publicSupportEmail from the Google email address you used (see https://bible-study-john.web.app/delete-account); the app administrator verifies ownership and removes your records within 30 days. Offline devices cannot be remotely wiped until they reconnect, and Google service logs follow Google\'s retention schedules. When the 25-day study closes, access expires and member data is removed.',
     ),
     (
       heading: 'Your rights',
@@ -207,7 +207,7 @@ class PolicyDocumentScreen extends StatelessWidget {
     ),
     (
       heading: 'Your account and invite code',
-      body: 'Sign-in is through your own Google account via Firebase Authentication. Group access requires an invite code provided for your group. You may sign out or request deletion of your account and data at any time.',
+      body: 'Sign-in is through your own Google account via Firebase Authentication. Group access requires an invite code provided for your group. You may sign out or delete your account and data at any time.',
     ),
     (
       heading: 'Acceptable use',
@@ -224,11 +224,11 @@ class PolicyDocumentScreen extends StatelessWidget {
     (
       heading: 'Service availability and retirement',
       body:
-          'This study app is operated on a volunteer basis by Carlo Bam ($publicSupportEmail) for the duration of the 25-day study. When the study closes, access expires and member data is removed. If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
+          'This study app is operated on a volunteer basis by the app administrator ($publicSupportEmail) for the duration of the 25-day study. When the study closes, access expires and member data is removed. If our Privacy Policy or Terms change, the app will ask you to review and agree to the new version before continuing.',
     ),
     (
       heading: 'Limitation of liability',
-      body: 'Bible Study: John is provided free of charge and "as is", without warranties of any kind. To the extent permitted by South African law, the operator (Carlo Bam) is not liable for any losses or damages arising from your use of, or inability to use, the app.',
+      body: 'Bible Study: John is provided free of charge and "as is", without warranties of any kind. To the extent permitted by South African law, the app administrator is not liable for any losses or damages arising from your use of, or inability to use, the app.',
     ),
     (
       heading: 'Governing law',
@@ -238,17 +238,17 @@ class PolicyDocumentScreen extends StatelessWidget {
 
   static const List<({String heading, String body})> _deleteAccountSections = [
     (
-      heading: 'Delete inside the app',
-      body: 'Open Settings and tap "Delete my account and data" (also available on the updated-policy consent screen). This creates a private deletion request immediately, freezes access, cancels local reminders on your phone, clears queued offline completions for your account, and signs you out.',
+      heading: 'Delete inside the app (immediate)',
+      body: 'Open Settings and tap "Delete my account and data" (also available on the updated-policy consent screen). After you confirm, the app immediately deletes your consent record, group membership and study progress, and Firebase Authentication sign-in, cancels local reminders, clears queued offline completions on that phone, and signs you out. You can rejoin later with an invite code.',
     ),
     (
       heading: 'Delete by email (no sign-in needed)',
       body:
-          'Email $publicSupportEmail from the Google email address you used in the app with the subject "Delete my Bible Study: John account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
+          'If you uninstalled the app or cannot sign in, email $publicSupportEmail from the Google email address you used in the app with the subject "Delete my Bible Study: John account". You can also view instructions at https://bible-study-john.web.app/delete-account.',
     ),
     (
       heading: 'What is removed and timing',
-      body: 'Carlo Bam verifies ownership and permanently deletes your Firebase Authentication account, consent record, group membership/progress record, and deletion lock within 30 days. Aggregate group daily counts (integer only) and anonymous feedback messages are not linked to your identity, and Analytics is not used in this version. Offline devices cannot be remotely wiped until they reconnect (uninstalling removes local data immediately), and Google service logs follow Google\'s retention schedules.',
+      body: 'In-app deletion happens right away. For email requests, the app administrator verifies ownership and permanently deletes your Firebase Authentication account, consent record, and group membership/progress record within 30 days. Aggregate group daily counts (integer only) and anonymous feedback messages are not linked to your identity, and Analytics is not used in this version. Offline devices cannot be remotely wiped until they reconnect (uninstalling removes local data immediately), and Google service logs follow Google\'s retention schedules.',
     ),
   ];
 }

@@ -340,6 +340,13 @@ void main() {
       expect(find.byKey(const Key('text_size_section')), findsOneWidget);
       expect(find.byKey(const Key('daily_reminder_section')), findsNothing);
       expect(find.text('Daily reminder'), findsNothing);
+
+      // About section shows the required Crossway ESV notice.
+      final esvNotice = find.textContaining('English Standard Version®');
+      await tester.scrollUntilVisible(esvNotice, 250);
+      expect(esvNotice, findsOneWidget);
+      expect(find.textContaining('Crossway'), findsOneWidget);
+      expect(find.textContaining('WEB'), findsNothing);
     },
   );
 

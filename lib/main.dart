@@ -13,7 +13,6 @@ import 'models/local_settings_controller.dart';
 import 'models/study.dart';
 import 'models/study_progress.dart';
 import 'screens/consent_screen.dart';
-import 'screens/deletion_status_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/join_group_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -130,6 +129,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           authService: widget.authService ?? FirebaseGoogleAuthService(),
           consentRepository:
               widget.consentRepository ?? FirestoreConsentRepository(),
+          connectivityMonitor: _progressController.connectivityMonitor,
           onAccountCleared: _clearAccountState,
           onAccountDeleted: _progressController.clearPendingCompletionsForUser,
         );
@@ -361,10 +361,6 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             retryKey: const Key('policy_error_retry_button'),
             onRetry: auth.initialize,
             onSignOut: auth.signOut,
-          ),
-          AuthGateStatus.deletionPending => DeletionStatusScreen(
-            controller: auth,
-            legalLinkLauncher: _legalLinkLauncher,
           ),
           AuthGateStatus.needsConsent => ConsentScreen(
             key: ValueKey<String>(

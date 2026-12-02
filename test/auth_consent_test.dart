@@ -2,16 +2,34 @@ import 'package:bible_study/models/auth_consent_controller.dart';
 import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/services/auth_service.dart';
 import 'package:bible_study/services/consent_repository.dart';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'study_progress_test.dart';
+
 class FakeAuthService implements AuthService {
-  FakeAuthService({this.user, this.nextOutcome});
+  FakeAuthService({
+    this.user,
+    this.nextOutcome,
+    this.requiresRecentLoginHint = false,
+    this.nextReauthOutcome = const ReauthSuccess(),
+    this.requireReauthOnceOnDelete = false,
+    this.deleteError,
+  });
 
   AuthUser? user;
   SignInOutcome? nextOutcome;
+  @override
+  bool requiresRecentLoginHint;
+  ReauthOutcome nextReauthOutcome;
+  bool requireReauthOnceOnDelete;
+  Object? deleteError;
+
   int signInCalls = 0;
   int signOutCalls = 0;
+  int reauthCalls = 0;
+  int deleteCalls = 0;
 
   @override
   AuthUser? get currentUser => user;
@@ -27,6 +45,31 @@ class FakeAuthService implements AuthService {
   }
 
   @override
+  Future<ReauthOutcome> reauthenticateWithGoogle() async {
+    reauthCalls++;
+    if (nextReauthOutcome is ReauthSuccess) {
+      requiresRecentLoginHint = false;
+    }
+    return nextReauthOutcome;
+  }
+
+  @override
+  Future<void> deleteCurrentUser() async {
+    deleteCalls++;
+    if (requireReauthOnceOnDelete) {
+      requireReauthOnceOnDelete = false;
+      throw FirebaseAuthException(
+        code: 'requires-recent-login',
+        message: 'Requires recent login',
+      );
+    }
+    if (deleteError != null) {
+      throw deleteError!;
+    }
+    user = null;
+  }
+
+  @override
   Future<void> signOut() async {
     signOutCalls++;
     user = null;
@@ -37,19 +80,17 @@ class FakeConsentRepository implements ConsentRepository {
   FakeConsentRepository({
     this.policyVersion = '1.0',
     Map<String, UserConsentRecord>? initialRecords,
-    Set<String>? initialDeletions,
     this.throwOnFetchPolicy = false,
     this.throwOnSaveConsent = false,
-    this.throwOnCreateDeletion = false,
-  }) : records = Map<String, UserConsentRecord>.from(initialRecords ?? {}),
-       deletions = Set<String>.from(initialDeletions ?? {});
+    this.throwOnDeleteUserData = false,
+  }) : records = Map<String, UserConsentRecord>.from(initialRecords ?? {});
 
   String policyVersion;
   final Map<String, UserConsentRecord> records;
-  final Set<String> deletions;
+  final List<String> deletedUids = [];
   bool throwOnFetchPolicy;
   bool throwOnSaveConsent;
-  bool throwOnCreateDeletion;
+  bool throwOnDeleteUserData;
   final List<({String uid, String policyVersion})> savedWrites = [];
 
   @override
@@ -81,14 +122,12 @@ class FakeConsentRepository implements ConsentRepository {
   }
 
   @override
-  Future<bool> hasDeletionRequest(String uid) async => deletions.contains(uid);
-
-  @override
-  Future<void> createDeletionRequest(String uid) async {
-    if (throwOnCreateDeletion) {
-      throw Exception('Deletion write failed');
+  Future<void> deleteUserData(String uid) async {
+    if (throwOnDeleteUserData) {
+      throw Exception('Firestore delete failed');
     }
-    deletions.add(uid);
+    deletedUids.add(uid);
+    records.remove(uid);
   }
 }
 
@@ -276,7 +315,7 @@ void main() {
       },
     );
 
-    test('requestAccountDeletion creates deletions/{uid}, clears account, signs out, and freezes future logins', () async {
+    test('deleteAccount deletes Firestore docs and Auth user, clears local state, and returns to sign-in flow', () async {
       const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
       final auth = FakeAuthService(
         user: accountA,
@@ -292,11 +331,16 @@ void main() {
           ),
         },
       );
+      final connectivity = FakeConnectivityMonitor(initialOnline: true);
+      addTearDown(connectivity.dispose);
       var clearedCount = 0;
+      String? deletedUidCallback;
 
       final controller = AuthConsentController(
         authService: auth,
         consentRepository: repo,
+        connectivityMonitor: connectivity,
+        onAccountDeleted: (uid) async => deletedUidCallback = uid,
         onAccountCleared: () async => clearedCount++,
       );
       addTearDown(controller.dispose);
@@ -304,35 +348,36 @@ void main() {
       await controller.initialize();
       expect(controller.status, AuthGateStatus.needsConsent);
 
-      final ok = await controller.requestAccountDeletion();
+      final ok = await controller.deleteAccount();
       expect(ok, isTrue);
-      expect(repo.deletions.contains('uid-a'), isTrue);
-      expect(clearedCount, 1);
+      expect(repo.deletedUids, ['uid-a']);
+      expect(auth.deleteCalls, 1);
       expect(auth.signOutCalls, 1);
+      expect(deletedUidCallback, 'uid-a');
+      expect(clearedCount, 1);
       expect(controller.currentUser, isNull);
-      expect(controller.status, AuthGateStatus.deletionPending);
-      expect(controller.isDeletionReceipt, isTrue);
-
-      // Dismiss receipt -> Consent screen.
-      controller.returnToConsent();
       expect(controller.status, AuthGateStatus.needsConsent);
+      expect(
+        controller.accountDeletedNotice,
+        AuthConsentController.deletedConfirmationMessage,
+      );
 
-      // Signing back in with same pending-deletion account stays frozen.
+      // Rejoining later is never blocked.
       await controller.acceptConsent();
       await controller.signInWithGoogle();
-      expect(controller.status, AuthGateStatus.deletionPending);
-      expect(controller.isDeletionReceipt, isFalse);
+      expect(controller.status, AuthGateStatus.ready);
+      expect(controller.accountDeletedNotice, isNull);
     });
 
-    test('requestAccountDeletion creates deletions/{uid}, clears account, signs out, and freezes future logins', () async {
+    test('deleteAccount re-authenticates with Google once on requires-recent-login and succeeds', () async {
       const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
       final auth = FakeAuthService(
         user: accountA,
-        nextOutcome: const SignInSuccess(accountA),
+        requireReauthOnceOnDelete: true,
+        nextReauthOutcome: const ReauthSuccess(),
       );
       final repo = FakeConsentRepository(
-        policyVersion: '2.0',
-        // Even with stale consent (1.0 vs 2.0), owner deletion works.
+        policyVersion: '1.0',
         initialRecords: {
           'uid-a': UserConsentRecord(
             policyVersion: '1.0',
@@ -340,36 +385,95 @@ void main() {
           ),
         },
       );
-      var clearedCount = 0;
+      final connectivity = FakeConnectivityMonitor(initialOnline: true);
+      addTearDown(connectivity.dispose);
 
       final controller = AuthConsentController(
         authService: auth,
         consentRepository: repo,
-        onAccountCleared: () async => clearedCount++,
+        connectivityMonitor: connectivity,
       );
       addTearDown(controller.dispose);
 
       await controller.initialize();
-      expect(controller.status, AuthGateStatus.needsConsent);
+      expect(controller.status, AuthGateStatus.ready);
 
-      final ok = await controller.requestAccountDeletion();
+      final ok = await controller.deleteAccount();
       expect(ok, isTrue);
-      expect(repo.deletions.contains('uid-a'), isTrue);
-      expect(clearedCount, 1);
+      expect(repo.deletedUids, ['uid-a']);
+      expect(auth.reauthCalls, 1);
+      expect(auth.deleteCalls, 2);
       expect(auth.signOutCalls, 1);
       expect(controller.currentUser, isNull);
-      expect(controller.status, AuthGateStatus.deletionPending);
-      expect(controller.isDeletionReceipt, isTrue);
-
-      // Dismiss receipt -> Consent screen.
-      controller.returnToConsent();
       expect(controller.status, AuthGateStatus.needsConsent);
+      expect(
+        controller.accountDeletedNotice,
+        AuthConsentController.deletedConfirmationMessage,
+      );
+    });
 
-      // Signing back in with same pending-deletion account stays frozen.
-      await controller.acceptConsent();
-      await controller.signInWithGoogle();
-      expect(controller.status, AuthGateStatus.deletionPending);
-      expect(controller.isDeletionReceipt, isFalse);
+    test('deleteAccount avoids partial deletion when offline or when pre-reauth is cancelled, and never locks user out', () async {
+      const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
+      final auth = FakeAuthService(
+        user: accountA,
+        requiresRecentLoginHint: true,
+        nextReauthOutcome: const ReauthCancelled(),
+      );
+      final repo = FakeConsentRepository(
+        policyVersion: '1.0',
+        initialRecords: {
+          'uid-a': UserConsentRecord(
+            policyVersion: '1.0',
+            acceptedAt: DateTime.utc(2026, 6, 1),
+          ),
+        },
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: false);
+      addTearDown(connectivity.dispose);
+
+      final controller = AuthConsentController(
+        authService: auth,
+        consentRepository: repo,
+        connectivityMonitor: connectivity,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.initialize();
+      expect(controller.status, AuthGateStatus.ready);
+
+      // 1. Offline -> fails immediately without touching Firestore or Auth.
+      expect(await controller.deleteAccount(), isFalse);
+      expect(controller.errorMessage, contains('offline'));
+      expect(repo.deletedUids, isEmpty);
+      expect(auth.deleteCalls, 0);
+      expect(controller.status, AuthGateStatus.ready);
+      expect(controller.currentUser, accountA);
+
+      // 2. Online, stale session, user cancels Google re-auth -> nothing deleted.
+      connectivity.setOnline(true, emit: false);
+      expect(await controller.deleteAccount(), isFalse);
+      expect(controller.errorMessage, contains('Nothing was deleted'));
+      expect(auth.reauthCalls, 1);
+      expect(repo.deletedUids, isEmpty);
+      expect(auth.deleteCalls, 0);
+      expect(controller.status, AuthGateStatus.ready);
+      expect(controller.currentUser, accountA);
+
+      // 3. Re-auth succeeds, Firestore delete fails -> user stays signed in with error.
+      auth.nextReauthOutcome = const ReauthSuccess();
+      repo.throwOnDeleteUserData = true;
+      expect(await controller.deleteAccount(), isFalse);
+      expect(controller.errorMessage, isNotNull);
+      expect(auth.deleteCalls, 0);
+      expect(controller.status, AuthGateStatus.ready);
+      expect(controller.currentUser, accountA);
+
+      // 4. Retry after Firestore recovers -> completes cleanly.
+      repo.throwOnDeleteUserData = false;
+      expect(await controller.deleteAccount(), isTrue);
+      expect(repo.deletedUids, ['uid-a']);
+      expect(auth.deleteCalls, 1);
+      expect(controller.status, AuthGateStatus.needsConsent);
     });
   });
 }

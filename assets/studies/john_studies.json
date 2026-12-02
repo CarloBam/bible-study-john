@@ -14,8 +14,9 @@
     "scene": "Before time · “In the beginning”",
     "motif": "dawn_light",
     "thread": "Light in the darkness",
+    "thread_note": "Light and darkness run through the whole book of John. Here John introduces Jesus as the true light coming into a dark world.",
     "verse_ref": "John 1:14",
-    "verse_text": "The Word became flesh, and lived among us. We saw his glory, such glory as of the one and only Son of the Father, full of grace and truth."
+    "verse_text": "And the Word became flesh and dwelt among us, and we have seen his glory, glory as of the only Son from the Father, full of grace and truth."
   },
   {
     "study": 2,
@@ -32,6 +33,7 @@
     "scene": "Bethany beyond the Jordan · the next day",
     "motif": "water",
     "thread": "Echo · Day 24",
+    "thread_note": "On Day 24, Jesus dies at the very time Passover lambs are killed. John points forward to that moment right here.",
     "verse_ref": "John 1:29",
     "verse_text": "Behold, the Lamb of God, who takes away the sin of the world!"
   },
@@ -50,7 +52,7 @@
     "scene": "By the Jordan · about the tenth hour",
     "motif": "path",
     "verse_ref": "John 1:39",
-    "verse_text": "He said to them, “Come, and see.” They came and saw where he was staying, and they stayed with him that day."
+    "verse_text": "He said to them, “Come and you will see.” So they came and saw where he was staying, and they stayed with him that day…"
   },
   {
     "study": 4,
@@ -67,8 +69,9 @@
     "scene": "Cana in Galilee · a wedding",
     "motif": "wine",
     "thread": "Sign · 1 of 7",
+    "thread_note": "John records seven miracles he calls signs. This is the first.",
     "verse_ref": "John 2:11",
-    "verse_text": "This beginning of his signs Jesus did in Cana of Galilee, and revealed his glory; and his disciples believed in him."
+    "verse_text": "This, the first of his signs, Jesus did at Cana in Galilee, and manifested his glory. And his disciples believed in him."
   },
   {
     "study": 5,
@@ -86,8 +89,9 @@
     "light": "night",
     "motif": "moon",
     "thread": "Night now · light on Day 6",
+    "thread_note": "Nicodemus comes to Jesus in the dark. Tomorrow on Day 6, Jesus talks about stepping out of darkness into the light.",
     "verse_ref": "John 3:3",
-    "verse_text": "Most certainly, I tell you, unless one is born anew, he can’t see God’s Kingdom."
+    "verse_text": "Truly, truly, I say to you, unless one is born again he cannot see the kingdom of God."
   },
   {
     "study": 6,
@@ -104,8 +108,9 @@
     "scene": "Jerusalem · the same conversation",
     "motif": "light",
     "thread": "Light and darkness",
+    "thread_note": "This picks up the light and darkness theme from Day 1, right after Nicodemus came to Jesus at night on Day 5.",
     "verse_ref": "John 3:16",
-    "verse_text": "For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."
+    "verse_text": "For God so loved the world, that he gave his only Son, that whoever believes in him should not perish but have eternal life."
   },
   {
     "study": 7,
@@ -123,8 +128,9 @@
     "light": "noon",
     "motif": "well",
     "thread": "Echo · Day 5 came by night",
+    "thread_note": "On Day 5, Nicodemus came to Jesus under cover of night. Here Jesus meets a woman openly at noon.",
     "verse_ref": "John 4:14",
-    "verse_text": "Whoever drinks of the water that I will give him will never thirst again."
+    "verse_text": "…whoever drinks of the water that I will give him will never be thirsty again."
   },
   {
     "study": 8,
@@ -158,8 +164,9 @@
     "scene": "Jerusalem · after a Sabbath healing",
     "motif": "pool",
     "thread": "Follows sign · 3 of 7",
+    "thread_note": "This conversation follows the third sign, when Jesus healed a man by the pool.",
     "verse_ref": "John 5:24",
-    "verse_text": "He who hears my word and believes him who sent me has eternal life."
+    "verse_text": "…whoever hears my word and believes him who sent me has eternal life."
   },
   {
     "study": 10,
@@ -176,8 +183,9 @@
     "scene": "Capernaum synagogue · the next day",
     "motif": "bread",
     "thread": "I am · 1 of 7",
+    "thread_note": "Jesus describes himself in seven 'I am' sayings in John. This is the first.",
     "verse_ref": "John 6:35",
-    "verse_text": "I am the bread of life. Whoever comes to me will not be hungry, and whoever believes in me will never be thirsty."
+    "verse_text": "I am the bread of life; whoever comes to me shall not hunger, and whoever believes in me shall never thirst."
   },
   {
     "study": 11,
@@ -194,7 +202,7 @@
     "scene": "Capernaum",
     "motif": "paths",
     "verse_ref": "John 6:68",
-    "verse_text": "Lord, to whom would we go? You have the words of eternal life."
+    "verse_text": "Lord, to whom shall we go? You have the words of eternal life."
   },
   {
     "study": 12,
@@ -211,8 +219,9 @@
     "scene": "Temple treasury · Feast of Booths",
     "motif": "lamp",
     "thread": "I am · 2 of 7",
+    "thread_note": "Jesus describes himself in seven 'I am' sayings in John. This is the second.",
     "verse_ref": "John 8:12",
-    "verse_text": "I am the light of the world. He who follows me will not walk in the darkness, but will have the light of life."
+    "verse_text": "I am the light of the world. Whoever follows me will not walk in darkness, but will have the light of life."
   },
   {
     "study": 13,
@@ -229,8 +238,9 @@
     "scene": "The temple, Jerusalem",
     "motif": "flame",
     "thread": "“Before Abraham … I AM”",
+    "thread_note": "Jesus uses God's own name from Exodus 3:14, 'I AM', for himself.",
     "verse_ref": "John 8:58",
-    "verse_text": "Most certainly, I tell you, before Abraham came into existence, I AM."
+    "verse_text": "Truly, truly, I say to you, before Abraham was, I am."
   },
   {
     "study": 14,
@@ -247,6 +257,7 @@
     "scene": "Jerusalem",
     "motif": "fold",
     "thread": "I am · 3 and 4 of 7",
+    "thread_note": "Jesus describes himself in seven 'I am' sayings in John. Here he gives the third and fourth: the gate for the sheep and the good shepherd.",
     "verse_ref": "John 10:11",
     "verse_text": "I am the good shepherd. The good shepherd lays down his life for the sheep."
   },
@@ -265,8 +276,9 @@
     "scene": "Near Bethany · four days after",
     "motif": "sunrise",
     "thread": "I am · 5 of 7",
+    "thread_note": "Jesus describes himself in seven 'I am' sayings in John. This is the fifth.",
     "verse_ref": "John 11:25",
-    "verse_text": "I am the resurrection and the life. He who believes in me will still live, even if he dies."
+    "verse_text": "I am the resurrection and the life. Whoever believes in me, though he die, yet shall he live."
   },
   {
     "study": 16,
@@ -283,6 +295,7 @@
     "scene": "Bethany · at the tomb",
     "motif": "tear",
     "thread": "Sign · 7 of 7",
+    "thread_note": "This is the last of the seven signs John records before Jesus goes to the cross.",
     "verse_ref": "John 11:35",
     "verse_text": "Jesus wept."
   },
@@ -301,8 +314,9 @@
     "scene": "Upper room · before the Passover",
     "motif": "basin",
     "thread": "Book of Glory begins",
+    "thread_note": "John's Gospel turns here from Jesus' public signs to his last night with his friends and the cross.",
     "verse_ref": "John 13:15",
-    "verse_text": "For I have given you an example, that you should also do as I have done to you."
+    "verse_text": "For I have given you an example, that you also should do just as I have done to you."
   },
   {
     "study": 18,
@@ -320,7 +334,7 @@
     "light": "night",
     "motif": "hands",
     "verse_ref": "John 13:35",
-    "verse_text": "By this everyone will know that you are my disciples, if you have love for one another."
+    "verse_text": "By this all people will know that you are my disciples, if you have love for one another."
   },
   {
     "study": 19,
@@ -337,8 +351,9 @@
     "scene": "Upper room",
     "motif": "door",
     "thread": "I am · 6 of 7",
+    "thread_note": "Jesus describes himself in seven 'I am' sayings in John. This is the sixth.",
     "verse_ref": "John 14:6",
-    "verse_text": "I am the way, the truth, and the life. No one comes to the Father, except through me."
+    "verse_text": "I am the way, and the truth, and the life. No one comes to the Father except through me."
   },
   {
     "study": 20,
@@ -355,8 +370,9 @@
     "scene": "“Arise, let’s go from here”",
     "motif": "vine",
     "thread": "I am · 7 of 7",
+    "thread_note": "Jesus describes himself in seven 'I am' sayings in John. This is the seventh and last.",
     "verse_ref": "John 15:5",
-    "verse_text": "I am the vine. You are the branches. He who remains in me and I in him bears much fruit, for apart from me you can do nothing."
+    "verse_text": "I am the vine; you are the branches. Whoever abides in me and I in him, he it is that bears much fruit, for apart from me you can do nothing."
   },
   {
     "study": 21,
@@ -373,7 +389,7 @@
     "scene": "The last evening",
     "motif": "storm",
     "verse_ref": "John 15:18",
-    "verse_text": "If the world hates you, you know that it has hated me before it hated you."
+    "verse_text": "If the world hates you, know that it has hated me before it hated you."
   },
   {
     "study": 22,
@@ -390,7 +406,7 @@
     "scene": "The last evening",
     "motif": "wind",
     "verse_ref": "John 16:13",
-    "verse_text": "When he, the Spirit of truth, has come, he will guide you into all truth."
+    "verse_text": "When the Spirit of truth comes, he will guide you into all the truth…"
   },
   {
     "study": 23,
@@ -407,7 +423,7 @@
     "scene": "Eyes lifted to heaven",
     "motif": "people",
     "verse_ref": "John 17:21",
-    "verse_text": "That they may all be one; even as you, Father, are in me, and I in you, that they also may be one in us."
+    "verse_text": "…that they may all be one, just as you, Father, are in me, and I in you, that they also may be in us…"
   },
   {
     "study": 24,
@@ -424,8 +440,9 @@
     "scene": "Golgotha · Passover preparation",
     "motif": "cross",
     "thread": "Echo · Day 2, the Lamb",
+    "thread_note": "This echoes Day 2, when John the Baptist first called Jesus the Lamb of God who takes away sin.",
     "verse_ref": "John 19:30",
-    "verse_text": "He said, “It is finished.” He bowed his head, and gave up his spirit."
+    "verse_text": "…he said, “It is finished,” and he bowed his head and gave up his spirit."
   },
   {
     "study": 25,
@@ -443,7 +460,8 @@
     "light": "dawn",
     "motif": "fish",
     "thread": "Echo · the fire of John 18:18",
+    "thread_note": "Peter denied Jesus three times beside a charcoal fire in John 18:18. Here Jesus meets him by another charcoal fire and restores him three times.",
     "verse_ref": "John 21:17",
-    "verse_text": "Lord, you know everything. You know that I have affection for you."
+    "verse_text": "Lord, you know everything; you know that I love you."
   }
 ]

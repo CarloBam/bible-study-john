@@ -45,7 +45,7 @@ class SettingsScreen extends StatefulWidget {
       'Passages open on ESV.org in an in-app reading window.';
 
   static const String versesNote =
-      'Daily verses are from the World English Bible (public domain).';
+      'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.';
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -181,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete my account and data'),
         content: const Text(
-          'This sends a request to permanently delete your account, consent record, and study progress within 30 days. Your access will be disabled right away, reminders will be cancelled, and you will be signed out.',
+          'This permanently deletes your progress and your sign-in. You can rejoin later with an invite code.',
         ),
         actions: [
           TextButton(
@@ -205,17 +205,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    final ok = await widget.authConsentController.requestAccountDeletion();
+    await _runAccountDeletion();
+  }
+
+  Future<void> _runAccountDeletion() async {
+    final ok = await widget.authConsentController.deleteAccount();
     if (!mounted || ok) {
       return;
     }
 
     final message =
         widget.authConsentController.errorMessage ??
-        'Could not submit your deletion request. Please try again.';
+        'Could not delete your account right now. Please try again.';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: _runAccountDeletion,
+          ),
+        ),
+      );
   }
 
   Future<void> _showReminderHelp() async {

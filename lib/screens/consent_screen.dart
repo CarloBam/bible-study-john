@@ -62,6 +62,24 @@ class _ConsentScreenState extends State<ConsentScreen> {
                     style: theme.textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 10),
+                  if (controller.accountDeletedNotice != null) ...[
+                    Container(
+                      key: const Key('account_deleted_notice'),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: palette.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: palette.primary, width: 1.5),
+                      ),
+                      child: Text(
+                        controller.accountDeletedNotice!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: palette.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (isPolicyUpdate) ...[
                     Container(
                       key: const Key('policy_updated_banner'),
@@ -243,16 +261,22 @@ class _ConsentScreenState extends State<ConsentScreen> {
                                     'Delete my account and data',
                                   ),
                                   content: const Text(
-                                    'This sends a request to permanently delete your account and personal records within 30 days. Your access will be disabled right away and you will be signed out.',
+                                    'This permanently deletes your progress and your sign-in. You can rejoin later with an invite code.',
                                   ),
                                   actions: [
                                     TextButton(
+                                      key: const Key(
+                                        'cancel_delete_account_button',
+                                      ),
                                       onPressed: () =>
                                           Navigator.of(dialogContext)
                                               .pop(false),
                                       child: const Text('Cancel'),
                                     ),
                                     FilledButton(
+                                      key: const Key(
+                                        'confirm_delete_account_button',
+                                      ),
                                       style: FilledButton.styleFrom(
                                         backgroundColor: palette.error,
                                         foregroundColor: palette.onError,
@@ -264,8 +288,25 @@ class _ConsentScreenState extends State<ConsentScreen> {
                                   ],
                                 ),
                               );
-                              if (confirmed == true) {
-                                await controller.requestAccountDeletion();
+                              if (confirmed != true || !context.mounted) {
+                                return;
+                              }
+                              final ok = await controller.deleteAccount();
+                              if (!ok && context.mounted) {
+                                final msg =
+                                    controller.errorMessage ??
+                                    'Could not delete your account right now. Please try again.';
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(msg),
+                                      action: SnackBarAction(
+                                        label: 'Retry',
+                                        onPressed: controller.deleteAccount,
+                                      ),
+                                    ),
+                                  );
                               }
                             },
                       style: OutlinedButton.styleFrom(

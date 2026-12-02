@@ -1063,7 +1063,14 @@ async function run() {
     assert.equal((await fsDelete('feedback/fb-m5-1', userA.token)).status, 403);
   });
 
-  await test('stale consent blocks counter read/write while preserving owner deletion and freeze', async () => {
+  await test('stale consent blocks counter read/write while allowing immediate owner deletion only', async () => {
+    // Seed a legacy deletions/{uid} doc for userA to verify it does not lock them out
+    // and can be cleaned up by the owner.
+    await adminSet(`deletions/${userA.uid}`, {
+      status: { stringValue: 'pending' },
+      requestedAt: { timestampValue: iso(now) },
+    });
+
     // Bump policyVersion -> 2.0 so userA and userC have stale consent.
     await adminSet('config/policy', {
       policyVersion: { stringValue: '2.0' },
@@ -1089,19 +1096,84 @@ async function run() {
       403,
     );
 
-    // Owner deletion STILL succeeds with stale consent.
-    const delRes = await fsCommit([writeDeletion(userA.uid)], userA.token);
-    assert.equal(delRes.status, 200, delRes.text);
-    assert.equal((await fsGet(`deletions/${userA.uid}`, userA.token)).status, 200);
-    assert.equal((await fsGet(`deletions/${userA.uid}`, userB.token)).status, 403);
+    // Client creation of deletions/{uid} is now denied; deletions are immediate.
+    assert.equal(
+      (await fsCommit([writeDeletion(userC.uid)], userC.token)).status,
+      403,
+    );
 
-    // Deletion lock freezes consent re-acceptance and counter access.
+    // Legacy deletions/{uid} does NOT block userA from re-accepting consent.
     assert.equal(
       (await fsCommit([writeConsent(userA.uid, '2.0', true)], userA.token))
         .status,
-      403,
+      200,
     );
-    assert.equal((await fsDelete(`deletions/${userA.uid}`, userA.token)).status, 403);
+
+    // Other users, anonymous users, and unauthenticated callers CANNOT delete userA's docs.
+    for (const [label, token] of [
+      ['other Google user', userB.token],
+      ['anonymous user', anon.token],
+      ['unauthenticated', null],
+    ]) {
+      for (const path of [
+        `members/${userA.uid}`,
+        `users/${userA.uid}`,
+        `deletions/${userA.uid}`,
+      ]) {
+        assert.equal(
+          (await fsDelete(path, token)).status,
+          403,
+          `Expected 403 when ${label} deletes ${path}`,
+        );
+      }
+    }
+
+    // Owner CANNOT delete shared/operator docs (groups, invites, config, daily, feedback).
+    for (const path of [
+      'groups/pilot-1',
+      'invites/valid-secret-1',
+      'config/policy',
+      `groups/pilot-1/daily/${todayKey}`,
+    ]) {
+      assert.equal(
+        (await fsDelete(path, userA.token)).status,
+        403,
+        `Owner must not be able to delete ${path}`,
+      );
+    }
+
+    // Owner (userC, still with STALE consent) CAN delete their own members/{uid}, users/{uid},
+    // and any legacy deletions/{uid} in a single batch.
+    await adminSet(`deletions/${userC.uid}`, {
+      status: { stringValue: 'pending' },
+      requestedAt: { timestampValue: iso(now) },
+    });
+    const batchDeleteC = await fsCommit(
+      [
+        { delete: docName(`members/${userC.uid}`) },
+        { delete: docName(`users/${userC.uid}`) },
+        { delete: docName(`deletions/${userC.uid}`) },
+      ],
+      userC.token,
+    );
+    assert.equal(batchDeleteC.status, 200, batchDeleteC.text);
+    assert.equal((await adminGet(`members/${userC.uid}`)).status, 404);
+    assert.equal((await adminGet(`users/${userC.uid}`)).status, 404);
+    assert.equal((await adminGet(`deletions/${userC.uid}`)).status, 404);
+
+    // Owner (userA) can also delete their own docs.
+    const batchDeleteA = await fsCommit(
+      [
+        { delete: docName(`members/${userA.uid}`) },
+        { delete: docName(`users/${userA.uid}`) },
+        { delete: docName(`deletions/${userA.uid}`) },
+      ],
+      userA.token,
+    );
+    assert.equal(batchDeleteA.status, 200, batchDeleteA.text);
+    assert.equal((await adminGet(`members/${userA.uid}`)).status, 404);
+    assert.equal((await adminGet(`users/${userA.uid}`)).status, 404);
+    assert.equal((await adminGet(`deletions/${userA.uid}`)).status, 404);
   });
 
   console.log(`\nAll ${passed} M5 emulator rules & flow tests passed!`);

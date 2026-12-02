@@ -17,6 +17,7 @@ class Study {
     this.light,
     this.motif,
     this.thread,
+    this.threadNote,
     this.verseRef,
     this.verseText,
   });
@@ -44,6 +45,7 @@ class Study {
       light: StudyLight.fromKey(json['light'] as String?),
       motif: _optionalString(json['motif']),
       thread: _optionalString(json['thread']),
+      threadNote: _optionalString(json['thread_note']),
       verseRef: _optionalString(json['verse_ref']),
       verseText: _optionalString(json['verse_text']),
     );
@@ -80,10 +82,13 @@ class Study {
   /// Optional thread badge, such as "I am · 1 of 7".
   final String? thread;
 
+  /// Optional plain-language explanation shown when the reader taps [thread].
+  final String? threadNote;
+
   /// Reference for the "Carry this verse" card, such as "John 3:16".
   final String? verseRef;
 
-  /// Verse text from the World English Bible (public domain).
+  /// Verse text from the English Standard Version (ESV).
   final String? verseText;
 }
 

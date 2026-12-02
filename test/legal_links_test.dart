@@ -128,8 +128,11 @@ void main() {
         final privacy = File('hosting/public/privacy.html').readAsStringSync();
         expect(privacy, contains('Bible Study: John'));
         expect(privacy, isNot(contains('John: 25 Days')));
+        expect(privacy, isNot(contains('Carlo')));
+        expect(privacy, isNot(contains('—')));
+        expect(privacy, isNot(contains('&mdash;')));
         expect(privacy, contains('1 December 2026'));
-        expect(privacy, contains('Carlo Bam'));
+        expect(privacy, contains('the app administrator'));
         expect(privacy, contains(publicSupportEmail));
         expect(
           privacy,
@@ -155,6 +158,7 @@ void main() {
         expect(privacy, contains('Your rights'));
         expect(privacy, contains('POPIA'));
         expect(privacy, contains('inforegulator.org.za'));
+        expect(privacy, contains('immediately'));
         expect(privacy, contains('within 30 days'));
         expect(privacy, contains('No Analytics in this version'));
         expect(privacy, contains('No ads'));
@@ -162,8 +166,11 @@ void main() {
         final terms = File('hosting/public/terms.html').readAsStringSync();
         expect(terms, contains('Bible Study: John'));
         expect(terms, isNot(contains('John: 25 Days')));
+        expect(terms, isNot(contains('Carlo')));
+        expect(terms, isNot(contains('—')));
+        expect(terms, isNot(contains('&mdash;')));
         expect(terms, contains('2 December 2026'));
-        expect(terms, contains('Carlo Bam'));
+        expect(terms, contains('the app administrator'));
         expect(terms, contains(publicSupportEmail));
         expect(
           terms,
@@ -185,12 +192,26 @@ void main() {
             .readAsStringSync();
         expect(deletePage, contains('Bible Study: John'));
         expect(deletePage, isNot(contains('John: 25 Days')));
+        expect(deletePage, isNot(contains('Carlo')));
+        expect(deletePage, isNot(contains('—')));
+        expect(deletePage, isNot(contains('&mdash;')));
         expect(deletePage, contains('Delete my Bible Study: John account'));
-        expect(deletePage, contains('Carlo Bam'));
+        expect(deletePage, contains('the app administrator'));
         expect(deletePage, contains(publicSupportEmail));
+        expect(deletePage, contains('immediately'));
         expect(deletePage, contains('within 30 days'));
         expect(deletePage, contains('Delete my account and data'));
         expect(deletePage, contains('No Analytics in this version'));
+
+        for (final otherPath in [
+          'hosting/public/index.html',
+          'hosting/public/404.html',
+        ]) {
+          final text = File(otherPath).readAsStringSync();
+          expect(text, isNot(contains('Carlo')), reason: otherPath);
+          expect(text, isNot(contains('—')), reason: otherPath);
+          expect(text, isNot(contains('&mdash;')), reason: otherPath);
+        }
       },
     );
   });
@@ -203,7 +224,7 @@ void main() {
     });
 
     testWidgets(
-      'Settings and DeletionStatus open hosted Privacy, Terms, and Delete Account URLs when online, and fall back offline',
+      'Settings opens hosted Privacy, Terms, and Delete Account URLs when online, falls back offline, and immediately deletes account',
       (WidgetTester tester) async {
         const account = AuthUser(
           uid: 'uid-m7',
@@ -228,11 +249,14 @@ void main() {
           uid: 'uid-m7',
           clock: clock,
         );
+        final connectivity = FakeConnectivityMonitor();
         final progress = StudyProgressController(
           repository: membershipRepo,
           clock: clock,
+          connectivityMonitor: connectivity,
           scheduleMidnightTimer: false,
         );
+        addTearDown(connectivity.dispose);
         addTearDown(settings.dispose);
         addTearDown(progress.dispose);
         addTearDown(membershipRepo.dispose);
@@ -331,7 +355,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        // Submit deletion -> receipt screen also links to hosted /delete-account when online.
+        // Submit deletion -> immediately deletes Firestore docs + Auth user and returns to sign-in flow.
         isOnline = true;
         final deleteBtn = find.byKey(
           const Key('settings_delete_account_button'),
@@ -344,23 +368,22 @@ void main() {
         await tester.ensureVisible(deleteBtn);
         await tester.tap(deleteBtn);
         await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'This permanently deletes your progress and your sign-in. '
+            'You can rejoin later with an invite code.',
+          ),
+          findsOneWidget,
+        );
         await tester.tap(
           find.byKey(const Key('confirm_delete_account_button')),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Deletion request received'), findsOneWidget);
-        await tester.ensureVisible(
-          find.byKey(const Key('deletion_status_web_link_button')),
-        );
-        await tester.tap(
-          find.byKey(const Key('deletion_status_web_link_button')),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          launchedUris.last,
-          Uri.parse('https://bible-study-john.web.app/delete-account'),
-        );
+        expect(consentRepo.deletedUids, ['uid-m7']);
+        expect(authService.deleteCalls, 1);
+        expect(find.text('Before you sign in'), findsOneWidget);
+        expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
       },
     );
   });

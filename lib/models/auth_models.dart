@@ -57,12 +57,30 @@ final class SignInFailure extends SignInOutcome {
   final String message;
 }
 
-/// High-level launch gate state enforcing Consent -> Google sign-in -> Today
-/// and freezing access when a deletion request is pending.
+/// Result of re-authenticating the signed-in Google user before a sensitive
+/// operation such as immediate account deletion.
+sealed class ReauthOutcome {
+  const ReauthOutcome();
+}
+
+final class ReauthSuccess extends ReauthOutcome {
+  const ReauthSuccess();
+}
+
+final class ReauthCancelled extends ReauthOutcome {
+  const ReauthCancelled();
+}
+
+final class ReauthFailure extends ReauthOutcome {
+  const ReauthFailure(this.message);
+
+  final String message;
+}
+
+/// High-level launch gate state enforcing Consent -> Google sign-in -> Today.
 enum AuthGateStatus {
   loading,
   policyLoadError,
-  deletionPending,
   needsConsent,
   needsSignIn,
   ready,
