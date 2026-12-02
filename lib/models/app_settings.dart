@@ -167,8 +167,8 @@ enum AppColorTheme {
   ),
   blush(
     storageKey: 'blush',
-    label: 'Blush',
-    description: 'Soft rose petal accents',
+    label: 'Blush & Butter',
+    description: 'Rose with warm butter and sage',
   ),
   lavender(
     storageKey: 'lavender',
@@ -176,7 +176,11 @@ enum AppColorTheme {
     description: 'Gentle wisteria & plum',
   ),
   sage(storageKey: 'sage', label: 'Sage', description: 'Calm botanical green'),
-  sky(storageKey: 'sky', label: 'Sky', description: 'Quiet morning blue');
+  sky(
+    storageKey: 'sky',
+    label: 'Galilee Morning',
+    description: 'Lake blue with soft coral and sand',
+  );
 
   const AppColorTheme({
     required this.storageKey,

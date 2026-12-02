@@ -551,7 +551,7 @@ class _StatsCard extends StatelessWidget {
         if (streak.graceUsedThisWeek) ...[
           const SizedBox(height: 8),
           Text(
-            'Grace day used this week (1 missed day bridged).',
+            'Grace covered a missed day. Your streak is still going.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.secondaryInk,

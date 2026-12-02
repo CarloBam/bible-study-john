@@ -164,6 +164,11 @@ void main() {
       await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
       await tester.pumpAndSettle();
+      // Close the calm finish screen.
+      expect(find.byKey(const Key('finish_title')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
+      await tester.tap(find.byKey(const Key('finish_done_button')));
+      await tester.pumpAndSettle();
 
       expect(find.text('Day 2 of 25'), findsOneWidget);
       expect(find.bySemanticsLabel('Streak: 1 day'), findsOneWidget);
@@ -280,6 +285,11 @@ void main() {
       await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
       await tester.pumpAndSettle();
+      // Close the calm finish screen.
+      expect(find.byKey(const Key('finish_title')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
+      await tester.tap(find.byKey(const Key('finish_done_button')));
+      await tester.pumpAndSettle();
 
       expect(
         find.bySemanticsLabel('1 person from your group studied today'),
@@ -295,6 +305,11 @@ void main() {
       await _revealAllGuidedStudySteps(tester);
       await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
+      await tester.pumpAndSettle();
+      // Close the calm finish screen.
+      expect(find.byKey(const Key('finish_title')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
+      await tester.tap(find.byKey(const Key('finish_done_button')));
       await tester.pumpAndSettle();
 
       expect(
@@ -406,6 +421,11 @@ void main() {
         find.text("Saved on this phone. It will sync when you're back online."),
         findsOneWidget,
       );
+      // Close the calm finish screen.
+      expect(find.byKey(const Key('finish_title')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
+      await tester.tap(find.byKey(const Key('finish_done_button')));
+      await tester.pumpAndSettle();
       expect(find.text('Day 3 of 25'), findsOneWidget);
       expect(
         find.bySemanticsLabel('2 of 25 studies completed'),

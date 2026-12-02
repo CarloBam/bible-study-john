@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/lesson_header.dart';
 import '../widgets/passage_reader.dart';
 import 'feedback_screen.dart';
+import 'study_finish_screen.dart';
 
 /// Displays a single Gospel of John study in the required order:
 /// Pray, Read, Intro, What does it say?, What does it mean?, So what? (both
@@ -22,6 +23,7 @@ class StudyScreen extends StatefulWidget {
     required this.progressController,
     required this.passageReaderAdapter,
     required this.feedbackRepository,
+    this.nextStudy,
   });
 
   /// Total steps in a guided unfinished study:
@@ -33,6 +35,9 @@ class StudyScreen extends StatefulWidget {
   final StudyProgressController progressController;
   final PassageReaderAdapter passageReaderAdapter;
   final FeedbackRepository feedbackRepository;
+
+  /// The following lesson, shown on the finish screen as "Up next".
+  final Study? nextStudy;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -130,25 +135,17 @@ class _StudyScreenState extends State<StudyScreen> {
     final messenger = ScaffoldMessenger.of(context);
     switch (result) {
       case MarkStudyDoneResult.completed:
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text('Day ${widget.study.study} marked as done.'),
-            ),
-          );
-        Navigator.of(context).pop();
       case MarkStudyDoneResult.savedOffline:
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                "Saved on this phone. It will sync when you're back online.",
-              ),
+        messenger.hideCurrentSnackBar();
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => StudyFinishScreen(
+              study: widget.study,
+              nextStudy: widget.nextStudy,
+              savedOffline: result == MarkStudyDoneResult.savedOffline,
             ),
-          );
-        Navigator.of(context).pop();
+          ),
+        );
       case MarkStudyDoneResult.alreadyCompleted:
         messenger
           ..hideCurrentSnackBar()
@@ -387,6 +384,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
                   // Carry this verse, shown with the final step
                   if (visibleSteps >= StudyScreen.totalGuidedSteps &&
+                      !canMarkDone &&
                       widget.study.verseText != null &&
                       widget.study.verseRef != null) ...[
                     const SizedBox(height: 16),

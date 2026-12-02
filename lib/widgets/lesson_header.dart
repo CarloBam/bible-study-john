@@ -24,57 +24,57 @@ Color studyPartColor(BuildContext context, StudyPart part) {
 IconData studyMotifIcon(String? motif) {
   switch (motif) {
     case 'dawn_light':
-      return Icons.wb_twilight;
+      return Icons.wb_twilight_rounded;
     case 'water':
-      return Icons.water;
+      return Icons.water_rounded;
     case 'path':
-      return Icons.directions_walk;
+      return Icons.directions_walk_rounded;
     case 'wine':
-      return Icons.wine_bar_outlined;
+      return Icons.wine_bar_rounded;
     case 'moon':
-      return Icons.bedtime_outlined;
+      return Icons.bedtime_rounded;
     case 'light':
-      return Icons.light_mode_outlined;
+      return Icons.light_mode_rounded;
     case 'well':
-      return Icons.water_drop_outlined;
+      return Icons.water_drop_rounded;
     case 'harvest':
-      return Icons.grass;
+      return Icons.grass_rounded;
     case 'pool':
-      return Icons.waves;
+      return Icons.waves_rounded;
     case 'bread':
-      return Icons.bakery_dining_outlined;
+      return Icons.bakery_dining_rounded;
     case 'paths':
-      return Icons.alt_route;
+      return Icons.alt_route_rounded;
     case 'lamp':
-      return Icons.flare;
+      return Icons.flare_rounded;
     case 'flame':
-      return Icons.local_fire_department_outlined;
+      return Icons.local_fire_department_rounded;
     case 'fold':
-      return Icons.fence;
+      return Icons.fence_rounded;
     case 'sunrise':
-      return Icons.wb_sunny_outlined;
+      return Icons.wb_sunny_rounded;
     case 'tear':
-      return Icons.opacity;
+      return Icons.opacity_rounded;
     case 'basin':
-      return Icons.wash_outlined;
+      return Icons.wash_rounded;
     case 'hands':
-      return Icons.handshake_outlined;
+      return Icons.handshake_rounded;
     case 'door':
-      return Icons.door_front_door_outlined;
+      return Icons.door_front_door_rounded;
     case 'vine':
-      return Icons.eco_outlined;
+      return Icons.eco_rounded;
     case 'storm':
-      return Icons.thunderstorm_outlined;
+      return Icons.thunderstorm_rounded;
     case 'wind':
-      return Icons.air;
+      return Icons.air_rounded;
     case 'people':
-      return Icons.groups_outlined;
+      return Icons.groups_rounded;
     case 'cross':
-      return Icons.church_outlined;
+      return Icons.church_rounded;
     case 'fish':
-      return Icons.set_meal_outlined;
+      return Icons.set_meal_rounded;
     default:
-      return Icons.auto_stories_outlined;
+      return Icons.auto_stories_rounded;
   }
 }
 
@@ -121,14 +121,15 @@ class LessonHeader extends StatelessWidget {
 
     switch (light) {
       case StudyLight.night:
-        return const _HeaderColours(
-          background: Color(0xFF1D2742),
-          title: Color(0xFFF7F2EA),
-          eyebrow: Color(0xFFF0C9D5),
-          secondary: Color(0xFFD3D8E4),
-          motif: Color(0xFFEBCB82),
-          chipBackground: Color(0xFF2E3A5C),
-          chipText: Color(0xFFE6E9F2),
+        // A soft twilight, not a dark night: readable and still pastel.
+        return _HeaderColours(
+          background: const Color(0xFFE6E4F7),
+          title: const Color(0xFF1F2328),
+          eyebrow: accent,
+          secondary: const Color(0xFF3E4266),
+          motif: const Color(0xFF4F4596),
+          chipBackground: const Color(0xFFD6D3F0),
+          chipText: const Color(0xFF2C2858),
         );
       case StudyLight.noon:
         return _HeaderColours(
@@ -208,11 +209,22 @@ class LessonHeader extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             ExcludeSemantics(
-              child: Icon(
-                studyMotifIcon(study.motif),
-                key: const Key('lesson_header_motif'),
-                size: 40,
-                color: colours.motif,
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hasBand
+                      ? const Color(0x8CFFFFFF)
+                      : colours.motif.withValues(alpha: 0.12),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  studyMotifIcon(study.motif),
+                  key: const Key('lesson_header_motif'),
+                  size: 34,
+                  color: colours.motif,
+                ),
               ),
             ),
           ],

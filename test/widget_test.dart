@@ -249,6 +249,11 @@ void main() {
       // Mark Day 2 done -> returns to Today, which advances to Day 3.
       await tester.tap(markDoneFinder);
       await tester.pumpAndSettle();
+      // Close the calm finish screen.
+      expect(find.byKey(const Key('finish_title')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
+      await tester.tap(find.byKey(const Key('finish_done_button')));
+      await tester.pumpAndSettle();
 
       expect(find.text('Day 3 of 25'), findsOneWidget);
       expect(find.text('Come and See'), findsOneWidget);
@@ -264,6 +269,11 @@ void main() {
       await tester.scrollUntilVisible(markDoneFinder, 300);
       await tester.pumpAndSettle();
       await tester.tap(markDoneFinder);
+      await tester.pumpAndSettle();
+      // Close the calm finish screen.
+      expect(find.byKey(const Key('finish_title')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
+      await tester.tap(find.byKey(const Key('finish_done_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('All caught up for today'), findsOneWidget);

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../config/preview_mode.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
@@ -25,7 +26,8 @@ class ProgressScreen extends StatelessWidget {
     final status = progressController.statusForStudy(study.study);
     final messenger = ScaffoldMessenger.of(context);
 
-    if (status == StudyTileStatus.done ||
+    if (previewAllLessons ||
+        status == StudyTileStatus.done ||
         progressController.canMarkDone(study.study)) {
       onOpenStudy(study);
       return;
@@ -92,11 +94,17 @@ class ProgressScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (previewAllLessons) ...[
+                const _PreviewBanner(),
+                const SizedBox(height: 14),
+              ],
               _GridCard(
                 studies: studies,
                 progressController: progressController,
                 onTap: (study) => _handleTileTap(context, study),
               ),
+              const SizedBox(height: 14),
+              _RhythmCard(progressController: progressController),
               const SizedBox(height: 14),
               _UpNextCard(
                 studies: studies,
@@ -506,5 +514,139 @@ class _ListRow extends StatelessWidget {
       return content;
     }
     return InkWell(onTap: onTap, child: content);
+  }
+}
+
+class _PreviewBanner extends StatelessWidget {
+  const _PreviewBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    return Container(
+      key: const Key('preview_all_lessons_banner'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        'Preview mode: every lesson opens for testing. Only today\'s study can be marked done.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: palette.onSecondaryContainer,
+        ),
+      ),
+    );
+  }
+}
+
+/// Current streak, best run, and a gentle word about grace. Grace is
+/// described, never counted.
+class _RhythmCard extends StatelessWidget {
+  const _RhythmCard({required this.progressController});
+
+  final StudyProgressController progressController;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    final streak = progressController.streak;
+    String days(int n) => n == 1 ? '1 day' : '$n days';
+
+    Widget pill({
+      required Key key,
+      required String value,
+      required String caption,
+      required Color background,
+      required Color foreground,
+    }) {
+      return Expanded(
+        child: Semantics(
+          container: true,
+          label: '$caption: $value',
+          excludeSemantics: true,
+          child: Container(
+            key: key,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  caption,
+                  style: theme.textTheme.bodySmall?.copyWith(color: foreground),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SoftCard(
+      key: const Key('progress_rhythm_card'),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const EyebrowLabel('Your rhythm'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              pill(
+                key: const Key('progress_current_streak'),
+                value: days(streak.currentStreak),
+                caption: 'current streak',
+                background: palette.primaryContainer,
+                foreground: palette.onPrimaryContainer,
+              ),
+              const SizedBox(width: 10),
+              pill(
+                key: const Key('progress_best_streak'),
+                value: days(streak.bestStreak),
+                caption: 'best run',
+                background: palette.secondaryContainer,
+                foreground: palette.onSecondaryContainer,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.favorite_rounded,
+                  size: 18,
+                  color: palette.primary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Grace is built in. A missed day here and there won\'t undo your streak. Just pick up where you left off.',
+                  key: const Key('progress_grace_note'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: palette.secondaryInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

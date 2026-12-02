@@ -1,0 +1,138 @@
+import 'dart:io';
+
+import 'package:bible_study/models/study.dart';
+import 'package:bible_study/screens/study_finish_screen.dart';
+import 'package:bible_study/theme/app_theme.dart';
+import 'package:bible_study/widgets/verse_share.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _FakeSharer extends VerseSharer {
+  Uint8List? image;
+  String? imageText;
+  String? textOnly;
+  bool failImage = false;
+
+  @override
+  Future<void> shareImage(Uint8List png, String text) async {
+    if (failImage) {
+      throw StateError('no share sheet');
+    }
+    image = png;
+    imageText = text;
+  }
+
+  @override
+  Future<void> shareText(String text) async {
+    textOnly = text;
+  }
+}
+
+List<Study> _studies() => StudyRepository.parseStudies(
+  File('assets/studies/john_studies.json').readAsStringSync(),
+);
+
+Widget _app(Widget home) => MaterialApp(theme: AppTheme.light(), home: home);
+
+void main() {
+  testWidgets('finish screen shows thanks, verse, up next, Share and Done', (
+    tester,
+  ) async {
+    final studies = _studies();
+    await tester.pumpWidget(
+      _app(StudyFinishScreen(study: studies[4], nextStudy: studies[5])),
+    );
+    expect(find.text('Day 5 done'), findsOneWidget);
+    expect(find.text('Thank you for making time today.'), findsOneWidget);
+    expect(find.byKey(const Key('carry_verse_card')), findsOneWidget);
+    expect(find.text('God Loved the World'), findsOneWidget);
+    expect(find.byKey(const Key('finish_share_button')), findsOneWidget);
+    expect(find.byKey(const Key('finish_done_button')), findsOneWidget);
+  });
+
+  testWidgets('offline finish says it is saved on this phone', (tester) async {
+    final studies = _studies();
+    await tester.pumpWidget(
+      _app(StudyFinishScreen(study: studies[0], savedOffline: true)),
+    );
+    expect(find.text(StudyFinishScreen.offlineMessage), findsOneWidget);
+    expect(find.byKey(const Key('finish_up_next')), findsNothing);
+  });
+
+  testWidgets('Share image renders a PNG and hands it to the share sheet', (
+    tester,
+  ) async {
+    final sharer = _FakeSharer();
+    final day25 = _studies()[24];
+    await tester.pumpWidget(
+      _app(StudyFinishScreen(study: day25, sharer: sharer)),
+    );
+    await tester.ensureVisible(find.byKey(const Key('finish_share_button')));
+    await tester.tap(find.byKey(const Key('finish_share_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('verse_share_card')), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('verse_share_image_button')));
+      for (var i = 0; i < 20 && sharer.image == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+
+    expect(sharer.image, isNotNull);
+    // PNG signature.
+    expect(sharer.image!.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+    expect(sharer.imageText, contains('John 21:17 (WEB)'));
+    expect(sharer.imageText, contains('Day 25'));
+  });
+
+  testWidgets('if the image cannot be shared, the text is shared instead', (
+    tester,
+  ) async {
+    final sharer = _FakeSharer()..failImage = true;
+    await tester.pumpWidget(
+      _app(VerseShareScreen(study: _studies()[9], sharer: sharer)),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('verse_share_image_button')));
+      for (var i = 0; i < 20 && sharer.textOnly == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(sharer.textOnly, contains('I am the bread of life'));
+  });
+
+  testWidgets('Copy text puts the verse on the clipboard', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    await tester.pumpWidget(_app(VerseShareScreen(study: _studies()[15])));
+    await tester.ensureVisible(find.byKey(const Key('verse_copy_text_button')));
+    await tester.tap(find.byKey(const Key('verse_copy_text_button')));
+    await tester.pumpAndSettle();
+    expect(copied, startsWith('Jesus wept.'));
+    expect(find.text('Verse copied.'), findsOneWidget);
+  });
+
+  testWidgets('every share card fits without overflow', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    for (final study in _studies()) {
+      await tester.pumpWidget(_app(VerseShareScreen(study: study)));
+      expect(tester.takeException(), isNull, reason: 'Day ${study.study}');
+    }
+  });
+}

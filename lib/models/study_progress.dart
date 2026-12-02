@@ -244,9 +244,13 @@ class StreakCalculation {
     required this.currentStreak,
     required this.graceUsedThisWeek,
     required this.completedToday,
+    this.bestStreak = 0,
   });
 
   final int currentStreak;
+
+  /// The longest run reached so far, including the current one.
+  final int bestStreak;
   final bool graceUsedThisWeek;
   final bool completedToday;
 }
@@ -284,12 +288,16 @@ StreakCalculation calculateCapeTownStreak({
   final dateSet = distinctDates.toSet();
 
   var streak = 0;
+  var best = 0;
   final graceUsedWeeks = <DateTime>{};
 
   var day = distinctDates.first;
   while (day.isBefore(effectiveToday)) {
     if (dateSet.contains(day)) {
       streak++;
+      if (streak > best) {
+        best = streak;
+      }
     } else if (streak > 0) {
       final weekStart = mondayOfWeek(day);
       if (!graceUsedWeeks.contains(weekStart)) {
@@ -305,12 +313,16 @@ StreakCalculation calculateCapeTownStreak({
   if (completedToday) {
     streak++;
   }
+  if (streak > best) {
+    best = streak;
+  }
 
   final currentWeekStart = mondayOfWeek(effectiveToday);
   return StreakCalculation(
     currentStreak: streak,
     graceUsedThisWeek: streak > 0 && graceUsedWeeks.contains(currentWeekStart),
     completedToday: completedToday,
+    bestStreak: best,
   );
 }
 

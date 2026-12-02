@@ -280,10 +280,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(helpRow);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('battery_guidance_notice')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('battery_guidance_notice')), findsOneWidget);
       expect(find.textContaining('Autostart'), findsOneWidget);
       expect(find.textContaining('No restrictions'), findsOneWidget);
       final openAppSettingsButton = find.byKey(

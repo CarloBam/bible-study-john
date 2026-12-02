@@ -93,6 +93,9 @@ class _HomeShellState extends State<HomeShell> {
           progressController: widget.progressController,
           passageReaderAdapter: widget.passageReaderAdapter,
           feedbackRepository: widget.feedbackRepository,
+          nextStudy: study.study < widget.studies.length
+              ? widget.studies[study.study]
+              : null,
         ),
       ),
     );
