@@ -8,6 +8,7 @@ import '../widgets/lesson_header.dart';
 import '../widgets/passage_reader.dart';
 import '../widgets/verse_share.dart';
 import 'feedback_screen.dart';
+import 'journey_complete_screen.dart';
 import 'study_finish_screen.dart';
 
 /// Displays a single Gospel of John study in the required order:
@@ -25,6 +26,7 @@ class StudyScreen extends StatefulWidget {
     required this.passageReaderAdapter,
     required this.feedbackRepository,
     this.nextStudy,
+    this.allStudies,
     this.verseSharer = const SystemVerseSharer(),
   });
 
@@ -40,6 +42,10 @@ class StudyScreen extends StatefulWidget {
 
   /// The following lesson, shown on the finish screen as "Up next".
   final Study? nextStudy;
+
+  /// Full ordered list of all 25 studies, passed to [JourneyCompleteScreen]
+  /// when the final day is completed.
+  final List<Study>? allStudies;
 
   final VerseSharer verseSharer;
 
@@ -141,13 +147,24 @@ class _StudyScreenState extends State<StudyScreen> {
       case MarkStudyDoneResult.completed:
       case MarkStudyDoneResult.savedOffline:
         messenger.hideCurrentSnackBar();
+        final savedOffline = result == MarkStudyDoneResult.savedOffline;
+        final isFinalDay =
+            widget.study.study == widget.progressController.totalStudies;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) => StudyFinishScreen(
-              study: widget.study,
-              nextStudy: widget.nextStudy,
-              savedOffline: result == MarkStudyDoneResult.savedOffline,
-            ),
+            builder: (_) => isFinalDay
+                ? JourneyCompleteScreen(
+                    studies: widget.allStudies ?? [widget.study],
+                    passageReaderAdapter: widget.passageReaderAdapter,
+                    savedOffline: savedOffline,
+                    sharer: widget.verseSharer,
+                  )
+                : StudyFinishScreen(
+                    study: widget.study,
+                    nextStudy: widget.nextStudy,
+                    savedOffline: savedOffline,
+                    sharer: widget.verseSharer,
+                  ),
           ),
         );
       case MarkStudyDoneResult.alreadyCompleted:
@@ -238,6 +255,19 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ],
                   const SizedBox(height: 20),
+
+                  // Optional bridge reading (e.g. John 20 before Day 25).
+                  if (widget.study.beforeReading != null) ...[
+                    BeforeReadingCard(
+                      key: const Key('study_before_reading_card'),
+                      title: widget.study.beforeReading!.title,
+                      text: widget.study.beforeReading!.text,
+                      passage: widget.study.beforeReading!.passage,
+                      adapter: widget.passageReaderAdapter,
+                      buttonKey: const Key('study_before_reading_button'),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // 1. Pray
                   KeyedSubtree(

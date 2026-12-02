@@ -13,11 +13,13 @@ class SoftCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.radius = 22,
+    this.color,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +58,9 @@ class SoftCard extends StatelessWidget {
               ],
       ),
       child: Material(
-        color: palette.cardSurface,
+        color: highContrast
+            ? palette.cardSurface
+            : (color ?? palette.cardSurface),
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),

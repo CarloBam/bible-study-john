@@ -340,7 +340,7 @@ class _ThreadBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final explanation = note;
-    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+    final labelStyle = theme.textTheme.labelLarge?.copyWith(
       color: foreground,
       fontWeight: FontWeight.w600,
     );

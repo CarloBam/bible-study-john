@@ -146,8 +146,8 @@
     "part": "signs",
     "scene": "Sychar · fields white for harvest",
     "motif": "harvest",
-    "verse_ref": "John 4:24",
-    "verse_text": "God is spirit, and those who worship him must worship in spirit and truth."
+    "verse_ref": "John 4:42",
+    "verse_text": "They said to the woman, “It is no longer because of what you said that we believe, for we have heard for ourselves, and we know that this is indeed the Savior of the world.”"
   },
   {
     "study": 9,
@@ -386,8 +386,8 @@
     "part": "glory",
     "scene": "The last evening",
     "motif": "storm",
-    "verse_ref": "John 15:18",
-    "verse_text": "If the world hates you, know that it has hated me before it hated you."
+    "verse_ref": "John 15:19",
+    "verse_text": "If you were of the world, the world would love you as its own; but because you are not of the world, but I chose you out of the world, therefore the world hates you."
   },
   {
     "study": 22,
@@ -420,8 +420,8 @@
     "part": "glory",
     "scene": "Eyes lifted to heaven",
     "motif": "people",
-    "verse_ref": "John 17:21",
-    "verse_text": "…that they may all be one, just as you, Father, are in me, and I in you, that they also may be in us…"
+    "verse_ref": "John 17:20",
+    "verse_text": "I do not ask for these only, but also for those who will believe in me through their word…"
   },
   {
     "study": 24,
@@ -459,6 +459,11 @@
     "motif": "fish",
     "thread": "Echo · the fire of John 18:18",
     "thread_note": "Peter denied Jesus three times beside a charcoal fire in John 18:18. Here Jesus meets him by another charcoal fire and restores him three times.",
+    "before_reading": {
+      "title": "Read first: John 20",
+      "text": "Between yesterday and today, Jesus rose from the dead. John 20 tells of the empty tomb, and of Thomas coming to believe.",
+      "passage": "John 20"
+    },
     "verse_ref": "John 21:17",
     "verse_text": "Lord, you know everything; you know that I love you."
   }

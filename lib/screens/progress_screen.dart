@@ -16,11 +16,13 @@ class ProgressScreen extends StatelessWidget {
     required this.studies,
     required this.progressController,
     required this.onOpenStudy,
+    this.onOpenJourneyComplete,
   });
 
   final List<Study> studies;
   final StudyProgressController progressController;
   final ValueChanged<Study> onOpenStudy;
+  final VoidCallback? onOpenJourneyComplete;
 
   void _handleTileTap(BuildContext context, Study study) {
     final status = progressController.statusForStudy(study.study);
@@ -103,6 +105,11 @@ class ProgressScreen extends StatelessWidget {
                 progressController: progressController,
                 onTap: (study) => _handleTileTap(context, study),
               ),
+              if (progressController.completedCount >=
+                  progressController.totalStudies) ...[
+                const SizedBox(height: 14),
+                _JourneyCompleteRowCard(onTap: onOpenJourneyComplete),
+              ],
               const SizedBox(height: 14),
               _RhythmCard(progressController: progressController),
               const SizedBox(height: 14),
@@ -514,6 +521,74 @@ class _ListRow extends StatelessWidget {
       return content;
     }
     return InkWell(onTap: onTap, child: content);
+  }
+}
+
+class _JourneyCompleteRowCard extends StatelessWidget {
+  const _JourneyCompleteRowCard({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    final doneStyle = TileStatusStyle.forStatus(context, StudyTileStatus.done);
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        key: const Key('progress_journey_complete_row'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: doneStyle.background,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 22,
+                      color: doneStyle.foreground,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Journey complete',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'See John 20:31 and all 25 verses',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.secondaryInk,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right, color: palette.secondaryInk),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

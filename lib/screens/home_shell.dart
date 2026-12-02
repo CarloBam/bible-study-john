@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
@@ -8,7 +9,10 @@ import '../models/study_progress.dart';
 import '../services/feedback_repository.dart';
 import '../services/legal_links.dart';
 import '../widgets/passage_reader.dart';
+import '../widgets/skeleton_placeholders.dart';
+import 'journey_complete_screen.dart';
 import 'progress_screen.dart';
+import 'purpose_welcome_screen.dart';
 import 'settings_screen.dart';
 import 'study_screen.dart';
 import 'today_screen.dart';
@@ -51,6 +55,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
+  bool? _welcomeSeen;
 
   static const _titles = ['Bible Study: John', 'Progress', 'Settings'];
 
@@ -58,6 +63,29 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     widget.openTodaySignal?.addListener(_handleOpenTodaySignal);
+    _loadWelcomeSeen();
+  }
+
+  Future<void> _loadWelcomeSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool(PurposeWelcomeScreen.seenPrefKey) ?? false;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _welcomeSeen = seen;
+    });
+  }
+
+  Future<void> _dismissWelcome() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(PurposeWelcomeScreen.seenPrefKey, true);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _welcomeSeen = true;
+    });
   }
 
   @override
@@ -96,6 +124,19 @@ class _HomeShellState extends State<HomeShell> {
           nextStudy: study.study < widget.studies.length
               ? widget.studies[study.study]
               : null,
+          allStudies: widget.studies,
+        ),
+      ),
+    );
+  }
+
+  void _openJourneyComplete() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => JourneyCompleteScreen(
+          studies: widget.studies,
+          passageReaderAdapter: widget.passageReaderAdapter,
         ),
       ),
     );
@@ -113,6 +154,16 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_welcomeSeen == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Bible Study: John')),
+        body: const SafeArea(child: TodayLoadingSkeleton()),
+      );
+    }
+    if (_welcomeSeen == false) {
+      return PurposeWelcomeScreen(onBegin: _dismissWelcome);
+    }
+
     return PopScope(
       canPop: _selectedIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -139,6 +190,7 @@ class _HomeShellState extends State<HomeShell> {
                 studies: widget.studies,
                 progressController: widget.progressController,
                 onOpenStudy: _openStudy,
+                onOpenJourneyComplete: _openJourneyComplete,
               ),
               SettingsScreen(
                 progressController: widget.progressController,

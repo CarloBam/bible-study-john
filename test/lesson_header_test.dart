@@ -169,6 +169,43 @@ void main() {
         expect(icon.size, labelText.style?.fontSize);
         expect(icon.color, labelText.style?.color);
 
+        // Verify thread badge text and icon follow Small / Medium / Large text size
+        // like body text, while keeping the chip at least 48dp tall.
+        for (final size in AppTextSize.values) {
+          await tester.pumpWidget(
+            _host(
+              LessonHeader(study: day2, totalStudies: 25),
+              appKey: ValueKey<String>('badge_scale_${size.name}'),
+              theme: AppTheme.light(textSize: size),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final scaledBadge = find.byKey(const Key('lesson_header_thread'));
+          final scaledText = tester.widget<Text>(find.text(day2.thread!));
+          final scaledIcon = tester.widget<Icon>(
+            find.descendant(
+              of: scaledBadge,
+              matching: find.byIcon(Icons.info_outline_rounded),
+            ),
+          );
+          expect(
+            scaledText.style?.fontSize,
+            size.bodyFontSize,
+            reason: '${size.name} badge text size',
+          );
+          expect(
+            scaledIcon.size,
+            size.bodyFontSize,
+            reason: '${size.name} badge icon size',
+          );
+          expect(
+            tester.getSize(scaledBadge).height,
+            greaterThanOrEqualTo(48),
+            reason: '${size.name} badge tap target height',
+          );
+        }
+
         // Thread badge without a note has no info icon and does not open a sheet.
         const unnoted = Study(
           study: 1,

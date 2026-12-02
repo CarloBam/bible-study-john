@@ -2,6 +2,27 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+/// Optional short bridge reading shown before Pray (such as John 20 on Day 25).
+class BeforeReading {
+  const BeforeReading({
+    required this.title,
+    required this.text,
+    required this.passage,
+  });
+
+  factory BeforeReading.fromJson(Map<String, dynamic> json) {
+    return BeforeReading(
+      title: json['title'] as String,
+      text: json['text'] as String,
+      passage: json['passage'] as String,
+    );
+  }
+
+  final String title;
+  final String text;
+  final String passage;
+}
+
 /// A single daily study loaded from `assets/studies/john_studies.json`.
 class Study {
   const Study({
@@ -20,6 +41,7 @@ class Study {
     this.threadNote,
     this.verseRef,
     this.verseText,
+    this.beforeReading,
   });
 
   factory Study.fromJson(Map<String, dynamic> json) {
@@ -29,6 +51,11 @@ class Study {
         'Each study must contain exactly two so_what questions.',
       );
     }
+
+    final rawBefore = json['before_reading'];
+    final beforeReading = rawBefore is Map<String, dynamic>
+        ? BeforeReading.fromJson(rawBefore)
+        : null;
 
     return Study(
       study: json['study'] as int,
@@ -48,6 +75,7 @@ class Study {
       threadNote: _optionalString(json['thread_note']),
       verseRef: _optionalString(json['verse_ref']),
       verseText: _optionalString(json['verse_text']),
+      beforeReading: beforeReading,
     );
   }
 
@@ -90,6 +118,9 @@ class Study {
 
   /// Verse text from the English Standard Version (ESV).
   final String? verseText;
+
+  /// Optional short bridge reading shown before Pray (e.g. John 20 on Day 25).
+  final BeforeReading? beforeReading;
 }
 
 /// The four movements of John's Gospel, kept internally for colour accents.

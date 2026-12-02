@@ -45,7 +45,7 @@ void main() {
   final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
   });
 
   LocalSettingsController makeSettingsController() {

@@ -37,7 +37,7 @@ void main() {
   final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
   });
 
   FakeAuthService makeSignedInAuth() {
@@ -359,6 +359,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       SharedPreferences.setMockInitialValues({
+        'welcome_purpose_seen': true,
         LocalSettingsController.textSizeKey: AppTextSize.large.storageKey,
         LocalSettingsController.textSizeSchemaVersionKey:
             LocalSettingsController.currentTextSizeSchemaVersion,

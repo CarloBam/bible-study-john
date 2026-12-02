@@ -137,7 +137,7 @@ void main() {
 
   group('Appearance persistence & Today greeting', () {
     setUp(() {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
     });
 
     test('defaults to System night mode, Classic theme, warmCream off, and persists across restarts', () async {
@@ -195,7 +195,7 @@ void main() {
     final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
     setUp(() {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
     });
 
     testWidgets(

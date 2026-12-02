@@ -298,3 +298,116 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
     );
   }
 }
+
+/// Optional short bridge-reading card (for example, John 20 on Day 25 and on
+/// the Journey Complete screen). Opens [passage] via [adapter] without
+/// incrementing the main study's ESV helper counter.
+class BeforeReadingCard extends StatefulWidget {
+  const BeforeReadingCard({
+    super.key,
+    required this.title,
+    required this.text,
+    required this.passage,
+    required this.adapter,
+    this.buttonKey,
+  });
+
+  final String title;
+  final String text;
+  final String passage;
+  final PassageReaderAdapter adapter;
+  final Key? buttonKey;
+
+  @override
+  State<BeforeReadingCard> createState() => _BeforeReadingCardState();
+}
+
+class _BeforeReadingCardState extends State<BeforeReadingCard> {
+  bool _opening = false;
+  bool _launchFailed = false;
+
+  Future<void> _handleOpen() async {
+    if (_opening) {
+      return;
+    }
+    setState(() {
+      _opening = true;
+      _launchFailed = false;
+    });
+    final opened = await widget.adapter.openPassage(widget.passage);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _opening = false;
+      _launchFailed = !opened;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    final readingStyle = AppTheme.readingStyle(context);
+
+    return Card(
+      color: palette.isDark
+          ? palette.surface
+          : palette.secondaryContainer.withValues(alpha: 0.45),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.auto_stories_outlined,
+                    size: 20,
+                    color: palette.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      widget.title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: palette.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(widget.text, style: readingStyle),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              key: widget.buttonKey,
+              onPressed: _opening ? null : _handleOpen,
+              icon: const Icon(Icons.open_in_new),
+              label: Text(
+                _opening
+                    ? 'Opening ESV.org…'
+                    : 'Read ${widget.passage} on ESV.org',
+              ),
+            ),
+            if (_launchFailed) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Could not open ESV.org. Check your browser or internet connection and try again.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
