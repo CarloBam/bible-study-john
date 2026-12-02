@@ -12,6 +12,13 @@ class Study {
     required this.whatDoesItSay,
     required this.whatDoesItMean,
     required this.soWhat,
+    this.part = StudyPart.signs,
+    this.scene,
+    this.light,
+    this.motif,
+    this.thread,
+    this.verseRef,
+    this.verseText,
   });
 
   factory Study.fromJson(Map<String, dynamic> json) {
@@ -32,7 +39,22 @@ class Study {
       soWhat: List<String>.unmodifiable(
         rawSoWhat.map((item) => item as String),
       ),
+      part: StudyPart.fromKey(json['part'] as String?),
+      scene: _optionalString(json['scene']),
+      light: StudyLight.fromKey(json['light'] as String?),
+      motif: _optionalString(json['motif']),
+      thread: _optionalString(json['thread']),
+      verseRef: _optionalString(json['verse_ref']),
+      verseText: _optionalString(json['verse_text']),
     );
+  }
+
+  static String? _optionalString(Object? value) {
+    if (value is! String) {
+      return null;
+    }
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   final int study;
@@ -42,6 +64,64 @@ class Study {
   final String whatDoesItSay;
   final String whatDoesItMean;
   final List<String> soWhat;
+
+  /// Which of John's four movements this passage sits in.
+  final StudyPart part;
+
+  /// One line of where and when, taken from the passage itself.
+  final String? scene;
+
+  /// Time of day John gives for the scene, when he gives one.
+  final StudyLight? light;
+
+  /// Key for the small motif icon shown in the lesson header.
+  final String? motif;
+
+  /// Optional thread badge, such as "I am · 1 of 7".
+  final String? thread;
+
+  /// Reference for the "Carry this verse" card, such as "John 3:16".
+  final String? verseRef;
+
+  /// Verse text from the World English Bible (public domain).
+  final String? verseText;
+}
+
+/// The four commonly recognised parts of John's Gospel.
+enum StudyPart {
+  prologue('Prologue'),
+  signs('Book of Signs'),
+  glory('Book of Glory'),
+  epilogue('Epilogue');
+
+  const StudyPart(this.label);
+
+  final String label;
+
+  static StudyPart fromKey(String? key) {
+    for (final part in values) {
+      if (part.name == key) {
+        return part;
+      }
+    }
+    return StudyPart.signs;
+  }
+}
+
+/// Time of day the passage itself mentions, used to tint the lesson header.
+enum StudyLight {
+  night,
+  noon,
+  dawn;
+
+  static StudyLight? fromKey(String? key) {
+    for (final light in values) {
+      if (light.name == key) {
+        return light;
+      }
+    }
+    return null;
+  }
 }
 
 /// Loads the 25 ordered Gospel of John studies from the bundled JSON asset.

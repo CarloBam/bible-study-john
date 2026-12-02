@@ -4,6 +4,7 @@ import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../services/feedback_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/lesson_header.dart';
 import '../widgets/passage_reader.dart';
 import 'feedback_screen.dart';
 
@@ -185,7 +186,6 @@ class _StudyScreenState extends State<StudyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
     final doneStyle = TileStatusStyle.forStatus(context, StudyTileStatus.done);
@@ -222,16 +222,9 @@ class _StudyScreenState extends State<StudyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Day ${widget.study.study} of ${widget.progressController.totalStudies}',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: palette.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.study.title,
-                    style: theme.textTheme.headlineMedium,
+                  LessonHeader(
+                    study: widget.study,
+                    totalStudies: widget.progressController.totalStudies,
                   ),
                   if (isCompleted) ...[
                     const SizedBox(height: 12),
@@ -389,6 +382,18 @@ class _StudyScreenState extends State<StudyScreen> {
                       key: const Key('study_continue_button'),
                       onPressed: _handleContinue,
                       child: const Text('Continue'),
+                    ),
+                  ],
+
+                  // Carry this verse, shown with the final step
+                  if (visibleSteps >= StudyScreen.totalGuidedSteps &&
+                      widget.study.verseText != null &&
+                      widget.study.verseRef != null) ...[
+                    const SizedBox(height: 16),
+                    _PacedSection(
+                      key: const ValueKey<String>('study_section_verse'),
+                      animate: animateSections,
+                      child: CarryVerseCard(study: widget.study),
                     ),
                   ],
 

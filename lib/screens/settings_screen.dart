@@ -44,6 +44,9 @@ class SettingsScreen extends StatefulWidget {
   static const String passagesNote =
       'Passages open on ESV.org in an in-app reading window.';
 
+  static const String versesNote =
+      'Daily verses are from the World English Bible (public domain).';
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -590,6 +593,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Text(
                 SettingsScreen.passagesNote,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.secondaryInk,
+                ),
+              ),
+              Text(
+                SettingsScreen.versesNote,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: palette.secondaryInk,

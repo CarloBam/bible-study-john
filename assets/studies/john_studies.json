@@ -9,7 +9,13 @@
     "so_what": [
       "What does this teach us about who Jesus is?",
       "If Jesus shows us what God is like, how should we respond to him?"
-    ]
+    ],
+    "part": "prologue",
+    "scene": "Before time · “In the beginning”",
+    "motif": "dawn_light",
+    "thread": "Light in the darkness",
+    "verse_ref": "John 1:14",
+    "verse_text": "The Word became flesh, and lived among us. We saw his glory, such glory as of the one and only Son of the Father, full of grace and truth."
   },
   {
     "study": 2,
@@ -21,7 +27,13 @@
     "so_what": [
       "What does this show us about why Jesus came?",
       "What should you do with your own sin?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Bethany beyond the Jordan · the next day",
+    "motif": "water",
+    "thread": "Echo · Day 24",
+    "verse_ref": "John 1:29",
+    "verse_text": "Behold, the Lamb of God, who takes away the sin of the world!"
   },
   {
     "study": 3,
@@ -33,7 +45,12 @@
     "so_what": [
       "What does this show about how people begin to believe?",
       "Who could you invite to learn about Jesus?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "By the Jordan · about the tenth hour",
+    "motif": "path",
+    "verse_ref": "John 1:39",
+    "verse_text": "He said to them, “Come, and see.” They came and saw where he was staying, and they stayed with him that day."
   },
   {
     "study": 4,
@@ -45,7 +62,13 @@
     "so_what": [
       "What does this show about Jesus’ power?",
       "Do you trust Jesus with small problems as well as big ones?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Cana in Galilee · a wedding",
+    "motif": "wine",
+    "thread": "Sign · 1 of 7",
+    "verse_ref": "John 2:11",
+    "verse_text": "This beginning of his signs Jesus did in Cana of Galilee, and revealed his glory; and his disciples believed in him."
   },
   {
     "study": 5,
@@ -57,7 +80,14 @@
     "so_what": [
       "What does this teach about entering God’s kingdom?",
       "Are you just trying to be good, or has God changed your heart?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Jerusalem · by night",
+    "light": "night",
+    "motif": "moon",
+    "thread": "Night now · light on Day 6",
+    "verse_ref": "John 3:3",
+    "verse_text": "Most certainly, I tell you, unless one is born anew, he can’t see God’s Kingdom."
   },
   {
     "study": 6,
@@ -69,7 +99,13 @@
     "so_what": [
       "What does this show about God’s love?",
       "Are you coming into the light or hiding?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Jerusalem · the same conversation",
+    "motif": "light",
+    "thread": "Light and darkness",
+    "verse_ref": "John 3:16",
+    "verse_text": "For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."
   },
   {
     "study": 7,
@@ -81,7 +117,14 @@
     "so_what": [
       "What does this show about Jesus?",
       "Where are you trying to find satisfaction?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Jacob’s well, Sychar · about noon",
+    "light": "noon",
+    "motif": "well",
+    "thread": "Echo · Day 5 came by night",
+    "verse_ref": "John 4:14",
+    "verse_text": "Whoever drinks of the water that I will give him will never thirst again."
   },
   {
     "study": 8,
@@ -93,7 +136,12 @@
     "so_what": [
       "What does this show about what God wants?",
       "Is your worship from the heart and based on truth?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Sychar · fields white for harvest",
+    "motif": "harvest",
+    "verse_ref": "John 4:24",
+    "verse_text": "God is spirit, and those who worship him must worship in spirit and truth."
   },
   {
     "study": 9,
@@ -105,7 +153,13 @@
     "so_what": [
       "What does this show about who Jesus is?",
       "How should you respond if Jesus is the judge?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Jerusalem · after a Sabbath healing",
+    "motif": "pool",
+    "thread": "Follows sign · 3 of 7",
+    "verse_ref": "John 5:24",
+    "verse_text": "He who hears my word and believes him who sent me has eternal life."
   },
   {
     "study": 10,
@@ -117,7 +171,13 @@
     "so_what": [
       "What does this show about what Jesus gives?",
       "Are you feeding your soul?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Capernaum synagogue · the next day",
+    "motif": "bread",
+    "thread": "I am · 1 of 7",
+    "verse_ref": "John 6:35",
+    "verse_text": "I am the bread of life. Whoever comes to me will not be hungry, and whoever believes in me will never be thirsty."
   },
   {
     "study": 11,
@@ -129,7 +189,12 @@
     "so_what": [
       "What does this show about true faith?",
       "Will you stay with Jesus even when it is hard?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Capernaum",
+    "motif": "paths",
+    "verse_ref": "John 6:68",
+    "verse_text": "Lord, to whom would we go? You have the words of eternal life."
   },
   {
     "study": 12,
@@ -141,7 +206,13 @@
     "so_what": [
       "What does this show about Jesus?",
       "Are you following his light?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Temple treasury · Feast of Booths",
+    "motif": "lamp",
+    "thread": "I am · 2 of 7",
+    "verse_ref": "John 8:12",
+    "verse_text": "I am the light of the world. He who follows me will not walk in the darkness, but will have the light of life."
   },
   {
     "study": 13,
@@ -153,7 +224,13 @@
     "so_what": [
       "What does this show about Jesus’ identity?",
       "If Jesus is truly God, how should you respond?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "The temple, Jerusalem",
+    "motif": "flame",
+    "thread": "“Before Abraham … I AM”",
+    "verse_ref": "John 8:58",
+    "verse_text": "Most certainly, I tell you, before Abraham came into existence, I AM."
   },
   {
     "study": 14,
@@ -165,7 +242,13 @@
     "so_what": [
       "What does this show about Jesus’ care?",
       "Are you listening to his voice?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Jerusalem",
+    "motif": "fold",
+    "thread": "I am · 3 and 4 of 7",
+    "verse_ref": "John 10:11",
+    "verse_text": "I am the good shepherd. The good shepherd lays down his life for the sheep."
   },
   {
     "study": 15,
@@ -177,7 +260,13 @@
     "so_what": [
       "What does this show about Jesus’ power?",
       "Do you trust him with your future?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Near Bethany · four days after",
+    "motif": "sunrise",
+    "thread": "I am · 5 of 7",
+    "verse_ref": "John 11:25",
+    "verse_text": "I am the resurrection and the life. He who believes in me will still live, even if he dies."
   },
   {
     "study": 16,
@@ -189,7 +278,13 @@
     "so_what": [
       "What does this show about bringing pain to Jesus?",
       "Do you bring your sadness to him?"
-    ]
+    ],
+    "part": "signs",
+    "scene": "Bethany · at the tomb",
+    "motif": "tear",
+    "thread": "Sign · 7 of 7",
+    "verse_ref": "John 11:35",
+    "verse_text": "Jesus wept."
   },
   {
     "study": 17,
@@ -201,7 +296,13 @@
     "so_what": [
       "What does this show about Jesus?",
       "How can you serve others?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "Upper room · before the Passover",
+    "motif": "basin",
+    "thread": "Book of Glory begins",
+    "verse_ref": "John 13:15",
+    "verse_text": "For I have given you an example, that you should also do as I have done to you."
   },
   {
     "study": 18,
@@ -213,7 +314,13 @@
     "so_what": [
       "What does this show about being Jesus’ disciple?",
       "Does your love show that you follow him?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "Upper room · “it was night”",
+    "light": "night",
+    "motif": "hands",
+    "verse_ref": "John 13:35",
+    "verse_text": "By this everyone will know that you are my disciples, if you have love for one another."
   },
   {
     "study": 19,
@@ -225,7 +332,13 @@
     "so_what": [
       "What does this show about salvation?",
       "What are you trusting to get you to God?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "Upper room",
+    "motif": "door",
+    "thread": "I am · 6 of 7",
+    "verse_ref": "John 14:6",
+    "verse_text": "I am the way, the truth, and the life. No one comes to the Father, except through me."
   },
   {
     "study": 20,
@@ -237,7 +350,13 @@
     "so_what": [
       "What does this show about depending on him?",
       "Are you staying close to Jesus?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "“Arise, let’s go from here”",
+    "motif": "vine",
+    "thread": "I am · 7 of 7",
+    "verse_ref": "John 15:5",
+    "verse_text": "I am the vine. You are the branches. He who remains in me and I in him bears much fruit, for apart from me you can do nothing."
   },
   {
     "study": 21,
@@ -249,7 +368,12 @@
     "so_what": [
       "What does this teach about following him?",
       "Are you ready to stand for him?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "The last evening",
+    "motif": "storm",
+    "verse_ref": "John 15:18",
+    "verse_text": "If the world hates you, you know that it has hated me before it hated you."
   },
   {
     "study": 22,
@@ -261,7 +385,12 @@
     "so_what": [
       "What does this show about how people believe?",
       "Are you trusting the Spirit to work?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "The last evening",
+    "motif": "wind",
+    "verse_ref": "John 16:13",
+    "verse_text": "When he, the Spirit of truth, has come, he will guide you into all truth."
   },
   {
     "study": 23,
@@ -273,7 +402,12 @@
     "so_what": [
       "What does this show about Jesus’ love for his people?",
       "Are you helping build unity?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "Eyes lifted to heaven",
+    "motif": "people",
+    "verse_ref": "John 17:21",
+    "verse_text": "That they may all be one; even as you, Father, are in me, and I in you, that they also may be one in us."
   },
   {
     "study": 24,
@@ -285,7 +419,13 @@
     "so_what": [
       "What does this show about the cross?",
       "Are you living like Jesus has finished the work?"
-    ]
+    ],
+    "part": "glory",
+    "scene": "Golgotha · Passover preparation",
+    "motif": "cross",
+    "thread": "Echo · Day 2, the Lamb",
+    "verse_ref": "John 19:30",
+    "verse_text": "He said, “It is finished.” He bowed his head, and gave up his spirit."
   },
   {
     "study": 25,
@@ -297,6 +437,13 @@
     "so_what": [
       "What does this show about forgiveness and purpose?",
       "Do you love Jesus, and how does your life show it?"
-    ]
+    ],
+    "part": "epilogue",
+    "scene": "Sea of Tiberias · at daybreak",
+    "light": "dawn",
+    "motif": "fish",
+    "thread": "Echo · the fire of John 18:18",
+    "verse_ref": "John 21:17",
+    "verse_text": "Lord, you know everything. You know that I have affection for you."
   }
 ]
