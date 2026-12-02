@@ -11,7 +11,7 @@ import 'feedback_screen.dart';
 import 'study_finish_screen.dart';
 
 /// Displays a single Gospel of John study in the required order:
-/// Pray, Read, Intro, What does it say?, What does it mean?, So what? (both
+/// Pray, Intro, Read, What does it say?, What does it mean?, So what? (both
 /// questions), and Mark as done.
 ///
 /// Unfinished studies follow a guided pace, revealing one section at a time
@@ -29,7 +29,7 @@ class StudyScreen extends StatefulWidget {
   });
 
   /// Total steps in a guided unfinished study:
-  /// 1 Pray, 2 Read, 3 Intro, 4 What does it say?, 5 What does it mean?,
+  /// 1 Pray, 2 Intro, 3 Read, 4 What does it say?, 5 What does it mean?,
   /// 6 So what? (both questions), 7 Mark as done.
   static const int totalGuidedSteps = 7;
 
@@ -256,28 +256,11 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ),
 
-                  // 2. Read (available from step 2 onward and never locks)
+                  // 2. Intro
                   if (visibleSteps >= 2) ...[
                     const SizedBox(height: 16),
                     KeyedSubtree(
                       key: _sectionKeys[1],
-                      child: _PacedSection(
-                        key: const ValueKey<String>('study_section_read'),
-                        animate: animateSections,
-                        child: PassageReaderSection(
-                          passage: widget.study.passage,
-                          adapter: widget.passageReaderAdapter,
-                          onPassageOpened: _handlePassageOpened,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // 3. Intro
-                  if (visibleSteps >= 3) ...[
-                    const SizedBox(height: 16),
-                    KeyedSubtree(
-                      key: _sectionKeys[2],
                       child: _PacedSection(
                         key: const ValueKey<String>('study_section_intro'),
                         animate: animateSections,
@@ -285,6 +268,23 @@ class _StudyScreenState extends State<StudyScreen> {
                           heading: 'Intro',
                           icon: Icons.lightbulb_outline,
                           body: Text(widget.study.intro, style: readingStyle),
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // 3. Read (available from step 3 onward and never locks)
+                  if (visibleSteps >= 3) ...[
+                    const SizedBox(height: 16),
+                    KeyedSubtree(
+                      key: _sectionKeys[2],
+                      child: _PacedSection(
+                        key: const ValueKey<String>('study_section_read'),
+                        animate: animateSections,
+                        child: PassageReaderSection(
+                          passage: widget.study.passage,
+                          adapter: widget.passageReaderAdapter,
+                          onPassageOpened: _handlePassageOpened,
                         ),
                       ),
                     ),

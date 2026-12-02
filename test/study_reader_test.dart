@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:bible_study/models/study.dart';
+import 'package:bible_study/theme/app_theme.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 void main() {
@@ -112,5 +115,115 @@ void main() {
         LaunchMode.externalApplication,
       ]);
     });
+  });
+
+  group('PassageReaderSection return helper counter and migration', () {
+    Widget buildSection(PassageReaderAdapter adapter) {
+      return MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: PassageReaderSection(passage: 'John 1:1–18', adapter: adapter),
+        ),
+      );
+    }
+
+    testWidgets(
+      'shows return helper under Read on ESV.org on opens 0, 1, 2 and hides it from 3 onward',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        var shouldSucceed = false;
+        final adapter = EsvPassageReaderAdapter(
+          launcher: (_) async => shouldSucceed,
+        );
+
+        await tester.pumpWidget(buildSection(adapter));
+        await tester.pumpAndSettle();
+
+        // Open count = 0 -> helper shown directly under "Read on ESV.org".
+        final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
+        final helperFinder = find.byKey(const Key('esv_return_helper_text'));
+        expect(helperFinder, findsOneWidget);
+        expect(find.text(PassageReaderSection.esvTipMessage), findsOneWidget);
+        expect(tester.getTopLeft(helperFinder).dy, greaterThan(esvButtonY));
+
+        // A failed open does NOT increment the count; helper stays visible.
+        await tester.tap(find.text('Read on ESV.org'));
+        await tester.pumpAndSettle();
+        var prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt(PassageReaderSection.esvOpenCountKey), isNull);
+        expect(helperFinder, findsOneWidget);
+
+        // Open 1 succeeds -> count becomes 1, helper still shown.
+        shouldSucceed = true;
+        await tester.tap(find.text('Read on ESV.org'));
+        await tester.pumpAndSettle();
+        prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt(PassageReaderSection.esvOpenCountKey), 1);
+        expect(helperFinder, findsOneWidget);
+
+        // Open 2 succeeds -> count becomes 2, helper still shown.
+        await tester.tap(find.text('Read on ESV.org'));
+        await tester.pumpAndSettle();
+        prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt(PassageReaderSection.esvOpenCountKey), 2);
+        expect(helperFinder, findsOneWidget);
+
+        // Open 3 succeeds -> count becomes 3, helper is hidden!
+        await tester.tap(find.text('Read on ESV.org'));
+        await tester.pumpAndSettle();
+        prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt(PassageReaderSection.esvOpenCountKey), 3);
+        expect(helperFinder, findsNothing);
+
+        // Rebuilding fresh widget with count == 3 keeps helper hidden.
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: PassageReaderSection(
+                passage: 'John 1:1–18',
+                adapter: adapter,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(helperFinder, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'migrates legacy one-time tip flag (true) to open count 3 and hides helper immediately',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          PassageReaderSection.esvTipSeenKey: true,
+        });
+        final adapter = EsvPassageReaderAdapter(launcher: (_) async => true);
+
+        await tester.pumpWidget(buildSection(adapter));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('esv_return_helper_text')), findsNothing);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt(PassageReaderSection.esvOpenCountKey), 3);
+        expect(prefs.containsKey(PassageReaderSection.esvTipSeenKey), isFalse);
+      },
+    );
+
+    testWidgets(
+      'legacy one-time tip flag (false) starts count at 0 and shows helper',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          PassageReaderSection.esvTipSeenKey: false,
+        });
+        final adapter = EsvPassageReaderAdapter(launcher: (_) async => true);
+
+        await tester.pumpWidget(buildSection(adapter));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('esv_return_helper_text')), findsOneWidget);
+      },
+    );
   });
 }

@@ -82,8 +82,8 @@ class EsvPassageReaderAdapter implements PassageReaderAdapter {
 }
 
 /// Displays the "Read" section with the verbatim passage reference, "Read on
-/// ESV.org" button (showing a one-time reading-window tip on the very first
-/// open), and an inline retry prompt if opening fails.
+/// ESV.org" button, a brief inline helper under the button for the first three
+/// opens, and an inline retry prompt if opening fails.
 class PassageReaderSection extends StatefulWidget {
   const PassageReaderSection({
     super.key,
@@ -93,14 +93,40 @@ class PassageReaderSection extends StatefulWidget {
     this.preferencesLoader,
   });
 
+  /// Legacy boolean preference key from earlier builds (migrated to
+  /// [esvOpenCountKey] starting at [esvHelperMaxOpens] when true).
   static const String esvTipSeenKey = 'esv_reading_window_tip_seen';
+
+  /// Local device-only count of successful ESV.org opens.
+  static const String esvOpenCountKey = 'esv_reading_window_open_count';
+
+  /// Show the return-to-app helper text until the reader has opened ESV.org
+  /// this many times (shown on counts 0, 1, 2; hidden from 3 onward).
+  static const int esvHelperMaxOpens = 3;
+
   static const String esvTipMessage =
-      "The passage opens in a reading window. When you're done, tap ✕ at the top to come back and continue.";
+      "The passage opens in a reading window. When you're done, tap ✕ at the top left to come back and continue.";
 
   final String passage;
   final PassageReaderAdapter adapter;
   final VoidCallback? onPassageOpened;
   final Future<SharedPreferences> Function()? preferencesLoader;
+
+  /// Loads the local ESV open count, safely migrating any legacy
+  /// [esvTipSeenKey] flag to [esvHelperMaxOpens].
+  static Future<int> loadOpenCount(SharedPreferences prefs) async {
+    final existing = prefs.getInt(esvOpenCountKey);
+    if (existing != null) {
+      return existing;
+    }
+    final legacySeen = prefs.getBool(esvTipSeenKey) ?? false;
+    if (legacySeen) {
+      await prefs.setInt(esvOpenCountKey, esvHelperMaxOpens);
+      await prefs.remove(esvTipSeenKey);
+      return esvHelperMaxOpens;
+    }
+    return 0;
+  }
 
   @override
   State<PassageReaderSection> createState() => _PassageReaderSectionState();
@@ -109,36 +135,28 @@ class PassageReaderSection extends StatefulWidget {
 class _PassageReaderSectionState extends State<PassageReaderSection> {
   bool _opening = false;
   bool _launchFailed = false;
+  int? _openCount;
 
-  Future<bool> _confirmFirstTimeTipIfNeeded() async {
+  @override
+  void initState() {
+    super.initState();
+    _loadOpenCount();
+  }
+
+  Future<SharedPreferences> _prefs() {
     final loader = widget.preferencesLoader ?? SharedPreferences.getInstance;
-    final prefs = await loader();
-    final alreadySeen =
-        prefs.getBool(PassageReaderSection.esvTipSeenKey) ?? false;
-    if (alreadySeen || !mounted) {
-      return mounted;
-    }
+    return loader();
+  }
 
-    final acknowledged = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        key: const Key('esv_first_time_tip_dialog'),
-        content: const Text(PassageReaderSection.esvTipMessage),
-        actions: [
-          FilledButton(
-            key: const Key('esv_tip_got_it_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
-    );
-    if (acknowledged != true || !mounted) {
-      return false;
+  Future<void> _loadOpenCount() async {
+    final prefs = await _prefs();
+    final count = await PassageReaderSection.loadOpenCount(prefs);
+    if (!mounted) {
+      return;
     }
-    await prefs.setBool(PassageReaderSection.esvTipSeenKey, true);
-    return mounted;
+    setState(() {
+      _openCount = count;
+    });
   }
 
   Future<void> _handleOpen() async {
@@ -150,25 +168,30 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
       _launchFailed = false;
     });
 
-    final proceed = await _confirmFirstTimeTipIfNeeded();
-    if (!mounted) {
-      return;
-    }
-    if (!proceed) {
-      setState(() => _opening = false);
-      return;
-    }
-
     final opened = await widget.adapter.openPassage(widget.passage);
     if (!mounted) {
       return;
     }
+
+    int? updatedCount = _openCount;
     if (opened) {
+      final prefs = await _prefs();
+      final current = await PassageReaderSection.loadOpenCount(prefs);
+      updatedCount = current + 1;
+      await prefs.setInt(PassageReaderSection.esvOpenCountKey, updatedCount);
+      if (prefs.containsKey(PassageReaderSection.esvTipSeenKey)) {
+        await prefs.remove(PassageReaderSection.esvTipSeenKey);
+      }
+      if (!mounted) {
+        return;
+      }
       widget.onPassageOpened?.call();
     }
+
     setState(() {
       _opening = false;
       _launchFailed = !opened;
+      _openCount = updatedCount;
     });
   }
 
@@ -176,6 +199,9 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
+    final showReturnHelper =
+        _openCount != null &&
+        _openCount! < PassageReaderSection.esvHelperMaxOpens;
 
     return Card(
       child: Padding(
@@ -224,6 +250,16 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
                 ),
               ),
             ),
+            if (showReturnHelper) ...[
+              const SizedBox(height: 10),
+              Text(
+                PassageReaderSection.esvTipMessage,
+                key: const Key('esv_return_helper_text'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.secondaryInk,
+                ),
+              ),
+            ],
             if (_launchFailed) ...[
               const SizedBox(height: 14),
               Container(

@@ -92,16 +92,12 @@ class Study {
   final String? verseText;
 }
 
-/// The four commonly recognised parts of John's Gospel.
+/// The four movements of John's Gospel, kept internally for colour accents.
 enum StudyPart {
-  prologue('Prologue'),
-  signs('Book of Signs'),
-  glory('Book of Glory'),
-  epilogue('Epilogue');
-
-  const StudyPart(this.label);
-
-  final String label;
+  prologue,
+  signs,
+  glory,
+  epilogue;
 
   static StudyPart fromKey(String? key) {
     for (final part in values) {

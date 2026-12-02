@@ -178,12 +178,12 @@ void main() {
       await revealAllGuidedSteps();
 
       // Verify exact Study section order:
-      // Pray -> Read -> Intro -> What does it say? -> What does it mean?
+      // Pray -> Intro -> Read -> What does it say? -> What does it mean?
       // -> So what? (both questions) -> Mark as done.
       final prayY = tester.getTopLeft(find.text('Pray')).dy;
+      final introY = tester.getTopLeft(find.text('Intro')).dy;
       final readY = tester.getTopLeft(find.text('Read')).dy;
       final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
-      final introY = tester.getTopLeft(find.text('Intro')).dy;
       final sayY = tester.getTopLeft(find.text('What does it say?')).dy;
       final meanY = tester.getTopLeft(find.text('What does it mean?')).dy;
       final soWhatY = tester.getTopLeft(find.text('So what?')).dy;
@@ -194,10 +194,10 @@ void main() {
           .getTopLeft(find.text('What should you do with your own sin?'))
           .dy;
 
-      expect(prayY, lessThan(readY));
+      expect(prayY, lessThan(introY));
+      expect(introY, lessThan(readY));
       expect(readY, lessThan(esvButtonY));
-      expect(esvButtonY, lessThan(introY));
-      expect(introY, lessThan(sayY));
+      expect(esvButtonY, lessThan(sayY));
       expect(sayY, lessThan(meanY));
       expect(meanY, lessThan(soWhatY));
       expect(soWhatY, lessThan(soWhat1Y));
@@ -212,19 +212,19 @@ void main() {
         greaterThanOrEqualTo(AppTheme.readingFontSize),
       );
 
-      // First ESV launch shows one-time reading-window tip, then fails -> inline error + Retry shown.
+      // Inline return helper is shown under "Read on ESV.org" on first opens.
+      expect(find.byKey(const Key('esv_return_helper_text')), findsOneWidget);
+
+      // First ESV launch fails -> inline error + Retry shown (no blocking dialog).
       await tester.scrollUntilVisible(find.text('Read on ESV.org'), -300);
       await tester.ensureVisible(find.text('Read on ESV.org'));
       await tester.tap(find.text('Read on ESV.org'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('esv_tip_got_it_button')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('esv_tip_got_it_button')));
       await tester.pumpAndSettle();
 
       expect(launchedUris, [Uri.parse('https://www.esv.org/John+1:29-34/')]);
       expect(find.text('Retry'), findsOneWidget);
 
-      // Retry succeeds immediately (tip not shown a second time) and clears error.
+      // Retry succeeds immediately and clears error.
       shouldSucceed = true;
       await tester.ensureVisible(find.text('Retry'));
       await tester.pumpAndSettle();

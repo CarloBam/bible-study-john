@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/study.dart';
 import '../theme/app_theme.dart';
 
-/// Accent colour for each part of John's Gospel. The Book of Signs, which
-/// holds most of the days, follows the reader's chosen theme.
+/// Accent colour for each section of John's Gospel. The main central section,
+/// which holds most of the days, follows the reader's chosen theme.
 Color studyPartColor(BuildContext context, StudyPart part) {
   final palette = AppTheme.paletteOf(context);
   final dark = palette.isDark;
@@ -171,8 +171,7 @@ class LessonHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final colours = _colours(context);
     final hasBand = colours.background != null;
-    final eyebrow = 'Day ${study.study} of $totalStudies · ${study.part.label}'
-        .toUpperCase();
+    final eyebrow = 'Day ${study.study} of $totalStudies'.toUpperCase();
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -341,40 +340,39 @@ class _ThreadBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final explanation = note;
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
-              ),
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: foreground,
+      fontWeight: FontWeight.w600,
+    );
+    final iconSize = labelStyle?.fontSize ?? 14;
+    final pillContent = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(label, style: labelStyle)),
+        if (explanation != null) ...[
+          const SizedBox(width: 6),
+          ExcludeSemantics(
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: iconSize,
+              applyTextScaling: true,
+              color: foreground,
             ),
           ),
-          if (explanation != null) ...[
-            const SizedBox(width: 6),
-            ExcludeSemantics(
-              child: Icon(
-                Icons.info_outline_rounded,
-                size: 15,
-                color: foreground,
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
 
     if (explanation == null) {
-      return KeyedSubtree(key: const Key('lesson_header_thread'), child: pill);
+      return Container(
+        key: const Key('lesson_header_thread'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: pillContent,
+      );
     }
 
     return Semantics(
@@ -392,7 +390,17 @@ class _ThreadBadge extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               widthFactor: 1,
-              child: pill,
+              child: Ink(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: pillContent,
+              ),
             ),
           ),
         ),

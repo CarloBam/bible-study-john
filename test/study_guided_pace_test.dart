@@ -98,7 +98,7 @@ void main() {
   }
 
   testWidgets(
-    'Unfinished study reveals one section at a time with immediately enabled Continue (no timer/countdown), shows first-time ESV tip once, scrolls on resume, restarts if left halfway, and finishes only on Mark as done',
+    'Unfinished study reveals Pray -> Intro -> Read -> Say -> Mean -> So what -> Done with immediate Continue (never trapped on Read), scrolls on resume, restarts if left halfway, and finishes only on Mark as done',
     (WidgetTester tester) async {
       final (controller, _) = await makeReadyController(completedCount: 1);
       final launchedUris = <Uri>[];
@@ -144,6 +144,7 @@ void main() {
 
       // Step 1: Only Pray is visible; Continue is immediately enabled with no countdown/progress bar.
       expect(find.text('Pray'), findsOneWidget);
+      expect(find.text('Intro'), findsNothing);
       expect(find.text('Read'), findsNothing);
       expect(find.text('Read on ESV.org'), findsNothing);
       expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -157,51 +158,63 @@ void main() {
         isNotNull,
       );
 
-      // Step 2: Advance to Read immediately.
+      // Step 2: Advance to Intro immediately (Read still hidden).
       await _tapContinue(tester);
       expect(find.text('Pray'), findsOneWidget);
+      expect(find.text('Intro'), findsOneWidget);
+      expect(find.text('Read'), findsNothing);
+      expect(find.text('Read on ESV.org'), findsNothing);
+
+      // Step 3: Advance to Read (shows inline return helper under "Read on ESV.org").
+      await _tapContinue(tester);
       expect(find.text('Read'), findsOneWidget);
       expect(find.text('Read on ESV.org'), findsOneWidget);
-      expect(find.text('Intro'), findsNothing);
-
-      // First ESV tap ever shows reading-window tip with "Got it".
-      await tester.ensureVisible(find.text('Read on ESV.org'));
-      await tester.tap(find.text('Read on ESV.org'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('esv_return_helper_text')), findsOneWidget);
       expect(find.text(PassageReaderSection.esvTipMessage), findsOneWidget);
-      expect(find.text('Got it'), findsOneWidget);
+      expect(find.text('What does it say?'), findsNothing);
+
+      // Continue is enabled after Read even BEFORE opening ESV.org (never traps the reader).
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('study_continue_button')),
+            )
+            .onPressed,
+        isNotNull,
+      );
       expect(launchedUris, isEmpty);
 
-      // Tap "Got it" -> stores flag in SharedPreferences and opens ESV.
-      await tester.tap(find.byKey(const Key('esv_tip_got_it_button')));
-      await tester.pumpAndSettle();
-      expect(launchedUris.length, 1);
-
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool(PassageReaderSection.esvTipSeenKey), isTrue);
-
-      // Step 3: Advance to Intro, leave halfway, and reopen -> restarts at Pray.
-      await _tapContinue(tester);
-      expect(find.text('Intro'), findsOneWidget);
+      // Leave halfway and reopen -> restarts at Pray.
       expect(controller.isCompleted(2), isFalse);
-
       await tester.pageBack();
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('open_study_button')));
       await tester.pumpAndSettle();
       expect(find.text('Pray'), findsOneWidget);
+      expect(find.text('Intro'), findsNothing);
       expect(find.text('Read'), findsNothing);
 
-      // Walk through all sections in order.
-      await _tapContinue(tester); // -> Read
+      // Walk through all sections in order without needing to open ESV.org first.
       await _tapContinue(tester); // -> Intro
-      await _tapContinue(tester); // -> What does it say?
+      expect(find.text('Intro'), findsOneWidget);
+      expect(find.text('Read'), findsNothing);
+
+      await _tapContinue(tester); // -> Read
+      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('What does it say?'), findsNothing);
+
+      await _tapContinue(
+        tester,
+      ); // -> What does it say? (without opening ESV.org!)
+      expect(find.text('What does it say?'), findsOneWidget);
+      expect(launchedUris, isEmpty);
+
       await _tapContinue(tester); // -> What does it mean?
       expect(find.text('What does it mean?'), findsOneWidget);
       expect(find.text('So what?'), findsNothing);
 
-      // Scroll back to the top so Read is visible and tap ESV a second time -> no tip dialog shown!
+      // Scroll back to Read and tap ESV.org -> opens directly with no modal dialog.
       final studyScrollView = tester.widget<SingleChildScrollView>(
         find.byKey(const PageStorageKey<String>('study_scroll_2')),
       );
@@ -211,8 +224,7 @@ void main() {
       await tester.ensureVisible(find.text('Read on ESV.org'));
       await tester.tap(find.text('Read on ESV.org'));
       await tester.pumpAndSettle();
-      expect(find.text(PassageReaderSection.esvTipMessage), findsNothing);
-      expect(launchedUris.length, 2);
+      expect(launchedUris.length, 1);
 
       // When the reading window closes and the app resumes (inactive -> resumed),
       // StudyScreen scrolls to the newest visible section ("What does it mean?").
@@ -268,7 +280,7 @@ void main() {
       );
 
       // 2. With system reduce motion / remove animations ON: no FadeTransition,
-      // sections appear immediately on tapping Continue.
+      // sections appear immediately on tapping Continue (Intro then Read).
       await tester.pumpWidget(
         buildStudyHost(
           study: studies[1],
@@ -290,6 +302,18 @@ void main() {
       final continueFinder = find.byKey(const Key('study_continue_button'));
       expect(tester.widget<FilledButton>(continueFinder).onPressed, isNotNull);
 
+      await tester.tap(continueFinder);
+      await tester.pump();
+      expect(find.text('Intro'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('study_section_intro')),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
+
+      await tester.ensureVisible(continueFinder);
       await tester.tap(continueFinder);
       await tester.pump();
       expect(find.text('Read'), findsOneWidget);
