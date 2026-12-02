@@ -460,23 +460,22 @@ void main() {
       expect(calc.completedToday, isTrue);
     });
 
-    test(
-      'second missed date in the same Monday-Sunday week breaks the streak',
-      () {
-        // Mon Jun 1 (done), Tue Jun 2 (done), Wed Jun 3 (miss 1 -> bridges),
-        // Thu Jun 4 (miss 2 -> breaks!), Fri Jun 5 (done). Today = Fri Jun 5.
-        final calc = calculateCapeTownStreak(
-          completionInstants: [
-            sast(2026, 6, 1),
-            sast(2026, 6, 2),
-            sast(2026, 6, 5),
-          ],
-          todayCapeTown: DateTime.utc(2026, 6, 5),
-        );
-        expect(calc.currentStreak, 1);
-        expect(calc.completedToday, isTrue);
-      },
-    );
+    test('grace is unlimited: several missed days in one week never break the streak', () {
+      // Mon Jun 1 (done), Tue Jun 2 (done), Wed Jun 3 and Thu Jun 4 missed
+      // (both covered by grace), Fri Jun 5 (done). Today = Fri Jun 5.
+      final calc = calculateCapeTownStreak(
+        completionInstants: [
+          sast(2026, 6, 1),
+          sast(2026, 6, 2),
+          sast(2026, 6, 5),
+        ],
+        todayCapeTown: DateTime.utc(2026, 6, 5),
+      );
+      expect(calc.currentStreak, 3);
+      expect(calc.bestStreak, 3);
+      expect(calc.graceUsedThisWeek, isTrue);
+      expect(calc.completedToday, isTrue);
+    });
 
     test('current date is not missed until midnight', () {
       // Completed Mon Jun 1 and Tue Jun 2; today is Wed Jun 3 (not completed yet).

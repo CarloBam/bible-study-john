@@ -541,8 +541,8 @@ class _PreviewBanner extends StatelessWidget {
   }
 }
 
-/// Current streak, best run, and a gentle word about grace. Grace is
-/// described, never counted.
+/// Current streak, studies done, and a gentle word about grace. Grace is
+/// unlimited and never counted.
 class _RhythmCard extends StatelessWidget {
   const _RhythmCard({required this.progressController});
 
@@ -614,9 +614,10 @@ class _RhythmCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               pill(
-                key: const Key('progress_best_streak'),
-                value: days(streak.bestStreak),
-                caption: 'best run',
+                key: const Key('progress_studies_done'),
+                value:
+                    '${progressController.completedCount} of ${progressController.totalStudies}',
+                caption: 'studies done',
                 background: palette.secondaryContainer,
                 foreground: palette.onSecondaryContainer,
               ),
@@ -636,7 +637,7 @@ class _RhythmCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Grace is built in. A missed day here and there won\'t undo your streak. Just pick up where you left off.',
+                  'Grace is built in. Missed days never undo your streak. Just pick up where you left off.',
                   key: const Key('progress_grace_note'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: palette.secondaryInk,

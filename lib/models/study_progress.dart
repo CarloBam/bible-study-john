@@ -236,8 +236,8 @@ class MemberProgressRecord {
   int get completedCount => completionInstants.length;
 }
 
-/// Result of computing a member's Cape Town streak with one grace day per
-/// Monday–Sunday week.
+/// Result of computing a member's Cape Town streak. Grace is unlimited:
+/// missed days pause the streak but never reset it.
 @immutable
 class StreakCalculation {
   const StreakCalculation({
@@ -258,11 +258,12 @@ class StreakCalculation {
 /// Computes the member's streak from distinct `Africa/Johannesburg` completion
 /// dates.
 ///
-/// Rules:
+/// Rules (grace is unlimited):
 /// - Each distinct Cape Town completion date earns 1 streak day.
-/// - The first missed date per Monday–Sunday week bridges an established
-///   streak (`streak > 0`) without earning a day.
-/// - A second missed date in the same Monday–Sunday week breaks the streak.
+/// - Missed days never break the streak. They only pause it, so a member can
+///   always pick up where they left off.
+/// - [StreakCalculation.graceUsedThisWeek] is true when a missed day in the
+///   current Monday–Sunday week was covered by grace.
 /// - The current Cape Town date is not missed until midnight.
 StreakCalculation calculateCapeTownStreak({
   required Iterable<DateTime> completionInstants,
@@ -299,12 +300,7 @@ StreakCalculation calculateCapeTownStreak({
         best = streak;
       }
     } else if (streak > 0) {
-      final weekStart = mondayOfWeek(day);
-      if (!graceUsedWeeks.contains(weekStart)) {
-        graceUsedWeeks.add(weekStart);
-      } else {
-        streak = 0;
-      }
+      graceUsedWeeks.add(mondayOfWeek(day));
     }
     day = day.add(const Duration(days: 1));
   }
