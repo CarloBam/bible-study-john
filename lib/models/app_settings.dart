@@ -129,7 +129,7 @@ class ReminderTime {
   String toString() => 'ReminderTime(${format24Hour()})';
 }
 
-/// Night mode preference persisted on device (`System` by default).
+/// Night mode preference persisted on device (`Light` by default).
 enum AppThemeMode {
   system(storageKey: 'system', label: 'System'),
   light(storageKey: 'light', label: 'Light'),
@@ -137,7 +137,7 @@ enum AppThemeMode {
 
   const AppThemeMode({required this.storageKey, required this.label});
 
-  static const AppThemeMode defaultMode = AppThemeMode.system;
+  static const AppThemeMode defaultMode = AppThemeMode.light;
 
   final String storageKey;
   final String label;
@@ -158,7 +158,7 @@ enum AppThemeMode {
   }
 }
 
-/// Five accessible colour themes persisted on device (`Classic` by default).
+/// Five accessible colour themes persisted on device (`Blush & Butter` by default).
 enum AppColorTheme {
   classic(
     storageKey: 'classic',
@@ -188,7 +188,7 @@ enum AppColorTheme {
     required this.description,
   });
 
-  static const AppColorTheme defaultTheme = AppColorTheme.classic;
+  static const AppColorTheme defaultTheme = AppColorTheme.blush;
 
   final String storageKey;
   final String label;
