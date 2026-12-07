@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'host_reachability_stub.dart'
@@ -58,6 +59,9 @@ class LegalLinkLauncher {
   }
 
   static Future<bool> _defaultLaunch(Uri uri) {
+    if (kIsWeb) {
+      return launchUrl(uri, webOnlyWindowName: '_blank');
+    }
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }

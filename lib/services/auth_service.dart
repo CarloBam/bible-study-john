@@ -93,6 +93,11 @@ class FirebaseGoogleAuthService implements AuthService {
           e.code == 'cancelled-popup-request') {
         return const ReauthCancelled();
       }
+      if (e.code == 'popup-blocked') {
+        return const ReauthFailure(
+          'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.',
+        );
+      }
       if (e.code == 'user-mismatch') {
         return const ReauthFailure(
           'Please choose the same Google account you are signed in with and try again.',
@@ -160,6 +165,11 @@ class FirebaseGoogleAuthService implements AuthService {
       if (e.code == 'popup-closed-by-user' ||
           e.code == 'cancelled-popup-request') {
         return const SignInCancelled();
+      }
+      if (e.code == 'popup-blocked') {
+        return const SignInFailure(
+          'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.',
+        );
       }
       return SignInFailure(
         'Could not sign in with Google (${e.code}). Please try again.',

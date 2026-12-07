@@ -11,7 +11,7 @@ class LocalSettingsController extends ChangeNotifier {
   LocalSettingsController({
     ReminderService? reminderService,
     Future<SharedPreferences> Function()? preferencesLoader,
-  }) : _reminderService = reminderService ?? AndroidLocalReminderService(),
+  }) : _reminderService = reminderService ?? createDefaultReminderService(),
        _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
 
   static const String textSizeKey = 'app_text_size';

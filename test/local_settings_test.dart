@@ -1,6 +1,7 @@
 import 'package:bible_study/models/app_settings.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/services/reminder_service.dart';
+import 'package:bible_study/services/reminder_service_mobile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

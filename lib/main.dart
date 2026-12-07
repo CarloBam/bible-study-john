@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -40,6 +41,17 @@ Future<void> main() async {
     }
   }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (kIsWeb) {
+    // Allow Firebase Auth web persistence to restore any existing session
+    // before AuthConsentController reads currentUser on cold start.
+    try {
+      await FirebaseAuth.instance.authStateChanges().first.timeout(
+        const Duration(seconds: 3),
+      );
+    } catch (_) {
+      // Proceed with current auth state if restoration times out.
+    }
+  }
   // Milestone M7–M8: Firebase Auth + Firestore + hosted legal/deletion pages
   // with offline in-app fallbacks. M6 Analytics is deferred (no Analytics).
   runApp(const BibleStudyApp());
@@ -403,9 +415,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             warmCream: _settingsController.warmCreamBackground,
           ),
           builder: (context, child) {
+            final appChild = child ?? const SizedBox.shrink();
             return SplashFadeOverlay(
               onRemoveNativeSplash: widget.onRemoveNativeSplash,
-              child: child ?? const SizedBox.shrink(),
+              child: kIsWeb ? WebPhoneFrame(child: appChild) : appChild,
             );
           },
           home: _buildRootHome(),
@@ -471,6 +484,56 @@ class _LoadErrorScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// On wide web viewports (laptops / tablets), keeps the app centred at phone
+/// width (480 logical pixels max) so layouts never stretch across a desktop
+/// screen. On phone-width viewports (<= 480 lp, such as iPhone Safari), renders
+/// full-bleed with no extra framing.
+class WebPhoneFrame extends StatelessWidget {
+  const WebPhoneFrame({super.key, required this.child});
+
+  static const double maxPhoneWidth = 480.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth <= maxPhoneWidth) {
+          return child;
+        }
+        final colorScheme = Theme.of(context).colorScheme;
+        final mediaQuery = MediaQuery.of(context);
+        return ColoredBox(
+          key: const Key('web_phone_frame_backdrop'),
+          color: colorScheme.surfaceContainerLowest,
+          child: Center(
+            child: Container(
+              key: const Key('web_phone_frame_box'),
+              width: maxPhoneWidth,
+              decoration: BoxDecoration(
+                border: Border.symmetric(
+                  vertical: BorderSide(
+                    color: colorScheme.outlineVariant,
+                    width: 1,
+                  ),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: MediaQuery(
+                data: mediaQuery.copyWith(
+                  size: Size(maxPhoneWidth, constraints.maxHeight),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

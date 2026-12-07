@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -77,6 +78,9 @@ class EsvPassageReaderAdapter implements PassageReaderAdapter {
   }
 
   static Future<bool> _defaultLaunchWithMode(Uri uri, LaunchMode mode) {
+    if (kIsWeb) {
+      return launchUrl(uri, webOnlyWindowName: '_blank');
+    }
     return launchUrl(uri, mode: mode);
   }
 }

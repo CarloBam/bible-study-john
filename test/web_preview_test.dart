@@ -1,0 +1,179 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bible_study/main.dart';
+import 'package:bible_study/models/app_settings.dart';
+import 'package:bible_study/models/study.dart';
+import 'package:bible_study/services/reminder_service_web.dart';
+import 'package:bible_study/theme/app_theme.dart';
+import 'package:bible_study/widgets/verse_share.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _UnsupportedWebSharer extends VerseSharer {
+  int textCalls = 0;
+
+  @override
+  Future<void> shareImage(Uint8List png, String text) async {
+    throw Exception('Navigator.canShare() is false');
+  }
+
+  @override
+  Future<void> shareText(String text) async {
+    textCalls++;
+  }
+}
+
+void main() {
+  group('WebNoOpReminderService', () {
+    test('reports unsupported and safely no-ops all reminder calls', () async {
+      const service = WebNoOpReminderService();
+      expect(service.isSupported, isFalse);
+      expect(await service.initialize(onReminderTap: () {}), isFalse);
+      expect(await service.requestPermission(), isFalse);
+      expect(await service.areNotificationsEnabled(), isFalse);
+      expect(await service.getCurrentTimeZone(), 'Africa/Johannesburg');
+      await service.openNotificationSettings();
+      await service.openAppSettings();
+      await service.scheduleDailyReminders(
+        time: const ReminderTime(hour: 7, minute: 0),
+        remainingActiveDays: 10,
+      );
+      await service.cancelReminders();
+    });
+  });
+
+  group('WebPhoneFrame', () {
+    testWidgets(
+      'renders full-bleed on iPhone width (390px) and centres at 480px on wide screens (1280px)',
+      (WidgetTester tester) async {
+        // 1. iPhone viewport (390x844) -> full-bleed, no backdrop frame.
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const WebPhoneFrame(
+              child: Scaffold(body: Center(child: Text('Phone content'))),
+            ),
+          ),
+        );
+        expect(find.byKey(const Key('web_phone_frame_backdrop')), findsNothing);
+        expect(find.text('Phone content'), findsOneWidget);
+
+        // 2. Laptop viewport (1280x800) -> centred at 480px max width.
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.light(),
+            home: const WebPhoneFrame(
+              child: Scaffold(body: Center(child: Text('Laptop content'))),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('web_phone_frame_backdrop')),
+          findsOneWidget,
+        );
+        final frameBox = find.byKey(const Key('web_phone_frame_box'));
+        expect(frameBox, findsOneWidget);
+        expect(tester.getSize(frameBox).width, WebPhoneFrame.maxPhoneWidth);
+      },
+    );
+  });
+
+  group('Web verse sharing fallback', () {
+    testWidgets(
+      'on web, falls back silently to copying text when browser share sheet is unavailable (no error message, no mailto)',
+      (WidgetTester tester) async {
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String?;
+            }
+            return null;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          );
+        });
+
+        final studies = StudyRepository.parseStudies(
+          File('assets/studies/john_studies.json').readAsStringSync(),
+        );
+        final sharer = _UnsupportedWebSharer();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: VerseShareScreen(
+              study: studies.first,
+              sharer: sharer,
+              webFallbackCopyOnly: true,
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const Key('verse_share_image_button')));
+          for (var i = 0; i < 20 && copied == null; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            await tester.pump();
+          }
+        });
+        await tester.pumpAndSettle();
+
+        expect(sharer.textCalls, 0);
+        expect(copied, contains('John 1:14 (ESV)'));
+        expect(find.text('Verse copied.'), findsOneWidget);
+        expect(find.textContaining("Couldn't"), findsNothing);
+      },
+    );
+  });
+
+  group('Web PWA manifest and index.html', () {
+    test(
+      'manifest.json and index.html match Classic light theme and iOS PWA tags',
+      () {
+        final manifest = jsonDecode(
+          File('web/manifest.json').readAsStringSync(),
+        ) as Map<String, dynamic>;
+        expect(manifest['name'], 'Bible Study: John');
+        expect(manifest['short_name'], 'John Study');
+        expect(manifest['display'], 'standalone');
+        expect(manifest['background_color'], '#FAF9F5');
+        expect(manifest['theme_color'], '#143A5F');
+        expect((manifest['icons'] as List).length, greaterThanOrEqualTo(4));
+
+        final html = File('web/index.html').readAsStringSync();
+        expect(html, contains('<title>Bible Study: John</title>'));
+        expect(
+          html,
+          contains('<meta name="apple-mobile-web-app-capable" content="yes">'),
+        );
+        expect(
+          html,
+          contains(
+            '<meta name="apple-mobile-web-app-title" content="John Study">',
+          ),
+        );
+        expect(html, contains('<meta name="theme-color" content="#143A5F">'));
+        expect(html, contains('apple-touch-icon'));
+        expect(html, contains('viewport-fit=cover'));
+        expect(html, isNot(contains('A new Flutter project')));
+      },
+    );
+  });
+}

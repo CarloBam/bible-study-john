@@ -91,13 +91,22 @@ void main() {
   });
 
   group('Hosting static pages & firebase.json', () {
-    test('firebase.json configures Hosting cleanUrls while preserving Firestore and emulators', () {
+    test('firebase.json configures both Hosting sites (policy website and web preview app) while preserving Firestore and emulators', () {
       final config = jsonDecode(
         File('firebase.json').readAsStringSync(),
       ) as Map<String, dynamic>;
-      final hosting = config['hosting'] as Map<String, dynamic>;
-      expect(hosting['public'], 'hosting/public');
-      expect(hosting['cleanUrls'], isTrue);
+      final hosting = (config['hosting'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      final policySite = hosting.firstWhere(
+        (entry) => entry['site'] == 'bible-study-john',
+      );
+      expect(policySite['public'], 'hosting/public');
+      expect(policySite['cleanUrls'], isTrue);
+
+      final webAppSite = hosting.firstWhere(
+        (entry) => entry['site'] == 'bible-study-john-app',
+      );
+      expect(webAppSite['public'], 'build/web');
       expect(
         (config['firestore'] as Map<String, dynamic>)['rules'],
         'firestore.rules',

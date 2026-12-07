@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -200,10 +201,16 @@ class VerseShareScreen extends StatefulWidget {
     super.key,
     required this.study,
     this.sharer = const SystemVerseSharer(),
+    @visibleForTesting this.webFallbackCopyOnly = kIsWeb,
   });
 
   final Study study;
   final VerseSharer sharer;
+
+  /// On web, browsers without Web Share API file support should silently fall
+  /// back to copying the verse text rather than launching `mailto:` or showing
+  /// an error message. Android keeps its native share-sheet text fallback.
+  final bool webFallbackCopyOnly;
 
   static Future<void> open(
     BuildContext context, {
@@ -232,7 +239,9 @@ class _VerseShareScreenState extends State<VerseShareScreen> {
     if (boundary == null) {
       return null;
     }
-    final image = await boundary.toImage(pixelRatio: 3);
+    final image = await boundary.toImage(
+      pixelRatio: widget.webFallbackCopyOnly ? 2 : 3,
+    );
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     return data?.buffer.asUint8List();
@@ -256,17 +265,27 @@ class _VerseShareScreenState extends State<VerseShareScreen> {
     try {
       final png = await _capture();
       if (png == null) {
-        await widget.sharer.shareText(text);
+        if (widget.webFallbackCopyOnly) {
+          await Clipboard.setData(ClipboardData(text: text));
+          _say('Verse copied.');
+        } else {
+          await widget.sharer.shareText(text);
+        }
       } else {
         await widget.sharer.shareImage(png, text);
       }
     } catch (error) {
       debugPrint('Verse share failed: ${error.runtimeType}');
-      try {
-        await widget.sharer.shareText(text);
-      } catch (_) {
+      if (widget.webFallbackCopyOnly) {
         await Clipboard.setData(ClipboardData(text: text));
-        _say("Couldn't open sharing. The verse is copied instead.");
+        _say('Verse copied.');
+      } else {
+        try {
+          await widget.sharer.shareText(text);
+        } catch (_) {
+          await Clipboard.setData(ClipboardData(text: text));
+          _say("Couldn't open sharing. The verse is copied instead.");
+        }
       }
     } finally {
       if (mounted) {
