@@ -6,18 +6,7 @@ import '../theme/app_theme.dart';
 /// Accent colour for each section of John's Gospel. The main central section,
 /// which holds most of the days, follows the reader's chosen theme.
 Color studyPartColor(BuildContext context, StudyPart part) {
-  final palette = AppTheme.paletteOf(context);
-  final dark = palette.isDark;
-  switch (part) {
-    case StudyPart.prologue:
-      return dark ? const Color(0xFFE3BC6A) : const Color(0xFF8A5E10);
-    case StudyPart.signs:
-      return palette.primary;
-    case StudyPart.glory:
-      return dark ? const Color(0xFFC3B4EE) : const Color(0xFF4E3D80);
-    case StudyPart.epilogue:
-      return dark ? const Color(0xFF86C9CE) : const Color(0xFF22595E);
-  }
+  return AppTheme.partAccentColor(context, part);
 }
 
 /// Maps a study's motif key to a quiet line icon.
@@ -85,8 +74,10 @@ class _HeaderColours {
     required this.eyebrow,
     required this.secondary,
     required this.motif,
+    required this.motifBackground,
     required this.chipBackground,
     required this.chipText,
+    this.chipBorder,
   });
 
   final Color? background;
@@ -94,8 +85,10 @@ class _HeaderColours {
   final Color eyebrow;
   final Color secondary;
   final Color motif;
+  final Color motifBackground;
   final Color chipBackground;
   final Color chipText;
+  final Color? chipBorder;
 }
 
 /// The top of a lesson: part of the Gospel, day, title, the scene line, a
@@ -128,6 +121,7 @@ class LessonHeader extends StatelessWidget {
           eyebrow: accent,
           secondary: const Color(0xFF3E4266),
           motif: const Color(0xFF4F4596),
+          motifBackground: const Color(0x8CFFFFFF),
           chipBackground: const Color(0xFFD6D3F0),
           chipText: const Color(0xFF2C2858),
         );
@@ -138,6 +132,7 @@ class LessonHeader extends StatelessWidget {
           eyebrow: accent,
           secondary: const Color(0xFF5E4B1C),
           motif: const Color(0xFF9A6A0C),
+          motifBackground: const Color(0x8CFFFFFF),
           chipBackground: const Color(0xFFF7E2A8),
           chipText: const Color(0xFF4F3E12),
         );
@@ -148,6 +143,7 @@ class LessonHeader extends StatelessWidget {
           eyebrow: accent,
           secondary: const Color(0xFF5F4033),
           motif: const Color(0xFFB4532A),
+          motifBackground: const Color(0x8CFFFFFF),
           chipBackground: const Color(0xFFF5CDB8),
           chipText: const Color(0xFF4E2F22),
         );
@@ -158,10 +154,18 @@ class LessonHeader extends StatelessWidget {
           eyebrow: accent,
           secondary: palette.secondaryInk,
           motif: accent,
-          chipBackground: accent.withValues(
-            alpha: palette.isDark ? 0.22 : 0.12,
-          ),
-          chipText: palette.isDark ? palette.onSurface : accent,
+          motifBackground: palette.isDark
+              ? theme.colorScheme.surfaceContainerHigh
+              : accent.withValues(alpha: 0.12),
+          chipBackground: palette.isDark
+              ? theme.colorScheme.surfaceContainerHigh
+              : accent.withValues(alpha: 0.12),
+          chipText: palette.isDark
+              ? (highContrast ? palette.onSurface : accent)
+              : accent,
+          chipBorder: palette.isDark
+              ? (highContrast ? palette.outline : palette.subtleBorder)
+              : null,
         );
     }
   }
@@ -213,9 +217,10 @@ class LessonHeader extends StatelessWidget {
                 height: 64,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: hasBand
-                      ? const Color(0x8CFFFFFF)
-                      : colours.motif.withValues(alpha: 0.12),
+                  color: colours.motifBackground,
+                  border: colours.chipBorder != null
+                      ? Border.all(color: colours.chipBorder!, width: 1)
+                      : null,
                 ),
                 alignment: Alignment.center,
                 child: Icon(
@@ -265,6 +270,7 @@ class LessonHeader extends StatelessWidget {
               note: study.threadNote,
               background: colours.chipBackground,
               foreground: colours.chipText,
+              borderColor: colours.chipBorder,
             ),
           ),
         ],
@@ -292,12 +298,14 @@ class _ThreadBadge extends StatelessWidget {
     required this.note,
     required this.background,
     required this.foreground,
+    this.borderColor,
   });
 
   final String label;
   final String? note;
   final Color background;
   final Color foreground;
+  final Color? borderColor;
 
   Future<void> _showExplanation(BuildContext context, String explanation) {
     return showModalBottomSheet<void>(
@@ -363,14 +371,19 @@ class _ThreadBadge extends StatelessWidget {
       ],
     );
 
+    final pillDecoration = BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(14),
+      border: borderColor != null
+          ? Border.all(color: borderColor!, width: 1)
+          : null,
+    );
+
     if (explanation == null) {
       return Container(
         key: const Key('lesson_header_thread'),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: pillDecoration,
         child: pillContent,
       );
     }
@@ -395,10 +408,7 @@ class _ThreadBadge extends StatelessWidget {
                   horizontal: 12,
                   vertical: 6,
                 ),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                decoration: pillDecoration,
                 child: pillContent,
               ),
             ),

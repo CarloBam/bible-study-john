@@ -230,7 +230,6 @@ class _DayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette = AppTheme.paletteOf(context);
     final style = TileStatusStyle.forStatus(context, status);
     final semanticsNote = switch (status) {
       StudyTileStatus.done => 'Done. Tap to reread.',
@@ -248,7 +247,7 @@ class _DayButton extends StatelessWidget {
     final (Color fill, Color ink, BorderSide side) = switch (status) {
       StudyTileStatus.done => (
         style.border,
-        palette.isDark ? const Color(0xFF0E1A12) : Colors.white,
+        style.filledForeground,
         BorderSide.none,
       ),
       StudyTileStatus.today || StudyTileStatus.missed => (
@@ -429,7 +428,7 @@ class _UpNextCard extends StatelessWidget {
               height: 17,
               indent: 20,
               endIndent: 20,
-              color: palette.subtleBorder.withValues(alpha: 0.7),
+              color: Theme.of(context).colorScheme.outlineVariant,
             ),
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 2, 20, 2),
@@ -605,6 +604,14 @@ class _PreviewBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
+        border: palette.isDark || MediaQuery.highContrastOf(context)
+            ? Border.all(
+                color: MediaQuery.highContrastOf(context)
+                    ? palette.outline
+                    : palette.subtleBorder,
+                width: MediaQuery.highContrastOf(context) ? 2 : 1,
+              )
+            : null,
       ),
       child: Text(
         'Preview mode: every lesson opens for testing. Only today\'s study can be marked done.',

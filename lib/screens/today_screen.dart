@@ -490,7 +490,7 @@ class _StatsCard extends StatelessWidget {
     final divider = VerticalDivider(
       width: 1,
       thickness: 1,
-      color: palette.subtleBorder.withValues(alpha: 0.7),
+      color: theme.colorScheme.outlineVariant,
     );
 
     return Column(
@@ -675,10 +675,7 @@ class _SyncErrorNotice extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.errorContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: palette.error.withValues(alpha: 0.45),
-          width: 1.5,
-        ),
+        border: Border.all(color: palette.error, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -397,6 +397,11 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             colorTheme: _settingsController.colorTheme,
             warmCream: _settingsController.warmCreamBackground,
           ),
+          highContrastDarkTheme: AppTheme.highContrastDark(
+            textSize: _settingsController.textSize,
+            colorTheme: _settingsController.colorTheme,
+            warmCream: _settingsController.warmCreamBackground,
+          ),
           builder: (context, child) {
             return SplashFadeOverlay(
               onRemoveNativeSplash: widget.onRemoveNativeSplash,

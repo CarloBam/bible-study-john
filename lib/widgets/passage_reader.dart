@@ -352,7 +352,7 @@ class _BeforeReadingCardState extends State<BeforeReadingCard> {
 
     return Card(
       color: palette.isDark
-          ? palette.surface
+          ? theme.colorScheme.surfaceContainerHigh
           : palette.secondaryContainer.withValues(alpha: 0.45),
       child: Padding(
         padding: const EdgeInsets.all(20),

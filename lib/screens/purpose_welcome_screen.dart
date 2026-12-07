@@ -59,7 +59,7 @@ class PurposeWelcomeScreen extends StatelessWidget {
               const SizedBox(height: 24),
               SoftCard(
                 color: palette.isDark
-                    ? palette.surface
+                    ? theme.colorScheme.surfaceContainerHigh
                     : palette.primaryContainer.withValues(alpha: 0.45),
                 padding: const EdgeInsets.all(22),
                 child: Column(

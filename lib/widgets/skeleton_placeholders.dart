@@ -97,13 +97,14 @@ class SkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final palette = AppTheme.paletteOf(context);
-    final baseColor = Color.lerp(palette.cardSurface, palette.outline, 0.22)!;
-    final highlightColor = Color.lerp(
-      baseColor,
-      palette.primaryContainer,
-      palette.isDark ? 0.45 : 0.65,
-    )!;
+    final baseColor = palette.isDark
+        ? colorScheme.surfaceContainerHigh
+        : Color.lerp(palette.cardSurface, palette.outline, 0.22)!;
+    final highlightColor = palette.isDark
+        ? colorScheme.surfaceContainerHighest
+        : Color.lerp(baseColor, palette.primaryContainer, 0.65)!;
     final animation = _SkeletonShimmerScope.maybeAnimationOf(context);
     final radius = BorderRadius.circular(borderRadius);
 
@@ -179,7 +180,9 @@ class TodayLoadingSkeleton extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    color: palette.primaryContainer.withValues(alpha: 0.45),
+                    color: palette.isDark
+                        ? Theme.of(context).colorScheme.surfaceContainerHigh
+                        : palette.primaryContainer.withValues(alpha: 0.45),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 14,

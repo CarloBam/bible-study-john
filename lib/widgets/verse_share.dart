@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/study.dart';
+import '../theme/app_theme.dart';
 import 'lesson_header.dart';
 
 /// Sends a verse to other apps. Swappable in tests.
@@ -306,7 +307,9 @@ class _VerseShareScreenState extends State<VerseShareScreen> {
               Text(
                 'Verse from the ESV®. Shared with credit to Crossway.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.paletteOf(context).secondaryInk,
+                ),
               ),
               const SizedBox(height: 20),
               FilledButton.icon(

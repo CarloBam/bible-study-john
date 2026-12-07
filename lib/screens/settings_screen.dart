@@ -672,12 +672,11 @@ class _RowDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppTheme.paletteOf(context);
     return Divider(
       height: 1,
       thickness: 1,
       indent: 20,
-      color: palette.subtleBorder.withValues(alpha: 0.7),
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
@@ -778,15 +777,27 @@ class _Segmented extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    final track = Color.alphaBlend(
-      palette.onSurface.withValues(alpha: 0.07),
-      palette.cardSurface,
-    );
+    final highContrast = MediaQuery.highContrastOf(context);
+    final track = palette.isDark
+        ? theme.colorScheme.surfaceContainerLowest
+        : Color.alphaBlend(
+            palette.onSurface.withValues(alpha: 0.07),
+            palette.cardSurface,
+          );
+    final selectedFill = palette.isDark
+        ? theme.colorScheme.surfaceContainerHighest
+        : palette.cardSurface;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: track,
         borderRadius: BorderRadius.circular(14),
+        border: palette.isDark || highContrast
+            ? Border.all(
+                color: highContrast ? palette.outline : palette.subtleBorder,
+                width: highContrast ? 1.5 : 1,
+              )
+            : null,
       ),
       child: Row(
         children: [
@@ -801,11 +812,22 @@ class _Segmented extends StatelessWidget {
                 excludeSemantics: true,
                 child: Material(
                   color: options[i].selected
-                      ? palette.cardSurface
+                      ? selectedFill
                       : Colors.transparent,
-                  elevation: options[i].selected ? 1 : 0,
-                  shadowColor: const Color(0x33000000),
-                  borderRadius: BorderRadius.circular(10),
+                  elevation: !palette.isDark && options[i].selected ? 1 : 0,
+                  shadowColor: theme.colorScheme.shadow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side:
+                        options[i].selected && (palette.isDark || highContrast)
+                        ? BorderSide(
+                            color: highContrast
+                                ? palette.primary
+                                : palette.subtleBorder,
+                            width: highContrast ? 1.5 : 1,
+                          )
+                        : BorderSide.none,
+                  ),
                   child: InkWell(
                     key: options[i].key,
                     borderRadius: BorderRadius.circular(10),

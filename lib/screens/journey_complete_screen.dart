@@ -99,7 +99,7 @@ class JourneyCompleteScreen extends StatelessWidget {
               const SizedBox(height: 20),
               SoftCard(
                 color: palette.isDark
-                    ? palette.surface
+                    ? theme.colorScheme.surfaceContainerHigh
                     : palette.primaryContainer.withValues(alpha: 0.45),
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -148,7 +148,7 @@ class JourneyCompleteScreen extends StatelessWidget {
                           height: 1,
                           indent: 20,
                           endIndent: 20,
-                          color: palette.subtleBorder.withValues(alpha: 0.7),
+                          color: theme.colorScheme.outlineVariant,
                         ),
                       _JourneyVerseRow(
                         study: studies[i],
