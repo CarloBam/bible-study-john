@@ -281,7 +281,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
     });
 
-    test('defaults to System night mode, Classic theme, warmCream off, and persists across restarts', () async {
+    test('defaults to Light night mode, Blush & Butter theme, warmCream off, and persists across restarts', () async {
       final controller = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
       );
@@ -291,8 +291,8 @@ void main() {
         onReminderTap: () {},
         remainingActiveDays: 10,
       );
-      expect(controller.themeMode, AppThemeMode.system);
-      expect(controller.colorTheme, AppColorTheme.classic);
+      expect(controller.themeMode, AppThemeMode.light);
+      expect(controller.colorTheme, AppColorTheme.blush);
       expect(controller.warmCreamBackground, isFalse);
 
       await controller.setThemeMode(AppThemeMode.dark);
@@ -311,6 +311,50 @@ void main() {
       expect(restarted.themeMode, AppThemeMode.dark);
       expect(restarted.colorTheme, AppColorTheme.lavender);
       expect(restarted.warmCreamBackground, isTrue);
+    });
+
+    test(
+      'preserves previously saved theme and night mode for existing users',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          LocalSettingsController.themeModeKey: AppThemeMode.system.storageKey,
+          LocalSettingsController.colorThemeKey:
+              AppColorTheme.classic.storageKey,
+        });
+
+        final controller = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        addTearDown(controller.dispose);
+
+        await controller.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 10,
+        );
+        expect(controller.themeMode, AppThemeMode.system);
+        expect(controller.colorTheme, AppColorTheme.classic);
+        expect(controller.warmCreamBackground, isFalse);
+      },
+    );
+
+    test('preserves previously saved theme and night mode for existing users', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalSettingsController.themeModeKey: AppThemeMode.system.storageKey,
+        LocalSettingsController.colorThemeKey: AppColorTheme.classic.storageKey,
+      });
+
+      final controller = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.initialize(
+        onReminderTap: () {},
+        remainingActiveDays: 10,
+      );
+      expect(controller.themeMode, AppThemeMode.system);
+      expect(controller.colorTheme, AppColorTheme.classic);
+      expect(controller.warmCreamBackground, isFalse);
     });
 
     test('greetingForInstant returns morning, afternoon, and evening in Cape Town time', () {
