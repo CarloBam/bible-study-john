@@ -28,7 +28,7 @@ class _NoopFeedbackRepository implements FeedbackRepository {
 
 void main() {
   testWidgets(
-    'Full iPhone-size (390x844) Chrome web walkthrough: sign in, join group, Welcome, Today, full lesson, finish, verse share, progress, settings, theme, dark mode, delete account dialog (cancel), and wide-screen 480px frame',
+    'Full iPhone-size (390x844) Chrome web walkthrough: sign in, join group, Welcome, Today, full lesson, finish, verse share, progress, settings, theme, dark mode, delete account dialog (cancel), and wide-screen 560px rounded frame',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -238,12 +238,15 @@ void main() {
         expect(find.text('Reminders not arriving?'), findsNothing);
       }
 
-      // Change colour theme to Blush & Butter and switch to Dark mode.
-      final blushSwatch = find.byKey(const Key('color_theme_blush'));
-      await tester.scrollUntilVisible(blushSwatch, 250);
-      await tester.tap(blushSwatch);
-      await tester.pumpAndSettle();
+      // Verify default theme is Blush & Butter + Light, then switch to Galilee Morning and Dark mode.
       expect(settings.colorTheme, AppColorTheme.blush);
+      expect(settings.themeMode, AppThemeMode.light);
+
+      final skySwatch = find.byKey(const Key('color_theme_sky'));
+      await tester.scrollUntilVisible(skySwatch, 250);
+      await tester.tap(skySwatch);
+      await tester.pumpAndSettle();
+      expect(settings.colorTheme, AppColorTheme.sky);
 
       final darkOption = find.byKey(const Key('theme_mode_dark'));
       await tester.scrollUntilVisible(darkOption, 250);
@@ -267,7 +270,7 @@ void main() {
       expect(authService.deleteCalls, 0);
       expect(consentRepo.deletedUids, isEmpty);
 
-      // 8. Wide-screen laptop viewport (1280x800): WebPhoneFrame centres at 480px on web.
+      // 8. Wide-screen laptop viewport (1280x800): WebPhoneFrame centres at 560px on web.
       tester.view.physicalSize = const Size(1280, 800);
       await tester.pumpAndSettle();
       if (kIsWeb) {

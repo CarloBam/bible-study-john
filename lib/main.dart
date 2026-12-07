@@ -488,14 +488,19 @@ class _LoadErrorScreen extends StatelessWidget {
   }
 }
 
-/// On wide web viewports (laptops / tablets), keeps the app centred at phone
-/// width (480 logical pixels max) so layouts never stretch across a desktop
-/// screen. On phone-width viewports (<= 480 lp, such as iPhone Safari), renders
-/// full-bleed with no extra framing.
+/// On wide web viewports (> 600 lp, such as laptops and tablets), presents the
+/// app as a floating rounded card centred on the page (up to 560 lp wide) with
+/// vertical breathing room, a gentle theme-aware backdrop tint, a thin border,
+/// and a soft shadow. On phone-width viewports (<= 600 lp, such as iPhone
+/// Safari), renders full-bleed with no border, rounding, or margins.
 class WebPhoneFrame extends StatelessWidget {
   const WebPhoneFrame({super.key, required this.child});
 
-  static const double maxPhoneWidth = 480.0;
+  static const double maxPhoneWidth = 560.0;
+  static const double frameBreakpoint = 600.0;
+  static const double cardBorderRadius = 28.0;
+  static const double verticalMargin = 24.0;
+  static const double horizontalMargin = 20.0;
 
   final Widget child;
 
@@ -503,32 +508,75 @@ class WebPhoneFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth <= maxPhoneWidth) {
+        if (constraints.maxWidth <= frameBreakpoint) {
           return child;
         }
         final colorScheme = Theme.of(context).colorScheme;
+        final isDark = colorScheme.brightness == Brightness.dark;
         final mediaQuery = MediaQuery.of(context);
+        final vMargin = constraints.maxHeight > verticalMargin * 3
+            ? verticalMargin
+            : 0.0;
+        final cardWidth = (constraints.maxWidth - horizontalMargin * 2).clamp(
+          0.0,
+          maxPhoneWidth,
+        );
+        final cardHeight = (constraints.maxHeight - vMargin * 2).clamp(
+          0.0,
+          double.infinity,
+        );
+        final radius = BorderRadius.circular(cardBorderRadius);
+
         return ColoredBox(
           key: const Key('web_phone_frame_backdrop'),
-          color: colorScheme.surfaceContainerLowest,
-          child: Center(
-            child: Container(
-              key: const Key('web_phone_frame_box'),
-              width: maxPhoneWidth,
-              decoration: BoxDecoration(
-                border: Border.symmetric(
-                  vertical: BorderSide(
+          color: colorScheme.surfaceContainerHigh,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: vMargin,
+              horizontal: horizontalMargin,
+            ),
+            child: Center(
+              child: Container(
+                key: const Key('web_phone_frame_box'),
+                width: cardWidth,
+                height: cardHeight,
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: radius,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colorScheme.shadow.withValues(
+                        alpha: isDark ? 0.42 : 0.12,
+                      ),
+                      blurRadius: 28,
+                      offset: const Offset(0, 10),
+                    ),
+                    BoxShadow(
+                      color: colorScheme.shadow.withValues(
+                        alpha: isDark ? 0.24 : 0.06,
+                      ),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
                     color: colorScheme.outlineVariant,
                     width: 1,
                   ),
                 ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: MediaQuery(
-                data: mediaQuery.copyWith(
-                  size: Size(maxPhoneWidth, constraints.maxHeight),
+                child: ClipRRect(
+                  key: const Key('web_phone_frame_clip'),
+                  borderRadius: radius,
+                  child: MediaQuery(
+                    data: mediaQuery.copyWith(
+                      size: Size(cardWidth, cardHeight),
+                    ),
+                    child: child,
+                  ),
                 ),
-                child: child,
               ),
             ),
           ),

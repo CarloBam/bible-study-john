@@ -46,9 +46,9 @@ void main() {
 
   group('WebPhoneFrame', () {
     testWidgets(
-      'renders full-bleed on iPhone width (390px) and centres at 480px on wide screens (1280px)',
+      'renders full-bleed up to 600px and shows a 560px rounded floating card on wider viewports',
       (WidgetTester tester) async {
-        // 1. iPhone viewport (390x844) -> full-bleed, no backdrop frame.
+        // 1. iPhone viewport (390x844) -> full-bleed, no backdrop, no rounding.
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -63,14 +63,25 @@ void main() {
           ),
         );
         expect(find.byKey(const Key('web_phone_frame_backdrop')), findsNothing);
+        expect(find.byKey(const Key('web_phone_frame_box')), findsNothing);
+        expect(find.byKey(const Key('web_phone_frame_clip')), findsNothing);
         expect(find.text('Phone content'), findsOneWidget);
 
-        // 2. Laptop viewport (1280x800) -> centred at 480px max width.
+        // 2. Boundary phone width (600x844) -> still full-bleed.
+        tester.view.physicalSize = const Size(600, 844);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('web_phone_frame_backdrop')), findsNothing);
+        expect(find.byKey(const Key('web_phone_frame_box')), findsNothing);
+
+        // 3. Laptop viewport (1280x800) -> 560px floating rounded card with
+        // 24px vertical margins, theme surfaceContainerHigh backdrop,
+        // outlineVariant border, soft shadow, and clipped rounded corners.
+        final lightTheme = AppTheme.light(colorTheme: AppColorTheme.blush);
         tester.view.physicalSize = const Size(1280, 800);
         await tester.pumpWidget(
           MaterialApp(
             key: UniqueKey(),
-            theme: AppTheme.light(),
+            theme: lightTheme,
             home: const WebPhoneFrame(
               child: Scaffold(body: Center(child: Text('Laptop content'))),
             ),
@@ -78,13 +89,86 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const Key('web_phone_frame_backdrop')),
-          findsOneWidget,
+        final backdropFinder = find.byKey(
+          const Key('web_phone_frame_backdrop'),
         );
-        final frameBox = find.byKey(const Key('web_phone_frame_box'));
-        expect(frameBox, findsOneWidget);
-        expect(tester.getSize(frameBox).width, WebPhoneFrame.maxPhoneWidth);
+        expect(backdropFinder, findsOneWidget);
+        final backdrop = tester.widget<ColoredBox>(backdropFinder);
+        expect(backdrop.color, lightTheme.colorScheme.surfaceContainerHigh);
+
+        final frameFinder = find.byKey(const Key('web_phone_frame_box'));
+        expect(frameFinder, findsOneWidget);
+        final frameRect = tester.getRect(frameFinder);
+        expect(frameRect.width, WebPhoneFrame.maxPhoneWidth);
+        expect(frameRect.width, 560.0);
+        expect(frameRect.top, closeTo(WebPhoneFrame.verticalMargin, 0.5));
+        expect(
+          800.0 - frameRect.bottom,
+          closeTo(WebPhoneFrame.verticalMargin, 0.5),
+        );
+
+        final frameContainer = tester.widget<Container>(frameFinder);
+        final decoration = frameContainer.decoration! as BoxDecoration;
+        expect(
+          decoration.borderRadius,
+          BorderRadius.circular(WebPhoneFrame.cardBorderRadius),
+        );
+        expect(decoration.boxShadow, isNotEmpty);
+
+        final foreground =
+            frameContainer.foregroundDecoration! as BoxDecoration;
+        expect(
+          foreground.borderRadius,
+          BorderRadius.circular(WebPhoneFrame.cardBorderRadius),
+        );
+        expect(
+          foreground.border,
+          Border.all(color: lightTheme.colorScheme.outlineVariant, width: 1),
+        );
+
+        final clipFinder = find.byKey(const Key('web_phone_frame_clip'));
+        expect(clipFinder, findsOneWidget);
+        final clip = tester.widget<ClipRRect>(clipFinder);
+        expect(
+          clip.borderRadius,
+          BorderRadius.circular(WebPhoneFrame.cardBorderRadius),
+        );
+      },
+    );
+
+    testWidgets(
+      'adapts backdrop tint and border to dark mode on wide viewports',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final darkTheme = AppTheme.dark(colorTheme: AppColorTheme.blush);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: const WebPhoneFrame(
+              child: Scaffold(body: Center(child: Text('Dark laptop'))),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final backdrop = tester.widget<ColoredBox>(
+          find.byKey(const Key('web_phone_frame_backdrop')),
+        );
+        expect(backdrop.color, darkTheme.colorScheme.surfaceContainerHigh);
+
+        final frameContainer = tester.widget<Container>(
+          find.byKey(const Key('web_phone_frame_box')),
+        );
+        final foreground =
+            frameContainer.foregroundDecoration! as BoxDecoration;
+        expect(
+          foreground.border,
+          Border.all(color: darkTheme.colorScheme.outlineVariant, width: 1),
+        );
       },
     );
   });
