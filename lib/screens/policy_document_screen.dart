@@ -158,7 +158,7 @@ class PolicyDocumentScreen extends StatelessWidget {
     );
   }
 
-  static const String privacyLastUpdated = '1 December 2026';
+  static const String privacyLastUpdated = '2 December 2026';
   static const String termsLastUpdated = '2 December 2026';
 
   static const List<({String heading, String body})> _privacySections = [

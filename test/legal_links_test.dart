@@ -131,7 +131,7 @@ void main() {
         expect(privacy, isNot(contains('Carlo')));
         expect(privacy, isNot(contains('—')));
         expect(privacy, isNot(contains('&mdash;')));
-        expect(privacy, contains('1 December 2026'));
+        expect(privacy, contains('2 December 2026'));
         expect(privacy, contains('the app administrator'));
         expect(privacy, contains(publicSupportEmail));
         expect(
@@ -318,7 +318,7 @@ void main() {
         expect(find.textContaining('africa-south1'), findsOneWidget);
         expect(find.textContaining('POPIA'), findsOneWidget);
         expect(find.textContaining('inforegulator.org.za'), findsOneWidget);
-        expect(find.textContaining('1 December 2026'), findsOneWidget);
+        expect(find.textContaining('2 December 2026'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
