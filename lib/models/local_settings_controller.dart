@@ -34,7 +34,7 @@ class LocalSettingsController extends ChangeNotifier {
   AppTextSize _textSize = AppTextSize.defaultSize;
   AppThemeMode _themeMode = AppThemeMode.defaultMode;
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
-  bool _warmCreamBackground = false;
+  bool _warmCreamBackground = true;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -85,7 +85,7 @@ class LocalSettingsController extends ChangeNotifier {
     }
     _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
     _colorTheme = AppColorTheme.fromStorageKey(prefs.getString(colorThemeKey));
-    _warmCreamBackground = prefs.getBool(warmCreamKey) ?? false;
+    _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);

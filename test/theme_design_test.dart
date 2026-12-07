@@ -281,7 +281,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
     });
 
-    test('defaults to Light night mode, Blush & Butter theme, warmCream off, and persists across restarts', () async {
+    test('defaults to Light night mode, Blush & Butter theme, warmCream on, and persists across restarts', () async {
       final controller = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
       );
@@ -293,11 +293,11 @@ void main() {
       );
       expect(controller.themeMode, AppThemeMode.light);
       expect(controller.colorTheme, AppColorTheme.blush);
-      expect(controller.warmCreamBackground, isFalse);
+      expect(controller.warmCreamBackground, isTrue);
 
       await controller.setThemeMode(AppThemeMode.dark);
       await controller.setColorTheme(AppColorTheme.lavender);
-      await controller.setWarmCreamBackground(true);
+      await controller.setWarmCreamBackground(false);
 
       // Clearing account reminders on sign-out must NOT reset device appearance.
       await controller.cancelAllReminders();
@@ -310,37 +310,14 @@ void main() {
 
       expect(restarted.themeMode, AppThemeMode.dark);
       expect(restarted.colorTheme, AppColorTheme.lavender);
-      expect(restarted.warmCreamBackground, isTrue);
+      expect(restarted.warmCreamBackground, isFalse);
     });
 
-    test(
-      'preserves previously saved theme and night mode for existing users',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          LocalSettingsController.themeModeKey: AppThemeMode.system.storageKey,
-          LocalSettingsController.colorThemeKey:
-              AppColorTheme.classic.storageKey,
-        });
-
-        final controller = LocalSettingsController(
-          reminderService: FakeReminderService(supported: false),
-        );
-        addTearDown(controller.dispose);
-
-        await controller.initialize(
-          onReminderTap: () {},
-          remainingActiveDays: 10,
-        );
-        expect(controller.themeMode, AppThemeMode.system);
-        expect(controller.colorTheme, AppColorTheme.classic);
-        expect(controller.warmCreamBackground, isFalse);
-      },
-    );
-
-    test('preserves previously saved theme and night mode for existing users', () async {
+    test('preserves previously saved theme, night mode, and warm cream choice for existing users', () async {
       SharedPreferences.setMockInitialValues({
         LocalSettingsController.themeModeKey: AppThemeMode.system.storageKey,
         LocalSettingsController.colorThemeKey: AppColorTheme.classic.storageKey,
+        LocalSettingsController.warmCreamKey: false,
       });
 
       final controller = LocalSettingsController(
@@ -491,7 +468,7 @@ void main() {
 
         expect(settings.themeMode, AppThemeMode.dark);
         expect(settings.colorTheme, AppColorTheme.sage);
-        expect(settings.warmCreamBackground, isTrue);
+        expect(settings.warmCreamBackground, isFalse);
 
         final materialApp = tester.widget<MaterialApp>(
           find.byType(MaterialApp),
@@ -499,11 +476,15 @@ void main() {
         expect(materialApp.themeMode, ThemeMode.dark);
         expect(
           materialApp.darkTheme?.scaffoldBackgroundColor,
-          const Color(0xFF191612),
+          AppTheme.paletteFor(
+            colorTheme: AppColorTheme.sage,
+            brightness: Brightness.dark,
+            warmCream: false,
+          ).surface,
         );
         expect(tester.takeException(), isNull);
 
-        // Switch back to Today in Dark + Sage + Warm cream at 200% -> zero overflow!
+        // Switch back to Today in Dark + Sage (warm cream off) at 200% -> zero overflow!
         await tester.tap(find.text('Today'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
