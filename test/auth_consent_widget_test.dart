@@ -190,7 +190,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(consentRepo.savedWrites, [(uid: 'uid-a', policyVersion: '1.0')]);
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsOneWidget);
       expect(find.text("Start today's study"), findsOneWidget);
     },
   );
@@ -319,7 +319,7 @@ void main() {
       await tester.tap(find.byKey(const Key('google_sign_in_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsOneWidget);
       expect(find.text('Day 1 of 25'), findsOneWidget);
       expect(settings.reminderEnabled, isFalse);
       expect(consentRepo.records['uid-b']?.policyVersion, '1.0');
@@ -387,7 +387,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(consentRepo.records['uid-a']?.policyVersion, '2.0');
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsOneWidget);
     },
   );
 

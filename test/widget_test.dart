@@ -138,7 +138,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Today distinguishes group day 3 from next study (Day 2).
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsOneWidget);
       expect(find.text('Day 2 of 25'), findsOneWidget);
       expect(find.text('The Lamb of God'), findsOneWidget);
       expect(find.text('John 1:29–34'), findsOneWidget);
@@ -255,7 +255,7 @@ void main() {
       await tester.tap(find.byKey(const Key('finish_done_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsWidgets);
       expect(find.text('Come and See'), findsOneWidget);
       expect(find.text('John 1:35–51'), findsOneWidget);
 

@@ -6,6 +6,7 @@ import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
+import '../services/app_config_repository.dart';
 import '../services/feedback_repository.dart';
 import '../services/legal_links.dart';
 import '../theme/app_theme.dart';
@@ -32,6 +33,8 @@ class HomeShell extends StatefulWidget {
     this.legalLinkLauncher,
     this.openTodaySignal,
     this.timePickerBuilder,
+    this.remoteNotice,
+    this.onDismissRemoteNotice,
   });
 
   final List<Study> studies;
@@ -49,6 +52,8 @@ class HomeShell extends StatefulWidget {
   /// Optional test hook forwarded to [SettingsScreen].
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
+  final RemoteAppConfig? remoteNotice;
+  final VoidCallback? onDismissRemoteNotice;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -186,6 +191,8 @@ class _HomeShellState extends State<HomeShell> {
                 firstName: TodayScreen.firstNameFrom(
                   widget.authConsentController.currentUser?.displayName,
                 ),
+                remoteNotice: widget.remoteNotice,
+                onDismissRemoteNotice: widget.onDismissRemoteNotice,
               ),
               ProgressScreen(
                 studies: widget.studies,

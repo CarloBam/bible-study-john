@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +17,9 @@ import 'screens/consent_screen.dart';
 import 'screens/first_launch_welcome_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/join_group_screen.dart';
+import 'screens/remote_notice_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'services/app_config_repository.dart';
 import 'services/auth_service.dart';
 import 'services/consent_repository.dart';
 import 'services/feedback_repository.dart';
@@ -41,6 +44,13 @@ Future<void> main() async {
     }
   }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kReleaseMode
+          ? const AndroidPlayIntegrityProvider()
+          : const AndroidDebugProvider(),
+    );
+  }
   // Milestone M7–M8: Firebase Auth + Firestore + hosted legal/deletion pages
   // with offline in-app fallbacks. M6 Analytics is deferred (no Analytics).
   runApp(const BibleStudyApp());
@@ -58,6 +68,10 @@ class BibleStudyApp extends StatefulWidget {
     this.authService,
     this.consentRepository,
     this.feedbackRepository,
+    this.appConfigRepository,
+    this.currentBuildNumber = currentAppBuildNumber,
+    this.storeUrlLauncher,
+    this.showPlayStoreButtonOverride,
     this.passageReaderAdapter,
     this.legalLinkLauncher,
     this.timePickerBuilder,
@@ -73,6 +87,10 @@ class BibleStudyApp extends StatefulWidget {
   final AuthService? authService;
   final ConsentRepository? consentRepository;
   final FeedbackRepository? feedbackRepository;
+  final AppConfigRepository? appConfigRepository;
+  final int currentBuildNumber;
+  final StoreUrlLauncher? storeUrlLauncher;
+  final bool? showPlayStoreButtonOverride;
   final PassageReaderAdapter? passageReaderAdapter;
   final LegalLinkLauncher? legalLinkLauncher;
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
@@ -97,10 +115,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   late final PassageReaderAdapter _passageReaderAdapter;
   late final LegalLinkLauncher _legalLinkLauncher;
   late final FeedbackRepository _feedbackRepository;
+  late final AppConfigRepository _appConfigRepository;
   late final ValueNotifier<int> _openTodaySignal;
   late final AppLifecycleListener _lifecycleListener;
   late Future<List<Study>> _studiesFuture;
 
+  RemoteAppConfig? _remoteAppConfig;
+  bool _remoteNoticeDismissed = false;
   AuthGateStatus? _lastAuthStatus;
   String? _loadedProgressUid;
   MembershipLoadStatus? _lastMembershipStatus;
@@ -142,6 +163,8 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     _legalLinkLauncher = widget.legalLinkLauncher ?? const LegalLinkLauncher();
     _feedbackRepository =
         widget.feedbackRepository ?? FirestoreFeedbackRepository();
+    _appConfigRepository =
+        widget.appConfigRepository ?? FirestoreAppConfigRepository();
     _openTodaySignal = ValueNotifier<int>(0);
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleAppResumed,
@@ -153,13 +176,29 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   }
 
   Future<void> _bootstrap() async {
+    final configFuture = _loadRemoteAppConfig();
     final launchedFromReminder = await _settingsController.initialize(
       onReminderTap: _openTodayFromReminder,
       remainingActiveDays: _progressController.remainingActiveDays,
     );
     await _authConsentController.initialize();
+    await configFuture;
     if (launchedFromReminder && mounted) {
       _openTodayFromReminder();
+    }
+  }
+
+  Future<void> _loadRemoteAppConfig() async {
+    try {
+      final config = await _appConfigRepository.fetchAppConfig();
+      if (!mounted || config == null) {
+        return;
+      }
+      setState(() {
+        _remoteAppConfig = config;
+      });
+    } catch (_) {
+      // Never block normal startup if remote config cannot be read.
     }
   }
 
@@ -296,6 +335,16 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                   legalLinkLauncher: _legalLinkLauncher,
                   openTodaySignal: _openTodaySignal,
                   timePickerBuilder: widget.timePickerBuilder,
+                  remoteNotice:
+                      (_remoteAppConfig?.hasBannerNotice ?? false) &&
+                          !_remoteNoticeDismissed
+                      ? _remoteAppConfig
+                      : null,
+                  onDismissRemoteNotice: () {
+                    setState(() {
+                      _remoteNoticeDismissed = true;
+                    });
+                  },
                 );
               }
 
@@ -343,6 +392,20 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   }
 
   Widget _buildRootHome() {
+    final remoteConfig = _remoteAppConfig;
+    if (remoteConfig != null &&
+        remoteConfig.requiresUpdate(widget.currentBuildNumber)) {
+      return UpdateRequiredScreen(
+        storeUrlLauncher: widget.storeUrlLauncher,
+        showStoreButton: widget.showPlayStoreButtonOverride,
+      );
+    }
+    if (remoteConfig != null && remoteConfig.hasBlockingNotice) {
+      return BlockingNoticeScreen(
+        title: remoteConfig.noticeTitle,
+        message: remoteConfig.noticeMessage,
+      );
+    }
     return ListenableBuilder(
       listenable: _authConsentController,
       builder: (context, _) {

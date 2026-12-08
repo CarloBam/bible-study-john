@@ -29,19 +29,39 @@ service cloud.firestore {
         + '-' + pad2((ts + duration.value(2, 'h')).day());
     }
 
+    // Returns the UTC timestamp for 00:00:00 Africa/Johannesburg on `ts`'s
+    // Cape Town calendar date.
+    function capeTownMidnight(ts) {
+      return timestamp.date(
+        (ts + duration.value(2, 'h')).year(),
+        (ts + duration.value(2, 'h')).month(),
+        (ts + duration.value(2, 'h')).day()
+      ) - duration.value(2, 'h');
+    }
+
+    // Personal Day 1 start: the member's join date (Cape Town midnight) if
+    // later than the group's startsAt, never before startsAt. Legacy members
+    // without joinedAt fall back to groupStartsAt.
+    function memberEffectiveStart(memberData, groupStartsAt) {
+      return ('joinedAt' in memberData && capeTownMidnight(memberData.joinedAt) > groupStartsAt)
+        ? capeTownMidnight(memberData.joinedAt)
+        : groupStartsAt;
+    }
+
     function isFirstCompletionToday(beforeMember) {
       return beforeMember.lastDoneAt == null
         || capeTownDayKey(beforeMember.lastDoneAt) != capeTownDayKey(request.time);
     }
 
     function validMemberShape(data) {
-      return data.keys().hasOnly(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt'])
+      return data.keys().hasOnly(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt', 'joinedAt'])
         && data.keys().hasAll(['groupId', 'joinCode', 'priorDoneAt', 'lastDoneAt'])
         && data.groupId is string
         && data.groupId.size() > 0
         && data.joinCode is string
         && data.joinCode.size() > 0
-        && data.priorDoneAt is list;
+        && data.priorDoneAt is list
+        && (!('joinedAt' in data) || data.joinedAt is timestamp);
     }
 
     function validDailyCountShape(data) {
@@ -66,6 +86,12 @@ service cloud.firestore {
 
     // Current policy version (single-document read; no listing or writes).
     match /config/policy {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Remote app configuration (min version & notice; single-document read only).
+    match /config/app {
       allow get: if true;
       allow list, write: if false;
     }
@@ -142,6 +168,8 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && hasCurrentConsent(uid)
         && validMemberShape(request.resource.data)
+        && 'joinedAt' in request.resource.data
+        && request.resource.data.joinedAt == request.time
         && request.resource.data.priorDoneAt.size() == 0
         && request.resource.data.lastDoneAt == null
         && exists(/databases/$(database)/documents/invites/$(request.resource.data.joinCode))
@@ -160,6 +188,14 @@ service cloud.firestore {
         && validMemberShape(request.resource.data)
         && request.resource.data.groupId == resource.data.groupId
         && request.resource.data.joinCode == resource.data.joinCode
+        && (
+          ('joinedAt' in resource.data
+            && 'joinedAt' in request.resource.data
+            && request.resource.data.joinedAt == resource.data.joinedAt)
+          ||
+          (!('joinedAt' in resource.data)
+            && !('joinedAt' in request.resource.data))
+        )
         && request.resource.data.lastDoneAt == request.time
         && (
           (resource.data.lastDoneAt == null
@@ -175,8 +211,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.enabled == true
         && request.time >= get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
         && request.time < get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.closesAt
-        && request.time >= get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
-             + duration.value(request.resource.data.priorDoneAt.size(), 'd')
+        && request.time >= memberEffectiveStart(
+             resource.data,
+             get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
+           ) + duration.value(request.resource.data.priorDoneAt.size(), 'd')
         && (
           !isFirstCompletionToday(resource.data)
           || dailyCounterIncrementedToday(resource.data.groupId)

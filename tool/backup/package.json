@@ -1,0 +1,13 @@
+{
+  "name": "bible-study-firestore-backup",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Operator-run weekly Firestore JSON backup script for Bible Study: John.",
+  "scripts": {
+    "backup": "node backup_firestore.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

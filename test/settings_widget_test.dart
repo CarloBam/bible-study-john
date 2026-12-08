@@ -294,7 +294,7 @@ void main() {
       service.simulateNotificationTap();
       await tester.pumpAndSettle();
 
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsOneWidget);
       expect(find.text('The Lamb of God'), findsOneWidget);
 
       // Even from inside a pushed StudyScreen, tapping notification returns to Today.

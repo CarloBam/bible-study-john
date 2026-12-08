@@ -140,7 +140,8 @@ void main() {
         );
       }
 
-      // Valid pasteable groupId.secret joins group and opens Today on Day 1 (late join on Group Day 3).
+      // Valid pasteable groupId.secret joins group and opens Today on personal Day 1
+      // with nothing to catch up, even though the group started 2 days earlier.
       await tester.enterText(
         find.byKey(const Key('invite_code_field')),
         'pilot-1.valid-secret',
@@ -149,11 +150,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Church Group Pilot'), findsOneWidget);
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
-      expect(find.text('Day 1 of 25'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
+        'Day 1 of 25',
+      );
+      expect(find.text('Day 1 of 25'), findsWidgets);
+      expect(find.textContaining('catch up'), findsNothing);
       expect(find.bySemanticsLabel('Streak: 0 days'), findsOneWidget);
 
-      // Complete Day 1 -> Streak becomes 1 day, Today advances to Day 2.
+      // Complete Day 1 -> Streak becomes 1 day, Today shows caught up for today.
       await tester.ensureVisible(
         find.byKey(const Key('start_today_study_button')),
       );
@@ -170,7 +175,7 @@ void main() {
       await tester.tap(find.byKey(const Key('finish_done_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Day 2 of 25'), findsOneWidget);
+      expect(find.text('All caught up for today'), findsOneWidget);
       expect(find.bySemanticsLabel('Streak: 1 day'), findsOneWidget);
       expect(
         find.bySemanticsLabel('1 of 25 studies completed'),
@@ -433,7 +438,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('finish_done_button')));
       await tester.tap(find.byKey(const Key('finish_done_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Day 3 of 25'), findsOneWidget);
+      expect(find.text('Day 3 of 25'), findsWidgets);
       expect(
         find.bySemanticsLabel('2 of 25 studies completed'),
         findsOneWidget,
