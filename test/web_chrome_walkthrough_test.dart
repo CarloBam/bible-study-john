@@ -117,8 +117,18 @@ void main() {
         expect(find.byKey(const Key('web_phone_frame_backdrop')), findsNothing);
       }
 
-      // 1. Consent -> Google Sign-in.
-      expect(find.text('Before you sign in'), findsOneWidget);
+      // 1. First-launch welcome -> Consent -> Google Sign-in.
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsOneWidget,
+      );
+      expect(find.text('Welcome to Bible Study: John'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('first_launch_get_started_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
       final checkbox = find.byKey(const Key('consent_checkbox'));
       await tester.scrollUntilVisible(checkbox, 250);
       await tester.tap(checkbox);

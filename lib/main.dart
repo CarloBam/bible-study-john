@@ -14,6 +14,7 @@ import 'models/local_settings_controller.dart';
 import 'models/study.dart';
 import 'models/study_progress.dart';
 import 'screens/consent_screen.dart';
+import 'screens/first_launch_welcome_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/join_group_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -191,6 +192,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     }
 
     if (nextStatus == AuthGateStatus.ready) {
+      if (!_settingsController.firstLaunchWelcomeSeen) {
+        unawaited(_settingsController.markFirstLaunchWelcomeSeen());
+      }
       final uid = _authConsentController.currentUser?.uid;
       if (uid != null && uid != _loadedProgressUid) {
         _loadedProgressUid = uid;
@@ -374,13 +378,22 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             onRetry: auth.initialize,
             onSignOut: auth.signOut,
           ),
-          AuthGateStatus.needsConsent => ConsentScreen(
-            key: ValueKey<String>(
-              'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
-            ),
-            controller: auth,
-            legalLinkLauncher: _legalLinkLauncher,
-          ),
+          AuthGateStatus.needsConsent =>
+            (!_settingsController.firstLaunchWelcomeSeen &&
+                    auth.currentUser == null &&
+                    !auth.isPolicyUpdatePrompt &&
+                    auth.accountDeletedNotice == null)
+                ? FirstLaunchWelcomeScreen(
+                    onGetStarted:
+                        _settingsController.markFirstLaunchWelcomeSeen,
+                  )
+                : ConsentScreen(
+                    key: ValueKey<String>(
+                      'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
+                    ),
+                    controller: auth,
+                    legalLinkLauncher: _legalLinkLauncher,
+                  ),
           AuthGateStatus.needsSignIn => SignInScreen(controller: auth),
           AuthGateStatus.ready => _buildAuthenticatedArea(auth),
         };

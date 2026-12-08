@@ -347,12 +347,15 @@ class _ThreadBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final metrics = AppTheme.metricsOf(context);
     final explanation = note;
-    final labelStyle = theme.textTheme.labelLarge?.copyWith(
-      color: foreground,
-      fontWeight: FontWeight.w600,
-    );
-    final iconSize = labelStyle?.fontSize ?? 14;
+    final labelStyle = (theme.textTheme.labelLarge ?? const TextStyle())
+        .copyWith(
+          fontSize: metrics.bodyFontSize,
+          color: foreground,
+          fontWeight: FontWeight.w600,
+        );
+    final iconSize = metrics.bodyFontSize;
     final pillContent = Row(
       mainAxisSize: MainAxisSize.min,
       children: [

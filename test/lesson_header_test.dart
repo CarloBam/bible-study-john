@@ -353,6 +353,51 @@ void main() {
     );
 
     testWidgets(
+      'thread badge text follows Small, Medium, and Large text sizes in light and dark mode (noted and unnoted)',
+      (tester) async {
+        final day2 = _loadStudies()[1]; // has thread + threadNote
+        const unnoted = Study(
+          study: 1,
+          title: 'Test Study',
+          passage: 'John 1:1–5',
+          intro: 'Intro',
+          whatDoesItSay: 'Say',
+          whatDoesItMean: 'Mean',
+          soWhat: ['One', 'Two'],
+          part: StudyPart.prologue,
+          thread: 'Plain badge',
+        );
+
+        for (final brightness in Brightness.values) {
+          for (final size in AppTextSize.values) {
+            final theme = brightness == Brightness.dark
+                ? AppTheme.dark(textSize: size)
+                : AppTheme.light(textSize: size);
+            for (final study in [day2, unnoted]) {
+              await tester.pumpWidget(
+                _host(
+                  LessonHeader(study: study, totalStudies: 25),
+                  appKey: ValueKey<String>(
+                    'thread_scale_${brightness.name}_${size.name}_${study.study}',
+                  ),
+                  theme: theme,
+                ),
+              );
+              await tester.pumpAndSettle();
+
+              final labelText = tester.widget<Text>(find.text(study.thread!));
+              expect(
+                labelText.style?.fontSize,
+                size.bodyFontSize,
+                reason: '${brightness.name}/${size.name}/${study.thread}',
+              );
+            }
+          }
+        }
+      },
+    );
+
+    testWidgets(
       'CarryVerseCard labels verse as ESV and supports Share verse button',
       (tester) async {
         var shared = false;

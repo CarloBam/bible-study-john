@@ -20,6 +20,7 @@ class LocalSettingsController extends ChangeNotifier {
   static const String themeModeKey = 'app_theme_mode';
   static const String colorThemeKey = 'app_color_theme';
   static const String warmCreamKey = 'app_warm_cream_background';
+  static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -35,6 +36,7 @@ class LocalSettingsController extends ChangeNotifier {
   AppThemeMode _themeMode = AppThemeMode.defaultMode;
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
   bool _warmCreamBackground = true;
+  bool _firstLaunchWelcomeSeen = false;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -51,6 +53,8 @@ class LocalSettingsController extends ChangeNotifier {
   AppColorTheme get colorTheme => _colorTheme;
 
   bool get warmCreamBackground => _warmCreamBackground;
+
+  bool get firstLaunchWelcomeSeen => _firstLaunchWelcomeSeen;
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -86,6 +90,7 @@ class LocalSettingsController extends ChangeNotifier {
     _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
     _colorTheme = AppColorTheme.fromStorageKey(prefs.getString(colorThemeKey));
     _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
+    _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -156,6 +161,16 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(warmCreamKey, value);
+  }
+
+  Future<void> markFirstLaunchWelcomeSeen() async {
+    if (_firstLaunchWelcomeSeen) {
+      return;
+    }
+    _firstLaunchWelcomeSeen = true;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(firstLaunchWelcomeSeenKey, true);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(
