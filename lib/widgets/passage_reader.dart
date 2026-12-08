@@ -200,8 +200,7 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
     final showReturnHelper =
-        _openCount != null &&
-        _openCount! < PassageReaderSection.esvHelperMaxOpens;
+        (_openCount ?? 0) < PassageReaderSection.esvHelperMaxOpens;
 
     return Card(
       child: Padding(

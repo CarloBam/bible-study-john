@@ -137,11 +137,17 @@ void main() {
         );
 
         await tester.pumpWidget(buildSection(adapter));
+
+        // Helper text must already be visible on the very first frame BEFORE
+        // any tap on "Read on ESV.org" (and before async prefs resolution).
+        final helperFinder = find.byKey(const Key('esv_return_helper_text'));
+        expect(helperFinder, findsOneWidget);
+        expect(find.text(PassageReaderSection.esvTipMessage), findsOneWidget);
+
         await tester.pumpAndSettle();
 
-        // Open count = 0 -> helper shown directly under "Read on ESV.org".
+        // Open count = 0 -> helper stays shown directly under "Read on ESV.org".
         final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
-        final helperFinder = find.byKey(const Key('esv_return_helper_text'));
         expect(helperFinder, findsOneWidget);
         expect(find.text(PassageReaderSection.esvTipMessage), findsOneWidget);
         expect(tester.getTopLeft(helperFinder).dy, greaterThan(esvButtonY));

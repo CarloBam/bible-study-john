@@ -382,7 +382,7 @@ void main() {
 
         expect(consentRepo.deletedUids, ['uid-m7']);
         expect(authService.deleteCalls, 1);
-        expect(find.text('Before you sign in'), findsOneWidget);
+        expect(find.text('A quick note on your privacy'), findsOneWidget);
         expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
       },
     );

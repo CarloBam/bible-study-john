@@ -58,10 +58,18 @@ class _ConsentScreenState extends State<ConsentScreen> {
                   Text(
                     isPolicyUpdate
                         ? 'Updated Privacy Policy & Terms'
-                        : 'Before you sign in',
+                        : 'A quick note on your privacy',
                     style: theme.textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: 10),
+                  if (!isPolicyUpdate) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      "We keep this simple. Here's exactly what the app stores, and nothing more.",
+                      key: const Key('consent_friendly_intro'),
+                      style: readingStyle.copyWith(color: palette.secondaryInk),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                   if (controller.accountDeletedNotice != null) ...[
                     Container(
                       key: const Key('account_deleted_notice'),

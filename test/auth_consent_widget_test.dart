@@ -92,8 +92,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Starts on Consent screen with plain-language collection summary and no Analytics.
-      expect(find.text('Before you sign in'), findsOneWidget);
+      // Fresh install starts on FirstLaunchWelcomeScreen before Consent.
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsOneWidget,
+      );
+      expect(find.text('Welcome to Bible Study: John'), findsOneWidget);
+      expect(
+        find.text(
+          "Thank you for joining. Over 25 days you'll pray, read and reflect through the Gospel of John, one short study at a time.",
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('first_launch_get_started_button')),
+      );
+      await tester.pumpAndSettle();
+
+      // Moves to Consent screen with softened tone, plain-language summary, and no Analytics.
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
+      expect(
+        find.text(
+          "We keep this simple. Here's exactly what the app stores, and nothing more.",
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('Google name and email'), findsOneWidget);
       expect(find.textContaining('study completion times'), findsOneWidget);
       expect(find.textContaining('No Analytics'), findsOneWidget);
@@ -269,11 +292,16 @@ void main() {
       await tester.tap(signOutButton);
       await tester.pumpAndSettle();
 
-      // Progress cleared, reminders cancelled & disabled, back on unticked Consent!
+      // Progress cleared, reminders cancelled & disabled, back on unticked Consent
+      // (and first-launch welcome is NOT shown again).
       expect(progress.completedCount, 0);
       expect(settings.reminderEnabled, isFalse);
       expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
-      expect(find.text('Before you sign in'), findsOneWidget);
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsNothing,
+      );
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
 
       final continueButton = find.byKey(const Key('consent_continue_button'));
       await tester.scrollUntilVisible(continueButton, 250);
@@ -411,6 +439,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // Welcome screen renders cleanly at 200% scale on 320x568.
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsOneWidget,
+      );
+      final getStartedFinder = find.byKey(
+        const Key('first_launch_get_started_button'),
+      );
+      await tester.scrollUntilVisible(getStartedFinder, 200);
+      await tester.tap(getStartedFinder);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
       final checkboxFinder = find.byKey(const Key('consent_checkbox'));
       await tester.scrollUntilVisible(checkboxFinder, 200);
       await tester.tap(checkboxFinder);
@@ -422,6 +463,121 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sign in with Google'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'First-launch welcome screen shows once per install before privacy screen, then never again',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      final authService1 = FakeAuthService();
+      final consentRepo1 = FakeConsentRepository(policyVersion: '1.0');
+      final settings1 = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo1 = FakeMembershipRepository.day3Sample(
+        uid: 'uid-welcome',
+        clock: clock,
+      );
+      final progress1 = StudyProgressController(
+        repository: repo1,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(settings1.dispose);
+      addTearDown(progress1.dispose);
+      addTearDown(repo1.dispose);
+
+      // First launch: shows warm welcome screen with icon, title, intro, and Get started.
+      await tester.pumpWidget(
+        BibleStudyApp(
+          key: const ValueKey<String>('launch_1'),
+          studyRepository: testRepository,
+          progressController: progress1,
+          settingsController: settings1,
+          authService: authService1,
+          consentRepository: consentRepo1,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('first_launch_welcome_icon')),
+        findsOneWidget,
+      );
+      expect(find.text('Welcome to Bible Study: John'), findsOneWidget);
+      expect(
+        find.text(
+          "Thank you for joining. Over 25 days you'll pray, read and reflect through the Gospel of John, one short study at a time.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('A quick note on your privacy'), findsNothing);
+
+      // Tapping Get started saves the flag and moves to the softened privacy screen.
+      await tester.tap(
+        find.byKey(const Key('first_launch_get_started_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsNothing,
+      );
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
+      expect(
+        find.text(
+          "We keep this simple. Here's exactly what the app stores, and nothing more.",
+        ),
+        findsOneWidget,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool(LocalSettingsController.firstLaunchWelcomeSeenKey),
+        isTrue,
+      );
+
+      // Second launch (fresh app + fresh controllers, same SharedPreferences):
+      // skips welcome screen and opens straight on the privacy screen.
+      final settings2 = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final repo2 = FakeMembershipRepository.day3Sample(
+        uid: 'uid-welcome',
+        clock: clock,
+      );
+      final progress2 = StudyProgressController(
+        repository: repo2,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(settings2.dispose);
+      addTearDown(progress2.dispose);
+      addTearDown(repo2.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          key: const ValueKey<String>('launch_2'),
+          studyRepository: testRepository,
+          progressController: progress2,
+          settingsController: settings2,
+          authService: FakeAuthService(),
+          consentRepository: FakeConsentRepository(policyVersion: '1.0'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('first_launch_welcome_screen')),
+        findsNothing,
+      );
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
     },
   );
 }

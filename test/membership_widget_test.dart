@@ -213,7 +213,7 @@ void main() {
       expect(settings.reminderEnabled, isFalse);
       expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
       expect(authService.signOutCalls, 1);
-      expect(find.text('Before you sign in'), findsOneWidget);
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
       expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
       expect(
         find.text('Your account and data have been deleted.'),
@@ -589,7 +589,7 @@ void main() {
       expect(authService.reauthCalls, 1);
       expect(authService.deleteCalls, 2);
       expect(authService.signOutCalls, 1);
-      expect(find.text('Before you sign in'), findsOneWidget);
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
       expect(find.byKey(const Key('account_deleted_notice')), findsOneWidget);
     },
   );
