@@ -198,9 +198,19 @@ class GroupMetadata {
   final DateTime closesAt;
   final bool enabled;
 
-  StudyGroupSchedule toSchedule({int totalStudies = 25}) {
+  StudyGroupSchedule toSchedule({
+    DateTime? memberJoinedAt,
+    int totalStudies = 25,
+  }) {
+    final groupStart = toCapeTownDate(startsAt);
+    final effectiveStart = memberJoinedAt != null
+        ? (() {
+            final joinedDate = toCapeTownDate(memberJoinedAt);
+            return joinedDate.isAfter(groupStart) ? joinedDate : groupStart;
+          })()
+        : groupStart;
     return StudyGroupSchedule(
-      startsAt: toCapeTownDate(startsAt),
+      startsAt: effectiveStart,
       closesAt: toCapeTownDate(closesAt),
       totalStudies: totalStudies,
     );
@@ -216,6 +226,7 @@ class MemberProgressRecord {
     required this.joinCode,
     required this.priorDoneAt,
     required this.lastDoneAt,
+    this.joinedAt,
   });
 
   final String uid;
@@ -223,6 +234,10 @@ class MemberProgressRecord {
   final String joinCode;
   final List<DateTime> priorDoneAt;
   final DateTime? lastDoneAt;
+
+  /// Server timestamp when the member joined the group. `null` for legacy
+  /// members created before personal Day 1, who start on the group's startsAt.
+  final DateTime? joinedAt;
 
   /// All completion timestamps in order (at most 25).
   List<DateTime> get completionInstants {
@@ -478,7 +493,12 @@ class StudyProgressController extends ChangeNotifier {
     todayCapeTown: today,
   );
 
-  int get groupCalendarDay => _schedule?.groupCalendarDay(today) ?? 0;
+  /// The member's personal calendar day (1..25, or 0 before start), anchored
+  /// to the later of their join date or the group's startsAt.
+  int get memberCalendarDay => _schedule?.groupCalendarDay(today) ?? 0;
+
+  /// Alias for [memberCalendarDay] kept for compatibility with existing callers.
+  int get groupCalendarDay => memberCalendarDay;
 
   int get unlockedCount => _schedule?.unlockedCount(today) ?? 0;
 
@@ -1124,7 +1144,10 @@ class StudyProgressController extends ChangeNotifier {
 
     _member = member;
     _group = group;
-    _schedule = group.toSchedule(totalStudies: totalStudies);
+    _schedule = group.toSchedule(
+      memberJoinedAt: member.joinedAt,
+      totalStudies: totalStudies,
+    );
     await _pruneSyncedPending(uid, member.completedCount);
     if (_activeUid != uid) {
       return;
@@ -1165,6 +1188,12 @@ class StudyProgressController extends ChangeNotifier {
               return;
             }
             _member = updated;
+            if (_group != null) {
+              _schedule = _group!.toSchedule(
+                memberJoinedAt: updated.joinedAt,
+                totalStudies: totalStudies,
+              );
+            }
             unawaited(_pruneSyncedPending(uid, updated.completedCount));
             notifyListeners();
           },

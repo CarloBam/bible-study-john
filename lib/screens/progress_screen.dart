@@ -40,9 +40,7 @@ class ProgressScreen extends StatelessWidget {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              'Day ${study.study} unlocks on group day ${study.study}.',
-            ),
+            content: Text('Day ${study.study} unlocks on day ${study.study}.'),
           ),
         );
       return;
@@ -151,7 +149,7 @@ class _GridCard extends StatelessWidget {
       groupLine = 'Group study period closed';
     } else {
       groupLine =
-          'Group day ${progressController.groupCalendarDay} of ${progressController.totalStudies}';
+          'Day ${progressController.memberCalendarDay} of ${progressController.totalStudies}';
     }
 
     return SoftCard(
@@ -241,7 +239,7 @@ class _DayButton extends StatelessWidget {
         isNextStudy
             ? 'Missed. Your next study to catch up. Tap to open.'
             : 'Missed. Complete earlier studies first.',
-      StudyTileStatus.locked => 'Locked. Unlocks on group day ${study.study}.',
+      StudyTileStatus.locked => 'Locked. Unlocks on day ${study.study}.',
     };
 
     final (Color fill, Color ink, BorderSide side) = switch (status) {
@@ -376,7 +374,7 @@ class _UpNextCard extends StatelessWidget {
         key: const Key('progress_up_next_row'),
         leading: '${study.study}',
         title: study.title,
-        subtitle: study.study < progressController.groupCalendarDay
+        subtitle: study.study < progressController.memberCalendarDay
             ? 'Ready to catch up'
             : 'Ready today',
         trailing: Icon(Icons.chevron_right, color: palette.secondaryInk),

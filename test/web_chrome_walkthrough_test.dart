@@ -158,8 +158,12 @@ void main() {
       await tester.tap(beginBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Group day 3 of 25'), findsOneWidget);
-      expect(find.text('Day 1 of 25'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
+        'Day 1 of 25',
+      );
+      expect(find.text('Day 1 of 25'), findsWidgets);
+      expect(find.textContaining('catch up'), findsNothing);
       expect(find.text("Start today's study"), findsOneWidget);
 
       // 4. Full lesson (Day 1): thread badge sheet + guided pace -> Mark as done.
@@ -220,7 +224,7 @@ void main() {
       await tester.ensureVisible(finishDone);
       await tester.tap(finishDone);
       await tester.pumpAndSettle();
-      expect(find.text('Day 2 of 25'), findsOneWidget);
+      expect(find.text('All caught up for today'), findsOneWidget);
 
       // 6. Progress tab.
       await tester.tap(

@@ -276,6 +276,7 @@ class FakeMembershipRepository implements MembershipRepository {
       joinCode: joinCode,
       priorDoneAt: const [],
       lastDoneAt: null,
+      joinedAt: now,
     );
     members[uid] = record;
     _controllers[uid]?.add(record);
@@ -326,8 +327,11 @@ class FakeMembershipRepository implements MembershipRepository {
         throw StateError('out-of-order');
       }
 
-      final unlockInstant = group.startsAt.add(Duration(days: studyNumber - 1));
-      if (now.isBefore(unlockInstant) || !now.isBefore(group.closesAt)) {
+      final schedule = group.toSchedule(memberJoinedAt: existing.joinedAt);
+      final serverToday = toCapeTownDate(now);
+      if (schedule.isBeforeStart(serverToday) ||
+          schedule.isClosed(serverToday) ||
+          studyNumber > schedule.unlockedCount(serverToday)) {
         throw StateError('not-unlocked-or-closed');
       }
 
@@ -350,6 +354,7 @@ class FakeMembershipRepository implements MembershipRepository {
         joinCode: existing.joinCode,
         priorDoneAt: List<DateTime>.unmodifiable(nextPrior),
         lastDoneAt: now,
+        joinedAt: existing.joinedAt,
       );
       members[uid] = updated;
       _controllers[uid]?.add(updated);
@@ -534,44 +539,56 @@ void main() {
         );
       }
 
-      // Valid join on Day 3 starts at 0 completions (priorDoneAt: [], lastDoneAt: null).
+      // Valid join on June 3 (group started June 1) starts at personal Day 1
+      // with 0 completions and nothing to catch up.
       expect(
         await controller.joinGroupWithCode('pilot-1.valid-secret'),
         isTrue,
       );
       expect(controller.status, MembershipLoadStatus.ready);
-      expect(controller.groupCalendarDay, 3);
+      expect(controller.memberCalendarDay, 1);
+      expect(controller.groupCalendarDay, 1);
+      expect(controller.catchUpCount, 0);
       expect(controller.completedCount, 0);
       expect(controller.nextStudyNumber, 1);
 
-      // Cannot skip ahead to Day 2 or locked Day 4.
+      // Cannot skip ahead to Day 2 or locked Day 4 on personal Day 1.
       expect(await controller.markStudyDone(2), MarkStudyDoneResult.notAllowed);
       expect(await controller.markStudyDone(4), MarkStudyDoneResult.notAllowed);
 
-      // Late join sequential catch-up: Days 1, 2, 3 all on Day 3.
+      // Complete personal Day 1 -> caught up for today, streak = 1.
       expect(await controller.markStudyDone(1), MarkStudyDoneResult.completed);
-      expect(await controller.markStudyDone(2), MarkStudyDoneResult.completed);
-      expect(await controller.markStudyDone(3), MarkStudyDoneResult.completed);
-      expect(controller.completedCount, 3);
-      expect(controller.streak.currentStreak, 1); // 1 distinct Cape Town date!
+      expect(controller.completedCount, 1);
+      expect(controller.streak.currentStreak, 1);
       expect(controller.journeyState, StudyJourneyState.caughtUp);
 
-      // Repeat completion returns alreadyCompleted without adding a 4th timestamp.
+      // Repeat completion returns alreadyCompleted without adding a 2nd timestamp.
       expect(
-        await controller.markStudyDone(3),
+        await controller.markStudyDone(1),
         MarkStudyDoneResult.alreadyCompleted,
       );
-      expect(controller.completedCount, 3);
+      expect(controller.completedCount, 1);
 
-      // Midnight rollover to Day 4 unlocks Study 4!
+      // Midnight rollover to personal Day 2 unlocks Study 2!
       clock.setDate(DateTime.utc(2026, 6, 4));
       controller.refreshForCurrentDate();
-      expect(controller.groupCalendarDay, 4);
-      expect(controller.nextStudyNumber, 4);
+      expect(controller.memberCalendarDay, 2);
+      expect(controller.nextStudyNumber, 2);
       expect(controller.journeyState, StudyJourneyState.active);
+      expect(await controller.markStudyDone(2), MarkStudyDoneResult.completed);
+      expect(controller.completedCount, 2);
+      expect(controller.streak.currentStreak, 2);
+
+      // Advance 2 more days (to personal Day 4) -> Studies 3 and 4 unlocked for catch-up!
+      clock.setDate(DateTime.utc(2026, 6, 6));
+      controller.refreshForCurrentDate();
+      expect(controller.memberCalendarDay, 4);
+      expect(controller.catchUpCount, 1);
+      expect(await controller.markStudyDone(3), MarkStudyDoneResult.completed);
       expect(await controller.markStudyDone(4), MarkStudyDoneResult.completed);
       expect(controller.completedCount, 4);
-      expect(controller.streak.currentStreak, 2);
+      expect(controller.streak.currentStreak, 3); // 3 distinct Cape Town dates!
+      expect(controller.journeyState, StudyJourneyState.caughtUp);
     });
 
     test('M5 daily group counter: formatCapeTownDayKey, atomic increment once per member per day, midnight switch, and sign-out cleanup', () async {
@@ -1081,10 +1098,13 @@ void main() {
         completedCount: 1,
         clock: clock,
       );
-      await repo.joinGroup(
+      repo.members['uid-bob'] = MemberProgressRecord(
         uid: 'uid-bob',
         groupId: 'pilot-1',
         joinCode: 'valid-secret',
+        priorDoneAt: const [],
+        lastDoneAt: null,
+        joinedAt: DateTime.utc(2026, 6, 1, 7, 0),
       );
       final connectivity = FakeConnectivityMonitor(initialOnline: false);
       addTearDown(repo.dispose);
@@ -1456,10 +1476,13 @@ void main() {
         completedCount: 1,
         clock: clock,
       );
-      await repo.joinGroup(
+      repo.members['uid-bob'] = MemberProgressRecord(
         uid: 'uid-bob',
         groupId: 'pilot-1',
         joinCode: 'valid-secret',
+        priorDoneAt: const [],
+        lastDoneAt: null,
+        joinedAt: DateTime.utc(2026, 6, 1, 7, 0),
       );
       final connectivity = FakeConnectivityMonitor(initialOnline: false);
       addTearDown(repo.dispose);

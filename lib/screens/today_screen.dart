@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/study.dart';
 import '../models/study_progress.dart';
+import '../services/app_config_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/skeleton_placeholders.dart';
 import '../widgets/soft_card.dart';
+import 'remote_notice_screen.dart';
 
 /// Calm Today tab: a quiet date and greeting header, one main card for
 /// today's study (or the before-start / caught-up / complete / closed state),
@@ -19,6 +21,8 @@ class TodayScreen extends StatelessWidget {
     required this.onOpenStudy,
     required this.onOpenProgress,
     this.firstName,
+    this.remoteNotice,
+    this.onDismissRemoteNotice,
   });
 
   final List<Study> studies;
@@ -29,6 +33,8 @@ class TodayScreen extends StatelessWidget {
   /// First name from the signed-in Google account, used only for the
   /// on-screen greeting. Null or empty shows the plain greeting.
   final String? firstName;
+  final RemoteAppConfig? remoteNotice;
+  final VoidCallback? onDismissRemoteNotice;
 
   /// First word of a display name, or null when there is nothing usable.
   static String? firstNameFrom(String? displayName) {
@@ -90,6 +96,14 @@ class TodayScreen extends StatelessWidget {
                 firstName: firstName,
                 progressController: progressController,
               ),
+              if (remoteNotice != null && remoteNotice!.hasBannerNotice) ...[
+                const SizedBox(height: 14),
+                RemoteNoticeBanner(
+                  title: remoteNotice!.noticeTitle,
+                  message: remoteNotice!.noticeMessage,
+                  onDismiss: onDismissRemoteNotice ?? () {},
+                ),
+              ],
               if (progressController.hasSyncError) ...[
                 const SizedBox(height: 14),
                 _SyncErrorNotice(progressController: progressController),
@@ -236,7 +250,7 @@ class _TodayHeader extends StatelessWidget {
       dayLabel = 'Group study period closed';
     } else {
       dayLabel =
-          'Group day ${progressController.groupCalendarDay} of ${progressController.totalStudies}';
+          'Day ${progressController.memberCalendarDay} of ${progressController.totalStudies}';
     }
     final quiet = theme.textTheme.bodyMedium?.copyWith(
       color: palette.secondaryInk,
@@ -264,7 +278,7 @@ class _TodayHeader extends StatelessWidget {
           spacing: 6,
           runSpacing: 2,
           children: [
-            Text(dayLabel, style: quiet),
+            Text(dayLabel, key: const Key('today_day_label'), style: quiet),
             if (groupName != null && groupName.trim().isNotEmpty) ...[
               ExcludeSemantics(child: Text('·', style: quiet)),
               Text(
@@ -307,7 +321,7 @@ class _ActiveStudyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    final isCatchingUp = study.study < progressController.groupCalendarDay;
+    final isCatchingUp = study.study < progressController.memberCalendarDay;
 
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),

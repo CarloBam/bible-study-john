@@ -186,18 +186,27 @@ function writeConsent(uid, policyVersion, useServerTimestamp = true) {
 }
 
 function writeMemberJoin(uid, groupId, joinCode, overrides = {}) {
-  return {
+  const fields = {
+    groupId: { stringValue: groupId },
+    joinCode: { stringValue: joinCode },
+    priorDoneAt: overrides.priorDoneAt ?? { arrayValue: { values: [] } },
+    lastDoneAt: overrides.lastDoneAt ?? { nullValue: null },
+  };
+  const write = {
     update: {
       name: docName(`members/${uid}`),
-      fields: {
-        groupId: { stringValue: groupId },
-        joinCode: { stringValue: joinCode },
-        priorDoneAt: overrides.priorDoneAt ?? { arrayValue: { values: [] } },
-        lastDoneAt: overrides.lastDoneAt ?? { nullValue: null },
-      },
+      fields,
     },
     currentDocument: { exists: false },
   };
+  if (overrides.joinedAt !== undefined) {
+    fields.joinedAt = overrides.joinedAt;
+  } else if (!overrides.omitJoinedAt) {
+    write.updateTransforms = [
+      { fieldPath: 'joinedAt', setToServerValue: 'REQUEST_TIME' },
+    ];
+  }
+  return write;
 }
 
 function writeMemberCompletion(
@@ -205,23 +214,27 @@ function writeMemberCompletion(
   groupId,
   joinCode,
   priorDoneTimestamps,
-  { useServerTimestamp = true, updateTime = null } = {},
+  { useServerTimestamp = true, updateTime = null, joinedAt = undefined } = {},
 ) {
+  const fields = {
+    groupId: { stringValue: groupId },
+    joinCode: { stringValue: joinCode },
+    priorDoneAt: {
+      arrayValue: {
+        values: priorDoneTimestamps.map((ts) => ({ timestampValue: ts })),
+      },
+    },
+    ...(joinedAt !== undefined
+      ? { joinedAt: { timestampValue: joinedAt } }
+      : {}),
+    ...(useServerTimestamp
+      ? {}
+      : { lastDoneAt: { timestampValue: iso(new Date()) } }),
+  };
   const write = {
     update: {
       name: docName(`members/${uid}`),
-      fields: {
-        groupId: { stringValue: groupId },
-        joinCode: { stringValue: joinCode },
-        priorDoneAt: {
-          arrayValue: {
-            values: priorDoneTimestamps.map((ts) => ({ timestampValue: ts })),
-          },
-        },
-        ...(useServerTimestamp
-          ? {}
-          : { lastDoneAt: { timestampValue: iso(new Date()) } }),
-      },
+      fields,
     },
     currentDocument: updateTime ? { updateTime } : { exists: true },
   };
@@ -334,6 +347,13 @@ async function run() {
   await adminSet('config/policy', {
     policyVersion: { stringValue: '1.0' },
   });
+  await adminSet('config/app', {
+    minVersionCode: { integerValue: '4' },
+    noticeActive: { booleanValue: false },
+    noticeTitle: { stringValue: 'Welcome' },
+    noticeMessage: { stringValue: 'All good.' },
+    noticeBlocking: { booleanValue: false },
+  });
 
   // Groups for M4 + M5 scenarios.
   for (const [gid, name, startsAt, closesAt, enabled] of [
@@ -381,14 +401,26 @@ async function run() {
     'sub-after-midnight',
     'after@example.com',
   );
+  const userLateJoin = await signInGoogleUser(
+    'sub-late-join',
+    'late@example.com',
+  );
+  const userLegacyJoin = await signInGoogleUser(
+    'sub-legacy-join',
+    'legacy@example.com',
+  );
   const anon = await signInAnonymousUser();
 
   console.log(
     `Running M5 Auth + Firestore Emulator rules & flow tests (Cape Town today = ${todayKey})...`,
   );
 
-  await test('config/policy, invites/{secret}, and users/{uid} base rules remain enforced', async () => {
+  await test('config/policy, config/app, invites/{secret}, and users/{uid} base rules remain enforced', async () => {
     assert.equal((await fsGet('config/policy')).status, 200);
+    assert.equal((await fsGet('config/app')).status, 200);
+    assert.equal((await fsGet('config/app', userA.token)).status, 200);
+    assert.equal((await fsGet('config/app', anon.token)).status, 200);
+    assert.equal((await fsGet('config')).status, 403);
     assert.equal((await fsGet('config', userA.token)).status, 403);
     assert.equal(
       (
@@ -406,6 +438,34 @@ async function run() {
       ).status,
       403,
     );
+    for (const [label, token] of [
+      ['unauthenticated', null],
+      ['anonymous', anon.token],
+      ['Google user', userA.token],
+    ]) {
+      assert.equal(
+        (
+          await fsCommit(
+            [
+              {
+                update: {
+                  name: docName('config/app'),
+                  fields: { noticeActive: { booleanValue: true } },
+                },
+              },
+            ],
+            token,
+          )
+        ).status,
+        403,
+        `Expected 403 when ${label} writes config/app`,
+      );
+      assert.equal(
+        (await fsDelete('config/app', token)).status,
+        403,
+        `Expected 403 when ${label} deletes config/app`,
+      );
+    }
 
     assert.equal((await fsGet('invites/valid-secret-1', userA.token)).status, 403);
     assert.equal((await fsGet('invites', userA.token)).status, 403);
@@ -452,6 +512,13 @@ async function run() {
         'valid-secret-1',
         { lastDoneAt: { timestampValue: iso(now) } },
       ],
+      [
+        'client-backdated joinedAt',
+        userA,
+        'pilot-1',
+        'valid-secret-1',
+        { joinedAt: { timestampValue: iso(startsDay3) } },
+      ],
     ]) {
       const res = await fsCommit(
         [writeMemberJoin(user.uid, groupId, secret, overrides)],
@@ -485,6 +552,10 @@ async function run() {
       userB.token,
     );
     assert.equal(joinB.status, 200, joinB.text);
+    const joinedAtA = (await fsGet(`members/${userA.uid}`, userA.token)).json
+      .fields.joinedAt.timestampValue;
+    const joinedAtB = (await fsGet(`members/${userB.uid}`, userB.token)).json
+      .fields.joinedAt.timestampValue;
 
     // Before anyone studies today, today's counter document is confirmed missing (404, not 403).
     const beforeGet = await fsGet(`groups/pilot-1/daily/${todayKey}`, userA.token);
@@ -493,7 +564,9 @@ async function run() {
     // User A completes Study 1 atomically with counter create (count = 1).
     const commitA = await fsCommit(
       [
-        writeMemberCompletion(userA.uid, 'pilot-1', 'valid-secret-1', []),
+        writeMemberCompletion(userA.uid, 'pilot-1', 'valid-secret-1', [], {
+          joinedAt: joinedAtA,
+        }),
         writeDailyCountCreate('pilot-1', todayKey, 1),
       ],
       userA.token,
@@ -508,7 +581,9 @@ async function run() {
     // User B completes Study 1 atomically with counter update (count = 2).
     const commitB = await fsCommit(
       [
-        writeMemberCompletion(userB.uid, 'pilot-1', 'valid-secret-1', []),
+        writeMemberCompletion(userB.uid, 'pilot-1', 'valid-secret-1', [], {
+          joinedAt: joinedAtB,
+        }),
         writeDailyCountUpdate('pilot-1', todayKey, 2),
       ],
       userB.token,
@@ -541,6 +616,7 @@ async function run() {
     const initialMember = await fsGet(`members/${userTwoDev.uid}`, userTwoDev.token);
     assert.equal(initialMember.status, 200);
     const t0 = initialMember.json.updateTime;
+    const joinedAtTwoDev = initialMember.json.fields.joinedAt.timestampValue;
 
     // Device 1 commits Study 1 + daily count = 1.
     const dev1 = await fsCommit(
@@ -550,7 +626,7 @@ async function run() {
           'pilot-twodev',
           'valid-secret-twodev',
           [],
-          { updateTime: t0 },
+          { updateTime: t0, joinedAt: joinedAtTwoDev },
         ),
         writeDailyCountCreate('pilot-twodev', todayKey, 1),
       ],
@@ -566,7 +642,7 @@ async function run() {
           'pilot-twodev',
           'valid-secret-twodev',
           [],
-          { updateTime: t0 },
+          { updateTime: t0, joinedAt: joinedAtTwoDev },
         ),
         writeDailyCountCreate('pilot-twodev', todayKey, 1),
       ],
@@ -582,6 +658,7 @@ async function run() {
           'pilot-twodev',
           'valid-secret-twodev',
           [],
+          { joinedAt: joinedAtTwoDev },
         ),
         writeDailyCountUpdate('pilot-twodev', todayKey, 2),
       ],
@@ -599,6 +676,7 @@ async function run() {
           'pilot-twodev',
           'valid-secret-twodev',
           [ts1],
+          { joinedAt: joinedAtTwoDev },
         ),
         writeDailyCountUpdate('pilot-twodev', todayKey, 2),
       ],
@@ -612,21 +690,21 @@ async function run() {
     assert.equal(counter.json.fields.count.integerValue, '1');
   });
 
-  await test('three catch-up studies by one account on one day produce count 1 and block Day 4 read-ahead', async () => {
+  await test('three catch-up studies by one account on personal Day 3 produce count 1 and block Day 4 read-ahead', async () => {
     assert.equal(
       (await fsCommit([writeConsent(userCatchUp.uid, '1.0', true)], userCatchUp.token))
         .status,
       200,
     );
-    assert.equal(
-      (
-        await fsCommit(
-          [writeMemberJoin(userCatchUp.uid, 'pilot-catchup', 'valid-secret-catchup')],
-          userCatchUp.token,
-        )
-      ).status,
-      200,
-    );
+    // Seed userCatchUp as having joined 2 days ago (personal Day 3, Studies 1..3 unlocked).
+    const joined2DaysAgo = iso(addDays(startsDay3, 0.25));
+    await adminSet(`members/${userCatchUp.uid}`, {
+      groupId: { stringValue: 'pilot-catchup' },
+      joinCode: { stringValue: 'valid-secret-catchup' },
+      priorDoneAt: { arrayValue: { values: [] } },
+      lastDoneAt: { nullValue: null },
+      joinedAt: { timestampValue: joined2DaysAgo },
+    });
 
     // First completion today WITHOUT counter write MUST BE DENIED!
     const missingCounter = await fsCommit(
@@ -636,6 +714,7 @@ async function run() {
           'pilot-catchup',
           'valid-secret-catchup',
           [],
+          { joinedAt: joined2DaysAgo },
         ),
       ],
       userCatchUp.token,
@@ -654,6 +733,7 @@ async function run() {
           'pilot-catchup',
           'valid-secret-catchup',
           [],
+          { joinedAt: joined2DaysAgo },
         ),
         writeDailyCountCreate('pilot-catchup', todayKey, 1),
       ],
@@ -671,6 +751,7 @@ async function run() {
           'pilot-catchup',
           'valid-secret-catchup',
           [t1],
+          { joinedAt: joined2DaysAgo },
         ),
         writeDailyCountUpdate('pilot-catchup', todayKey, 2),
       ],
@@ -686,6 +767,7 @@ async function run() {
           'pilot-catchup',
           'valid-secret-catchup',
           [t1],
+          { joinedAt: joined2DaysAgo },
         ),
       ],
       userCatchUp.token,
@@ -702,6 +784,7 @@ async function run() {
           'pilot-catchup',
           'valid-secret-catchup',
           [t1, t2],
+          { joinedAt: joined2DaysAgo },
         ),
       ],
       userCatchUp.token,
@@ -726,11 +809,218 @@ async function run() {
           'pilot-catchup',
           'valid-secret-catchup',
           [t1, t2, t3],
+          { joinedAt: joined2DaysAgo },
         ),
       ],
       userCatchUp.token,
     );
     assert.equal(s4ReadAhead.status, 403, 'Read-ahead to Day 4 must be denied');
+  });
+
+  await test('personal Day 1: late joiner unlocks only Day 1 today, cannot alter joinedAt, and cannot write other members', async () => {
+    assert.equal(
+      (
+        await fsCommit(
+          [writeConsent(userLateJoin.uid, '1.0', true)],
+          userLateJoin.token,
+        )
+      ).status,
+      200,
+    );
+    // Join pilot-1 (which started 2 days ago) right now -> personal Day 1 is today.
+    const joinLate = await fsCommit(
+      [writeMemberJoin(userLateJoin.uid, 'pilot-1', 'valid-secret-1')],
+      userLateJoin.token,
+    );
+    assert.equal(joinLate.status, 200, joinLate.text);
+
+    const lateDoc = await fsGet(`members/${userLateJoin.uid}`, userLateJoin.token);
+    assert.equal(lateDoc.status, 200);
+    const lateJoinedAt = lateDoc.json.fields.joinedAt.timestampValue;
+    assert.ok(lateJoinedAt, 'joinedAt server timestamp must be stored on join');
+
+    // Study 1 succeeds today (atomic with pilot-1 daily counter 2 -> 3).
+    const s1Late = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLateJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [],
+          { joinedAt: lateJoinedAt },
+        ),
+        writeDailyCountUpdate('pilot-1', todayKey, 3),
+      ],
+      userLateJoin.token,
+    );
+    assert.equal(s1Late.status, 200, s1Late.text);
+    const lateT1 = (
+      await fsGet(`members/${userLateJoin.uid}`, userLateJoin.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // Study 2 on join day MUST BE DENIED even though group started 2 days ago!
+    const s2LateBlocked = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLateJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [lateT1],
+          { joinedAt: lateJoinedAt },
+        ),
+      ],
+      userLateJoin.token,
+    );
+    assert.equal(
+      s2LateBlocked.status,
+      403,
+      'Late joiner must not unlock Day 2 on their personal Day 1',
+    );
+
+    // Trying to backdate joinedAt to startsDay3 -> 403 DENIED.
+    const backdateAttempt = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLateJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [lateT1],
+          { joinedAt: iso(startsDay3) },
+        ),
+      ],
+      userLateJoin.token,
+    );
+    assert.equal(
+      backdateAttempt.status,
+      403,
+      'Member must not backdate joinedAt on update',
+    );
+
+    // Trying to strip joinedAt -> 403 DENIED.
+    const stripJoinedAtAttempt = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLateJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [lateT1],
+        ),
+      ],
+      userLateJoin.token,
+    );
+    assert.equal(
+      stripJoinedAtAttempt.status,
+      403,
+      'Member must not remove joinedAt on update',
+    );
+
+    // Member cannot write or read another member's document.
+    assert.equal(
+      (await fsGet(`members/${userLateJoin.uid}`, userA.token)).status,
+      403,
+    );
+    assert.equal(
+      (
+        await fsCommit(
+          [
+            writeMemberCompletion(
+              userLateJoin.uid,
+              'pilot-1',
+              'valid-secret-1',
+              [lateT1],
+              { joinedAt: lateJoinedAt },
+            ),
+          ],
+          userA.token,
+        )
+      ).status,
+      403,
+      'Another member must not be able to update members/{otherUid}',
+    );
+  });
+
+  await test('backward compatibility: older client joining without joinedAt can join and complete studies using group startsAt', async () => {
+    assert.equal(
+      (
+        await fsCommit(
+          [writeConsent(userLegacyJoin.uid, '1.0', true)],
+          userLegacyJoin.token,
+        )
+      ).status,
+      200,
+    );
+
+    // Older client (1.0.0 / 1.0.2 / web preview) omits joinedAt on join -> 200 OK.
+    const joinLegacy = await fsCommit(
+      [
+        writeMemberJoin(userLegacyJoin.uid, 'pilot-1', 'valid-secret-1', {
+          omitJoinedAt: true,
+        }),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(joinLegacy.status, 200, joinLegacy.text);
+
+    const legacyDoc = await fsGet(
+      `members/${userLegacyJoin.uid}`,
+      userLegacyJoin.token,
+    );
+    assert.equal(legacyDoc.status, 200);
+    assert.equal(legacyDoc.json.fields.joinedAt, undefined);
+
+    // Study 1 succeeds (atomic with pilot-1 daily counter 3 -> 4).
+    const s1Legacy = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLegacyJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [],
+        ),
+        writeDailyCountUpdate('pilot-1', todayKey, 4),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(s1Legacy.status, 200, s1Legacy.text);
+    const legacyT1 = (
+      await fsGet(`members/${userLegacyJoin.uid}`, userLegacyJoin.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // Study 2 succeeds immediately because absent joinedAt falls back to group startsAt (Day 3).
+    const s2Legacy = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLegacyJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [legacyT1],
+        ),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(s2Legacy.status, 200, s2Legacy.text);
+    const legacyT2 = (
+      await fsGet(`members/${userLegacyJoin.uid}`, userLegacyJoin.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // Trying to inject joinedAt later on update is still denied.
+    const injectJoinedAt = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLegacyJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [legacyT1, legacyT2],
+          { joinedAt: iso(startsDay3) },
+        ),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(
+      injectJoinedAt.status,
+      403,
+      'Legacy member without joinedAt must not inject joinedAt on update',
+    );
   });
 
   await test('isolated counter writes, wrong increments, extra fields, and cross-group writes are denied', async () => {
@@ -749,6 +1039,8 @@ async function run() {
       ).status,
       200,
     );
+    const joinedAtC = (await fsGet(`members/${userC.uid}`, userC.token)).json
+      .fields.joinedAt.timestampValue;
 
     // Isolated counter create without matching member completion -> 403 DENIED.
     assert.equal(
@@ -779,7 +1071,9 @@ async function run() {
       (
         await fsCommit(
           [
-            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', []),
+            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', [], {
+              joinedAt: joinedAtC,
+            }),
             writeDailyCountCreate('pilot-2', todayKey, 2),
           ],
           userC.token,
@@ -798,7 +1092,9 @@ async function run() {
         (
           await fsCommit(
             [
-              writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', []),
+              writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', [], {
+                joinedAt: joinedAtC,
+              }),
               writeDailyCountUpdate('pilot-2', todayKey, badCount),
             ],
             userC.token,
@@ -819,7 +1115,9 @@ async function run() {
       (
         await fsCommit(
           [
-            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', []),
+            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', [], {
+              joinedAt: joinedAtC,
+            }),
             writeDailyCountCreate('pilot-2', todayKey, 1, {
               uid: { stringValue: userC.uid },
             }),
@@ -836,7 +1134,9 @@ async function run() {
       (
         await fsCommit(
           [
-            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', []),
+            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', [], {
+              joinedAt: joinedAtC,
+            }),
             writeDailyCountCreate('pilot-2', yesterdayKey, 1),
           ],
           userC.token,
@@ -851,8 +1151,10 @@ async function run() {
       (
         await fsCommit(
           [
-            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', []),
-            writeDailyCountUpdate('pilot-1', todayKey, 3),
+            writeMemberCompletion(userC.uid, 'pilot-2', 'valid-secret-2', [], {
+              joinedAt: joinedAtC,
+            }),
+            writeDailyCountUpdate('pilot-1', todayKey, 4),
           ],
           userC.token,
         )
@@ -1133,6 +1435,7 @@ async function run() {
       'groups/pilot-1',
       'invites/valid-secret-1',
       'config/policy',
+      'config/app',
       `groups/pilot-1/daily/${todayKey}`,
     ]) {
       assert.equal(

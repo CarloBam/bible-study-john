@@ -58,6 +58,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
   static const String joinCodeField = 'joinCode';
   static const String priorDoneAtField = 'priorDoneAt';
   static const String lastDoneAtField = 'lastDoneAt';
+  static const String joinedAtField = 'joinedAt';
 
   static const String groupNameField = 'name';
   static const String startsAtField = 'startsAt';
@@ -179,6 +180,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
       joinCodeField: joinCode,
       priorDoneAtField: <Timestamp>[],
       lastDoneAtField: null,
+      joinedAtField: FieldValue.serverTimestamp(),
     });
   }
 
@@ -249,12 +251,16 @@ class FirestoreMembershipRepository implements MembershipRepository {
 
         final nextPrior = <Timestamp>[...priorTimestamps, ?lastTimestamp];
 
-        transaction.update(memberRef, {
+        final updatePayload = <String, Object?>{
           groupIdField: data[groupIdField],
           joinCodeField: data[joinCodeField],
           priorDoneAtField: nextPrior,
           lastDoneAtField: FieldValue.serverTimestamp(),
-        });
+          if (data.containsKey(joinedAtField) &&
+              data[joinedAtField] is Timestamp)
+            joinedAtField: data[joinedAtField],
+        };
+        transaction.update(memberRef, updatePayload);
 
         if (isFirstCompletionToday &&
             dailyRef != null &&
@@ -313,6 +319,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
           if (_parseTimestamp(item) case final DateTime dt) dt,
     ];
     final lastDoneAt = _parseTimestamp(data[lastDoneAtField]);
+    final joinedAt = _parseTimestamp(data[joinedAtField]);
 
     return MemberProgressRecord(
       uid: uid,
@@ -320,6 +327,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
       joinCode: joinCode,
       priorDoneAt: List<DateTime>.unmodifiable(priorDoneAt),
       lastDoneAt: lastDoneAt,
+      joinedAt: joinedAt,
     );
   }
 

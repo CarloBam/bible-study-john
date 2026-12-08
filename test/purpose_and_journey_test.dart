@@ -174,7 +174,10 @@ void main() {
 
         // Dismisses to Today and stores welcome_purpose_seen = true.
         expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
-        expect(find.text('Group day 3 of 25'), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
+          'Day 1 of 25',
+        );
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getBool(PurposeWelcomeScreen.seenPrefKey), isTrue);
 
@@ -206,7 +209,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
-        expect(find.text('Group day 3 of 25'), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
+          'Day 1 of 25',
+        );
       },
     );
 
