@@ -168,8 +168,8 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && hasCurrentConsent(uid)
         && validMemberShape(request.resource.data)
-        && 'joinedAt' in request.resource.data
-        && request.resource.data.joinedAt == request.time
+        && (!('joinedAt' in request.resource.data)
+            || request.resource.data.joinedAt == request.time)
         && request.resource.data.priorDoneAt.size() == 0
         && request.resource.data.lastDoneAt == null
         && exists(/databases/$(database)/documents/invites/$(request.resource.data.joinCode))

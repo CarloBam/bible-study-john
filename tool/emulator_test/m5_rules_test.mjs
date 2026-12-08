@@ -405,6 +405,10 @@ async function run() {
     'sub-late-join',
     'late@example.com',
   );
+  const userLegacyJoin = await signInGoogleUser(
+    'sub-legacy-join',
+    'legacy@example.com',
+  );
   const anon = await signInAnonymousUser();
 
   console.log(
@@ -507,13 +511,6 @@ async function run() {
         'pilot-1',
         'valid-secret-1',
         { lastDoneAt: { timestampValue: iso(now) } },
-      ],
-      [
-        'missing joinedAt',
-        userA,
-        'pilot-1',
-        'valid-secret-1',
-        { omitJoinedAt: true },
       ],
       [
         'client-backdated joinedAt',
@@ -939,6 +936,90 @@ async function run() {
       ).status,
       403,
       'Another member must not be able to update members/{otherUid}',
+    );
+  });
+
+  await test('backward compatibility: older client joining without joinedAt can join and complete studies using group startsAt', async () => {
+    assert.equal(
+      (
+        await fsCommit(
+          [writeConsent(userLegacyJoin.uid, '1.0', true)],
+          userLegacyJoin.token,
+        )
+      ).status,
+      200,
+    );
+
+    // Older client (1.0.0 / 1.0.2 / web preview) omits joinedAt on join -> 200 OK.
+    const joinLegacy = await fsCommit(
+      [
+        writeMemberJoin(userLegacyJoin.uid, 'pilot-1', 'valid-secret-1', {
+          omitJoinedAt: true,
+        }),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(joinLegacy.status, 200, joinLegacy.text);
+
+    const legacyDoc = await fsGet(
+      `members/${userLegacyJoin.uid}`,
+      userLegacyJoin.token,
+    );
+    assert.equal(legacyDoc.status, 200);
+    assert.equal(legacyDoc.json.fields.joinedAt, undefined);
+
+    // Study 1 succeeds (atomic with pilot-1 daily counter 3 -> 4).
+    const s1Legacy = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLegacyJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [],
+        ),
+        writeDailyCountUpdate('pilot-1', todayKey, 4),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(s1Legacy.status, 200, s1Legacy.text);
+    const legacyT1 = (
+      await fsGet(`members/${userLegacyJoin.uid}`, userLegacyJoin.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // Study 2 succeeds immediately because absent joinedAt falls back to group startsAt (Day 3).
+    const s2Legacy = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLegacyJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [legacyT1],
+        ),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(s2Legacy.status, 200, s2Legacy.text);
+    const legacyT2 = (
+      await fsGet(`members/${userLegacyJoin.uid}`, userLegacyJoin.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // Trying to inject joinedAt later on update is still denied.
+    const injectJoinedAt = await fsCommit(
+      [
+        writeMemberCompletion(
+          userLegacyJoin.uid,
+          'pilot-1',
+          'valid-secret-1',
+          [legacyT1, legacyT2],
+          { joinedAt: iso(startsDay3) },
+        ),
+      ],
+      userLegacyJoin.token,
+    );
+    assert.equal(
+      injectJoinedAt.status,
+      403,
+      'Legacy member without joinedAt must not inject joinedAt on update',
     );
   });
 
