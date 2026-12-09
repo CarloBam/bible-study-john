@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../config/preview_mode.dart';
 import '../services/connectivity_monitor.dart';
 import '../services/membership_repository.dart';
 import '../services/pending_completion_store.dart';
@@ -190,6 +191,7 @@ class GroupMetadata {
     required this.closesAt,
     this.name,
     this.enabled = true,
+    this.allDaysOpen = false,
   });
 
   final String id;
@@ -197,6 +199,7 @@ class GroupMetadata {
   final DateTime startsAt;
   final DateTime closesAt;
   final bool enabled;
+  final bool allDaysOpen;
 
   StudyGroupSchedule toSchedule({
     DateTime? memberJoinedAt,
@@ -584,6 +587,15 @@ class StudyProgressController extends ChangeNotifier {
     }
     return _pendingCompletions.any((item) => item.studyNumber == studyNumber);
   }
+
+  /// True when every lesson opens for reading without unlocking completion
+  /// (either because the group sets `allDaysOpen: true` or the compile-time
+  /// `PREVIEW_ALL_LESSONS` flag is enabled).
+  bool get allLessonsOpenForReading =>
+      previewAllLessons || (_group?.allDaysOpen ?? false);
+
+  /// True when the current group enables reviewer read-all access.
+  bool get isReviewGroup => _group?.allDaysOpen ?? false;
 
   /// Only the member's earliest incomplete unlocked study can be marked done.
   bool canMarkDone(int studyNumber) => nextStudyNumber == studyNumber;

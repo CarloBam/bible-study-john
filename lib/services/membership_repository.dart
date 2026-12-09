@@ -64,6 +64,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
   static const String startsAtField = 'startsAt';
   static const String closesAtField = 'closesAt';
   static const String enabledField = 'enabled';
+  static const String allDaysOpenField = 'allDaysOpen';
   static const String countField = 'count';
 
   final FirebaseFirestore _firestore;
@@ -101,7 +102,11 @@ class FirestoreMembershipRepository implements MembershipRepository {
     if (!snapshot.exists) {
       return null;
     }
-    final data = snapshot.data();
+    return parseGroup(groupId, snapshot.data());
+  }
+
+  /// Parses a `groups/{gid}` document map into [GroupMetadata].
+  static GroupMetadata? parseGroup(String groupId, Map<String, dynamic>? data) {
     if (data == null) {
       return null;
     }
@@ -117,6 +122,9 @@ class FirestoreMembershipRepository implements MembershipRepository {
     final enabled = data[enabledField] is bool
         ? data[enabledField] as bool
         : true;
+    final allDaysOpen = data[allDaysOpenField] is bool
+        ? data[allDaysOpenField] as bool
+        : false;
 
     return GroupMetadata(
       id: groupId,
@@ -124,6 +132,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
       startsAt: startsAt,
       closesAt: closesAt,
       enabled: enabled,
+      allDaysOpen: allDaysOpen,
     );
   }
 
