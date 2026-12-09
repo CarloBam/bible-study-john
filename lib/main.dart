@@ -247,6 +247,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   void _handleMembershipStatusChanged() {
     final nextStatus = _progressController.status;
+    if (_lastMembershipStatus == MembershipLoadStatus.ready &&
+        nextStatus == MembershipLoadStatus.needsGroup) {
+      _scaffoldMessengerKey.currentState?.clearSnackBars();
+    }
     if (_lastMembershipStatus != MembershipLoadStatus.ready &&
         nextStatus == MembershipLoadStatus.ready) {
       // Once the group's closesAt is loaded, refresh reminder bounds cleanly.

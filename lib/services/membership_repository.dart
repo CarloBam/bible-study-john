@@ -33,6 +33,10 @@ abstract interface class MembershipRepository {
     required String joinCode,
   });
 
+  /// Deletes the signed-in member's `members/{uid}` document so they can join
+  /// a different group with a new invite code.
+  Future<void> leaveGroup(String uid);
+
   /// Saves completion of [studyNumber] (1..25) once inside a transaction,
   /// appending the previous trusted `lastDoneAt` to `priorDoneAt`, writing
   /// `FieldValue.serverTimestamp()` to `lastDoneAt`, and incrementing
@@ -191,6 +195,11 @@ class FirestoreMembershipRepository implements MembershipRepository {
       lastDoneAtField: null,
       joinedAtField: FieldValue.serverTimestamp(),
     });
+  }
+
+  @override
+  Future<void> leaveGroup(String uid) async {
+    await _firestore.collection(membersCollection).doc(uid).delete();
   }
 
   @override

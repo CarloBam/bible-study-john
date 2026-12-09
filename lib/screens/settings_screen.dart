@@ -174,6 +174,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _handleChangeGroup() async {
+    final progress = widget.progressController;
+    final rawGroupName = progress.group?.name?.trim() ?? '';
+    final groupDisplay = rawGroupName.isNotEmpty
+        ? rawGroupName
+        : 'your current group';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Change group?'),
+        content: Text(
+          "You'll leave $groupDisplay and your progress will start again at Day 1 in your new group. You'll need a code from the new group's leader.",
+        ),
+        actions: [
+          TextButton(
+            key: const Key('cancel_change_group_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm_change_group_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave and enter code'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final ok = await progress.leaveGroup();
+    if (!mounted || ok) {
+      return;
+    }
+    final message =
+        progress.errorMessage ??
+        'Could not leave your group right now. Check your connection and try again.';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _handleDeleteAccount() async {
     final palette = AppTheme.paletteOf(context);
     final confirmed = await showDialog<bool>(
@@ -489,6 +534,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: settings.showGroupActivity,
                       onChanged: settings.setShowGroupActivity,
                     ),
+                    const _RowDivider(),
+                    _RowTile(
+                      key: const Key('settings_change_group_button'),
+                      title: 'Change group',
+                      badgeText: widget.progressController.group?.name?.trim(),
+                      badgeKey: const Key('settings_current_group_name'),
+                      subtitle: 'Join a different study group with a new code.',
+                      onTap: (auth.isBusy || widget.progressController.isBusy)
+                          ? null
+                          : _handleChangeGroup,
+                    ),
                   ],
                 ),
               ),
@@ -711,6 +767,8 @@ class _RowTile extends StatelessWidget {
   const _RowTile({
     super.key,
     required this.title,
+    this.badgeText,
+    this.badgeKey,
     this.subtitle,
     this.titleColor,
     this.trailing,
@@ -719,6 +777,8 @@ class _RowTile extends StatelessWidget {
   });
 
   final String title;
+  final String? badgeText;
+  final Key? badgeKey;
   final String? subtitle;
   final Color? titleColor;
   final Widget? trailing;
@@ -729,6 +789,7 @@ class _RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
+    final hasBadge = badgeText != null && badgeText!.isNotEmpty;
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -750,6 +811,15 @@ class _RowTile extends StatelessWidget {
                           color: titleColor,
                         ),
                       ),
+                      if (hasBadge)
+                        Text(
+                          badgeText!,
+                          key: badgeKey,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: palette.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       if (subtitle != null)
                         Text(
                           subtitle!,

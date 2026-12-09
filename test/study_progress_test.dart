@@ -92,6 +92,8 @@ class FakeMembershipRepository implements MembershipRepository {
   Object? completeError;
   Object? Function(int studyNumber)? completeErrorForStudy;
   bool dailyCountUnavailable = false;
+  int leaveGroupCalls = 0;
+  Object? leaveError;
 
   /// Helper matching the M1/M2/M3 Group Day 3 test scenario: Group started
   /// 2026-06-01 (midnight SAST = 2026-05-31T22:00Z), closes 2026-07-15,
@@ -283,6 +285,16 @@ class FakeMembershipRepository implements MembershipRepository {
     );
     members[uid] = record;
     _controllers[uid]?.add(record);
+  }
+
+  @override
+  Future<void> leaveGroup(String uid) async {
+    leaveGroupCalls++;
+    if (leaveError != null) {
+      throw leaveError!;
+    }
+    members.remove(uid);
+    _controllers[uid]?.add(null);
   }
 
   @override

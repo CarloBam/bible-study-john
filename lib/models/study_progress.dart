@@ -429,6 +429,7 @@ class StudyProgressController extends ChangeNotifier {
   bool _isAppInForeground = true;
 
   bool _isBusy = false;
+  bool _isLeavingGroup = false;
   String? _errorMessage;
   String? _joinErrorMessage;
 
@@ -728,6 +729,75 @@ class StudyProgressController extends ChangeNotifier {
       }
       return false;
     } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Leaves the current study group by deleting `members/{uid}` and returning
+  /// to [MembershipLoadStatus.needsGroup] so the existing [JoinGroupScreen]
+  /// flow lets the user join a different group with a new invite code.
+  ///
+  /// If the device is offline or deletion fails, leaves the current membership
+  /// untouched, sets a friendly [errorMessage], and returns `false`.
+  Future<bool> leaveGroup() async {
+    final uid = _activeUid;
+    if (uid == null || _isBusy || _status != MembershipLoadStatus.ready) {
+      return false;
+    }
+
+    _errorMessage = null;
+    _isBusy = true;
+    _isLeavingGroup = true;
+    notifyListeners();
+
+    try {
+      final inFlight = _activeSyncFuture;
+      if (inFlight != null) {
+        await inFlight;
+        if (_activeUid != uid) {
+          return false;
+        }
+      }
+
+      final hasConnectivity = await connectivityMonitor.hasConnectivity();
+      if (_activeUid != uid) {
+        return false;
+      }
+      if (!hasConnectivity) {
+        _errorMessage =
+            'You appear to be offline. Connect to the internet and try again.';
+        return false;
+      }
+
+      await repository.leaveGroup(uid);
+      if (_activeUid != uid) {
+        return false;
+      }
+
+      await pendingStore.clearForUid(uid);
+      if (_activeUid != uid) {
+        return false;
+      }
+
+      _detachSubscriptionsAndTimers();
+      _member = null;
+      _group = null;
+      _schedule = null;
+      _pendingCompletions = const [];
+      _activeDailyCountKey = null;
+      _dailyGroupCount = const DailyGroupCountState.loading();
+      _joinErrorMessage = null;
+      _errorMessage = null;
+      _status = MembershipLoadStatus.needsGroup;
+      return true;
+    } catch (_) {
+      if (_activeUid == uid) {
+        _errorMessage = 'Could not leave your group right now. Check your connection and try again.';
+      }
+      return false;
+    } finally {
+      _isLeavingGroup = false;
       _isBusy = false;
       notifyListeners();
     }
@@ -1219,6 +1289,9 @@ class StudyProgressController extends ChangeNotifier {
               return;
             }
             if (updated == null) {
+              if (_isLeavingGroup) {
+                return;
+              }
               final dailySub = _dailyCountSubscription;
               _dailyCountSubscription = null;
               if (dailySub != null) {
@@ -1340,6 +1413,28 @@ class StudyProgressController extends ChangeNotifier {
         _syncTimer = null;
       }
     });
+  }
+
+  void _detachSubscriptionsAndTimers() {
+    _midnightTimer?.cancel();
+    _midnightTimer = null;
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    final sub = _memberSubscription;
+    _memberSubscription = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    final dailySub = _dailyCountSubscription;
+    _dailyCountSubscription = null;
+    if (dailySub != null) {
+      unawaited(dailySub.cancel());
+    }
+    final connSub = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (connSub != null) {
+      unawaited(connSub.cancel());
+    }
   }
 
   Future<void> _cancelSubscriptionAndTimer() async {

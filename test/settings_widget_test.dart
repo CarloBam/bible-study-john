@@ -540,4 +540,154 @@ void main() {
       expect(find.text('5'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Change group shows current group name, handles Cancel, offline/error failure without losing membership, and Confirm -> JoinGroupScreen -> new group Day 1',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
+
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'test-uid',
+        completedCount: 2,
+        clock: clock,
+      );
+      repo.groups['new-group'] = GroupMetadata(
+        id: 'new-group',
+        name: 'New Church Group',
+        startsAt: DateTime.utc(2026, 5, 31, 22, 0),
+        closesAt: DateTime.utc(2026, 7, 15, 22, 0),
+      );
+      repo.invites['new-secret'] = FakeInvite(
+        groupId: 'new-group',
+        enabled: true,
+        expiresAt: DateTime.utc(2026, 7, 1),
+      );
+      final connectivity = FakeConnectivityMonitor(initialOnline: true);
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final changeGroupRow = find.byKey(
+        const Key('settings_change_group_button'),
+      );
+      await tester.scrollUntilVisible(changeGroupRow, 250);
+      await tester.ensureVisible(changeGroupRow);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change group'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('settings_current_group_name')))
+            .data,
+        'Church Group Pilot',
+      );
+      expect(
+        find.text('Join a different study group with a new code.'),
+        findsOneWidget,
+      );
+
+      // 1. Cancel keeps membership intact.
+      await tester.tap(changeGroupRow);
+      await tester.pumpAndSettle();
+      expect(find.text('Change group?'), findsOneWidget);
+      expect(
+        find.text(
+          "You'll leave Church Group Pilot and your progress will start again at Day 1 in your new group. You'll need a code from the new group's leader.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Leave and enter code'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('cancel_change_group_button')));
+      await tester.pumpAndSettle();
+      expect(repo.leaveGroupCalls, 0);
+      expect(progress.status, MembershipLoadStatus.ready);
+      expect(progress.completedCount, 2);
+
+      // 2. Offline failure shows a friendly message and preserves membership.
+      connectivity.setOnline(false);
+      await tester.tap(changeGroupRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_change_group_button')));
+      await tester.pumpAndSettle();
+
+      expect(repo.leaveGroupCalls, 0);
+      expect(progress.status, MembershipLoadStatus.ready);
+      expect(progress.completedCount, 2);
+      expect(find.textContaining('offline'), findsOneWidget);
+
+      // 3. Repository delete error shows a friendly message and preserves membership.
+      connectivity.setOnline(true);
+      repo.leaveError = StateError('server-error');
+      await tester.tap(changeGroupRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_change_group_button')));
+      await tester.pumpAndSettle();
+
+      expect(repo.leaveGroupCalls, 1);
+      expect(progress.status, MembershipLoadStatus.ready);
+      expect(progress.completedCount, 2);
+      expect(find.textContaining('Could not leave your group'), findsOneWidget);
+
+      // 4. Confirm when online deletes members/{uid} and opens JoinGroupScreen.
+      repo.leaveError = null;
+      await tester.tap(changeGroupRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_change_group_button')));
+      await tester.pumpAndSettle();
+
+      expect(repo.leaveGroupCalls, 2);
+      expect(repo.members.containsKey('test-uid'), isFalse);
+      expect(progress.status, MembershipLoadStatus.needsGroup);
+      expect(progress.isBusy, isFalse);
+      expect(find.text('Enter your invite code'), findsOneWidget);
+
+      // Joining the new group starts cleanly at personal Day 1.
+      await tester.enterText(
+        find.byKey(const Key('invite_code_field')),
+        'new-group.new-secret',
+      );
+      await tester.ensureVisible(find.byKey(const Key('join_group_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('join_group_button')));
+      await tester.pumpAndSettle();
+
+      expect(progress.status, MembershipLoadStatus.ready);
+      expect(find.text('New Church Group'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
+        'Day 1 of 25',
+      );
+      expect(progress.completedCount, 0);
+    },
+  );
 }
