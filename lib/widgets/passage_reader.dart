@@ -12,7 +12,7 @@ typedef ModeAwareUrlLauncher = Future<bool> Function(Uri uri, LaunchMode mode);
 /// In this build, passages open on https://www.esv.org with no API keys,
 /// embedded text, prefetching, or Bible text caching.
 abstract interface class PassageReaderAdapter {
-  String get buttonLabel;
+  String buttonLabelFor(String passage);
 
   Uri buildPassageUri(String passage);
 
@@ -35,7 +35,7 @@ class EsvPassageReaderAdapter implements PassageReaderAdapter {
   final ModeAwareUrlLauncher _modeLauncher;
 
   @override
-  String get buttonLabel => 'Read on ESV.org';
+  String buttonLabelFor(String passage) => 'Read $passage';
 
   /// Normalises range dashes (en-dash, em-dash, minus) to ASCII `-` for the
   /// URL only, leaving the displayed passage reference untouched.
@@ -81,9 +81,58 @@ class EsvPassageReaderAdapter implements PassageReaderAdapter {
   }
 }
 
-/// Displays the "Read" section with the verbatim passage reference, "Read on
-/// ESV.org" button, a brief inline helper under the button for the first three
-/// opens, and an inline retry prompt if opening fails.
+/// Computes the plain-language stopping instruction for a Bible [passage].
+///
+/// - Same-chapter range (for example `"John 1:1–18"`):
+///   `"Stop at the end of verse 18, then tap ✕ to come back."`
+/// - Cross-chapter range (for example `"John 7:53–8:11"`):
+///   `"Stop at the end of John 8:11, then tap ✕ to come back."`
+/// - Single verse (for example `"John 3:16"`):
+///   `"Read just this verse."`
+/// - Whole chapter or chapter range (for example `"John 20"`):
+///   `"Stop at the end of chapter 20, then tap ✕ to come back."`
+///
+/// Returns `null` if [passage] cannot be parsed.
+String? readingStopInstruction(String passage) {
+  final trimmed = passage.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+
+  final match = RegExp(
+    r'^(.+?)\s+(\d+)(?::(\d+))?(?:\s*[-\u2013\u2014\u2212]\s*(?:(\d+):)?(\d+))?$',
+  ).firstMatch(trimmed);
+  if (match == null) {
+    return null;
+  }
+
+  final book = match.group(1)!.trim();
+  final startChapter = match.group(2)!;
+  final startVerse = match.group(3);
+  final endChapter = match.group(4);
+  final endNumber = match.group(5);
+
+  if (startVerse != null) {
+    if (endNumber == null) {
+      return 'Read just this verse.';
+    }
+    if (endChapter != null && endChapter != startChapter) {
+      return 'Stop at the end of $book $endChapter:$endNumber, then tap ✕ to come back.';
+    }
+    if (endNumber == startVerse) {
+      return 'Read just this verse.';
+    }
+    return 'Stop at the end of verse $endNumber, then tap ✕ to come back.';
+  }
+
+  final finalChapter = endNumber ?? startChapter;
+  return 'Stop at the end of chapter $finalChapter, then tap ✕ to come back.';
+}
+
+/// Displays the "Read" section with a "Today's reading" card showing the
+/// passage and stopping instruction, a "Read [passage]" button opening ESV.org,
+/// a brief inline helper under the button for the first three opens, and an
+/// inline retry prompt if opening fails.
 class PassageReaderSection extends StatefulWidget {
   const PassageReaderSection({
     super.key,
@@ -201,6 +250,7 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
     final palette = AppTheme.paletteOf(context);
     final showReturnHelper =
         (_openCount ?? 0) < PassageReaderSection.esvHelperMaxOpens;
+    final stopInstruction = readingStopInstruction(widget.passage);
 
     return Card(
       child: Padding(
@@ -232,20 +282,59 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              widget.passage,
-              style: AppTheme.passageReferenceStyle(context),
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('todays_reading_card'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant,
+                  width: 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Today's reading",
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: palette.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.passage,
+                    key: const Key('todays_reading_passage'),
+                    style: AppTheme.passageReferenceStyle(context),
+                  ),
+                  if (stopInstruction != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      stopInstruction,
+                      key: const Key('todays_reading_stop_text'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: palette.onSurface,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             Semantics(
               button: true,
-              hint: 'Opens ${widget.passage} in a reading window.',
+              hint: 'Opens ${widget.passage} on ESV.org in a reading window.',
               child: FilledButton.icon(
+                key: const Key('read_passage_button'),
                 onPressed: _opening ? null : _handleOpen,
                 icon: const Icon(Icons.open_in_new),
                 label: Text(
-                  _opening ? 'Opening ESV.org…' : widget.adapter.buttonLabel,
+                  _opening
+                      ? 'Opening ESV.org…'
+                      : widget.adapter.buttonLabelFor(widget.passage),
                 ),
               ),
             ),

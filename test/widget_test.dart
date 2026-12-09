@@ -183,7 +183,10 @@ void main() {
       final prayY = tester.getTopLeft(find.text('Pray')).dy;
       final introY = tester.getTopLeft(find.text('Intro')).dy;
       final readY = tester.getTopLeft(find.text('Read')).dy;
-      final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
+      final todaysReadingY = tester
+          .getTopLeft(find.byKey(const Key('todays_reading_card')))
+          .dy;
+      final esvButtonY = tester.getTopLeft(find.text('Read John 1:29–34')).dy;
       final sayY = tester.getTopLeft(find.text('What does it say?')).dy;
       final meanY = tester.getTopLeft(find.text('What does it mean?')).dy;
       final soWhatY = tester.getTopLeft(find.text('So what?')).dy;
@@ -196,7 +199,8 @@ void main() {
 
       expect(prayY, lessThan(introY));
       expect(introY, lessThan(readY));
-      expect(readY, lessThan(esvButtonY));
+      expect(readY, lessThan(todaysReadingY));
+      expect(todaysReadingY, lessThan(esvButtonY));
       expect(esvButtonY, lessThan(sayY));
       expect(sayY, lessThan(meanY));
       expect(meanY, lessThan(soWhatY));
@@ -212,13 +216,13 @@ void main() {
         greaterThanOrEqualTo(AppTheme.readingFontSize),
       );
 
-      // Inline return helper is shown under "Read on ESV.org" on first opens.
+      // Inline return helper is shown under "Read John 1:29–34" on first opens.
       expect(find.byKey(const Key('esv_return_helper_text')), findsOneWidget);
 
       // First ESV launch fails -> inline error + Retry shown (no blocking dialog).
-      await tester.scrollUntilVisible(find.text('Read on ESV.org'), -300);
-      await tester.ensureVisible(find.text('Read on ESV.org'));
-      await tester.tap(find.text('Read on ESV.org'));
+      await tester.scrollUntilVisible(find.text('Read John 1:29–34'), -300);
+      await tester.ensureVisible(find.text('Read John 1:29–34'));
+      await tester.tap(find.text('Read John 1:29–34'));
       await tester.pumpAndSettle();
 
       expect(launchedUris, [Uri.parse('https://www.esv.org/John+1:29-34/')]);
