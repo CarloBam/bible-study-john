@@ -230,9 +230,11 @@ a:focus-visible, .button:focus-visible { outline: 3px solid var(--gold); outline
   min-height: 48px;
   padding: 0.7rem 1.3rem;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 1rem;
   font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
   border: 1.5px solid var(--primary);
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
@@ -326,7 +328,7 @@ code {
   border: 1.5px solid var(--line);
   border-radius: 14px;
   padding: 0.9rem 1rem;
-  margin-top: 0.85rem;
+  margin: 0.25rem 0 0.85rem;
   word-break: break-word;
 }
 .footer-links {
