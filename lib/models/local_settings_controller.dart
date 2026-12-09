@@ -20,6 +20,7 @@ class LocalSettingsController extends ChangeNotifier {
   static const String themeModeKey = 'app_theme_mode';
   static const String colorThemeKey = 'app_color_theme';
   static const String warmCreamKey = 'app_warm_cream_background';
+  static const String showGroupActivityKey = 'app_show_group_activity';
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
@@ -36,6 +37,7 @@ class LocalSettingsController extends ChangeNotifier {
   AppThemeMode _themeMode = AppThemeMode.defaultMode;
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
   bool _warmCreamBackground = true;
+  bool _showGroupActivity = true;
   bool _firstLaunchWelcomeSeen = false;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
@@ -53,6 +55,8 @@ class LocalSettingsController extends ChangeNotifier {
   AppColorTheme get colorTheme => _colorTheme;
 
   bool get warmCreamBackground => _warmCreamBackground;
+
+  bool get showGroupActivity => _showGroupActivity;
 
   bool get firstLaunchWelcomeSeen => _firstLaunchWelcomeSeen;
 
@@ -90,6 +94,7 @@ class LocalSettingsController extends ChangeNotifier {
     _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
     _colorTheme = AppColorTheme.fromStorageKey(prefs.getString(colorThemeKey));
     _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
+    _showGroupActivity = prefs.getBool(showGroupActivityKey) ?? true;
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
@@ -161,6 +166,16 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(warmCreamKey, value);
+  }
+
+  Future<void> setShowGroupActivity(bool value) async {
+    if (_showGroupActivity == value) {
+      return;
+    }
+    _showGroupActivity = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(showGroupActivityKey, value);
   }
 
   Future<void> markFirstLaunchWelcomeSeen() async {

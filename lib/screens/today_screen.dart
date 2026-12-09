@@ -539,25 +539,27 @@ class _StatsCard extends StatelessWidget {
                     semanticsLabel: '$completed of $total studies completed',
                   ),
                 ),
-                divider,
-                Expanded(
-                  child: _Stat(
-                    key: const Key('today_group_count_card'),
-                    valueKey: const Key('today_group_count'),
-                    icon:
-                        dailyGroupCount.status ==
-                            DailyGroupCountStatus.unavailable
-                        ? Icons.cloud_off_outlined
-                        : Icons.groups_outlined,
-                    iconColor: TileStatusStyle.forStatus(
-                      context,
-                      StudyTileStatus.done,
-                    ).foreground,
-                    value: countValue,
-                    caption: countCaption,
-                    semanticsLabel: countSemantics,
+                if (progressController.watchDailyCountEnabled) ...[
+                  divider,
+                  Expanded(
+                    child: _Stat(
+                      key: const Key('today_group_count_card'),
+                      valueKey: const Key('today_group_count'),
+                      icon:
+                          dailyGroupCount.status ==
+                              DailyGroupCountStatus.unavailable
+                          ? Icons.cloud_off_outlined
+                          : Icons.groups_outlined,
+                      iconColor: TileStatusStyle.forStatus(
+                        context,
+                        StudyTileStatus.done,
+                      ).foreground,
+                      value: countValue,
+                      caption: countCaption,
+                      semanticsLabel: countSemantics,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

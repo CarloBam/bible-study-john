@@ -401,4 +401,143 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Show group activity defaults on, hides count and cancels listener when off, persists across restart, and restores when turned back on',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
+
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'test-uid',
+        clock: clock,
+      )..dailyCounts['pilot-1/2026-06-03'] = 4;
+      final connectivity = FakeConnectivityMonitor();
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          key: const ValueKey<String>('group_activity_1'),
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default is ON: Today shows "studied today" and daily count listener is active.
+      expect(settings.showGroupActivity, isTrue);
+      expect(find.byKey(const Key('today_group_count_card')), findsOneWidget);
+      expect(find.text('studied today'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(repo.activeDailyCountListeners, 1);
+
+      // Go to Settings -> toggle "Show group activity" OFF.
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const Key('show_group_activity_switch'));
+      await tester.scrollUntilVisible(toggle, 250);
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Show group activity'), findsOneWidget);
+      expect(
+        find.text('Shows how many people in your group studied today.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      expect(settings.showGroupActivity, isFalse);
+      expect(repo.activeDailyCountListeners, 0);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool(LocalSettingsController.showGroupActivityKey),
+        isFalse,
+      );
+
+      // Today hides the group count completely.
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today_group_count_card')), findsNothing);
+      expect(find.text('studied today'), findsNothing);
+
+      // Completions still count normally in Firestore even while hidden.
+      expect(await progress.markStudyDone(2), MarkStudyDoneResult.completed);
+      expect(repo.dailyCounts['pilot-1/2026-06-03'], 5);
+      expect(repo.activeDailyCountListeners, 0);
+
+      // Restart with saved OFF preference: never subscribes to daily count (zero reads).
+      repo.watchedDailyKeys.clear();
+      final progress2 = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+      );
+      final settings2 = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(progress2.dispose);
+      addTearDown(settings2.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          key: const ValueKey<String>('group_activity_2'),
+          studyRepository: testRepository,
+          progressController: progress2,
+          settingsController: settings2,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(settings2.showGroupActivity, isFalse);
+      expect(repo.watchedDailyKeys, isEmpty);
+      expect(repo.activeDailyCountListeners, 0);
+      expect(find.byKey(const Key('today_group_count_card')), findsNothing);
+
+      // Turn back ON in Settings -> listener resumes and Today shows count (5).
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      final toggle2 = find.byKey(const Key('show_group_activity_switch'));
+      await tester.scrollUntilVisible(toggle2, 250);
+      await tester.ensureVisible(toggle2);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle2);
+      await tester.pumpAndSettle();
+
+      expect(settings2.showGroupActivity, isTrue);
+      expect(repo.activeDailyCountListeners, 1);
+
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today_group_count_card')), findsOneWidget);
+      expect(find.text('studied today'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+    },
+  );
 }

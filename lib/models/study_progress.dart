@@ -419,6 +419,7 @@ class StudyProgressController extends ChangeNotifier {
   StreamSubscription<bool>? _connectivitySubscription;
   String? _activeDailyCountKey;
   DailyGroupCountState _dailyGroupCount = const DailyGroupCountState.loading();
+  bool _watchDailyCountEnabled = true;
   Timer? _midnightTimer;
   Timer? _syncTimer;
 
@@ -441,6 +442,38 @@ class StudyProgressController extends ChangeNotifier {
   StudyGroupSchedule? get schedule => _schedule;
   DailyGroupCountState get dailyGroupCount => _dailyGroupCount;
   String? get activeDailyCountKey => _activeDailyCountKey;
+  bool get watchDailyCountEnabled => _watchDailyCountEnabled;
+
+  /// Controls whether the controller listens to `groups/{gid}/daily/{dayKey}`
+  /// for the "studied today" count. Turning this off cancels any active
+  /// listener immediately so no Firestore reads are consumed.
+  void setWatchDailyCountEnabled(bool enabled) {
+    if (_watchDailyCountEnabled == enabled) {
+      return;
+    }
+    _watchDailyCountEnabled = enabled;
+    if (!enabled) {
+      final oldSub = _dailyCountSubscription;
+      _dailyCountSubscription = null;
+      if (oldSub != null) {
+        unawaited(oldSub.cancel());
+      }
+      _activeDailyCountKey = null;
+      _dailyGroupCount = const DailyGroupCountState.loading();
+      notifyListeners();
+      return;
+    }
+    final uid = _activeUid;
+    final group = _group;
+    if (_status == MembershipLoadStatus.ready && uid != null && group != null) {
+      _subscribeToDailyCount(
+        uid: uid,
+        groupId: group.id,
+        dayKey: formatCapeTownDayKey(today),
+      );
+    }
+    notifyListeners();
+  }
 
   List<PendingCompletion> get pendingCompletions =>
       List<PendingCompletion>.unmodifiable(_pendingCompletions);
@@ -896,7 +929,7 @@ class StudyProgressController extends ChangeNotifier {
     _armMidnightTimer();
     final uid = _activeUid;
     final group = _group;
-    if (uid != null && group != null) {
+    if (_watchDailyCountEnabled && uid != null && group != null) {
       final dayKey = formatCapeTownDayKey(today);
       if (dayKey != _activeDailyCountKey ||
           _dailyGroupCount.status == DailyGroupCountStatus.unavailable) {
@@ -1170,11 +1203,13 @@ class StudyProgressController extends ChangeNotifier {
     _armMidnightTimer();
     _startConnectivityListener(uid);
     _updateSyncTimer();
-    _subscribeToDailyCount(
-      uid: uid,
-      groupId: group.id,
-      dayKey: formatCapeTownDayKey(today),
-    );
+    if (_watchDailyCountEnabled) {
+      _subscribeToDailyCount(
+        uid: uid,
+        groupId: group.id,
+        dayKey: formatCapeTownDayKey(today),
+      );
+    }
 
     _memberSubscription = repository
         .watchMember(uid)

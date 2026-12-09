@@ -466,6 +466,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
+              const _SectionLabel('Group'),
+              SoftCard(
+                key: const Key('group_settings_section'),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SwitchListTile(
+                      key: const Key('show_group_activity_switch'),
+                      contentPadding: const EdgeInsets.fromLTRB(20, 4, 14, 4),
+                      title: Text(
+                        'Show group activity',
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      subtitle: Text(
+                        'Shows how many people in your group studied today.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.secondaryInk,
+                        ),
+                      ),
+                      value: settings.showGroupActivity,
+                      onChanged: settings.setShowGroupActivity,
+                    ),
+                  ],
+                ),
+              ),
               const _SectionLabel('Account'),
               SoftCard(
                 key: const Key('account_section'),

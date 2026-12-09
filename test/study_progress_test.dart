@@ -188,6 +188,9 @@ class FakeMembershipRepository implements MembershipRepository {
   @override
   Future<GroupMetadata?> fetchGroup(String groupId) async => groups[groupId];
 
+  int get activeDailyCountListeners =>
+      _dailyControllers.values.fold<int>(0, (sum, set) => sum + set.length);
+
   String _dailyKey(String groupId, String capeTownDayKey) =>
       '$groupId/$capeTownDayKey';
 

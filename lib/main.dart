@@ -143,6 +143,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     _ownsSettingsController = widget.settingsController == null;
     _settingsController =
         widget.settingsController ?? LocalSettingsController();
+    _settingsController.addListener(_handleSettingsChanged);
+    _progressController.setWatchDailyCountEnabled(
+      _settingsController.showGroupActivity,
+    );
 
     _ownsAuthConsentController = widget.authConsentController == null;
     _authConsentController =
@@ -181,6 +185,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
       onReminderTap: _openTodayFromReminder,
       remainingActiveDays: _progressController.remainingActiveDays,
     );
+    _progressController.setWatchDailyCountEnabled(
+      _settingsController.showGroupActivity,
+    );
     await _authConsentController.initialize();
     await configFuture;
     if (launchedFromReminder && mounted) {
@@ -200,6 +207,12 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     } catch (_) {
       // Never block normal startup if remote config cannot be read.
     }
+  }
+
+  void _handleSettingsChanged() {
+    _progressController.setWatchDailyCountEnabled(
+      _settingsController.showGroupActivity,
+    );
   }
 
   Future<void> _clearAccountState() async {
@@ -269,6 +282,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   @override
   void dispose() {
+    _settingsController.removeListener(_handleSettingsChanged);
     _progressController.removeListener(_handleMembershipStatusChanged);
     _authConsentController.removeListener(_handleAuthStatusChanged);
     _lifecycleListener.dispose();
