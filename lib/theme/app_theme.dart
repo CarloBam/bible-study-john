@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
@@ -299,6 +300,22 @@ class AppTheme {
     return paletteFor(
       colorTheme: AppColorTheme.defaultTheme,
       brightness: brightness,
+    );
+  }
+
+  /// System status bar and navigation bar overlay styling keeping status bar
+  /// icons legible on every theme in both light and dark modes.
+  static SystemUiOverlayStyle systemOverlayStyleFor(AppPalette palette) {
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: palette.isDark
+          ? Brightness.light
+          : Brightness.dark,
+      statusBarBrightness: palette.isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: palette.surface,
+      systemNavigationBarIconBrightness: palette.isDark
+          ? Brightness.light
+          : Brightness.dark,
     );
   }
 
@@ -1452,25 +1469,20 @@ class AppTheme {
       ],
       materialTapTargetSize: MaterialTapTargetSize.padded,
       appBarTheme: AppBarTheme(
-        backgroundColor: isDark
-            ? palette.surfaceContainerLow
-            : palette.cardSurface,
-        foregroundColor: palette.onSurface,
+        backgroundColor: palette.surface,
+        foregroundColor: palette.primary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: isDark ? 0 : 1,
-        shape: isDark
-            ? Border(
-                bottom: BorderSide(
-                  color: borderColor,
-                  width: highContrast ? 1.5 : 1,
-                ),
-              )
-            : null,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: systemOverlayStyleFor(palette),
+        iconTheme: IconThemeData(color: palette.primary),
+        actionsIconTheme: IconThemeData(color: palette.primary),
         titleTextStyle: TextStyle(
-          fontSize: textSize.titleLargeSize,
+          fontFamily: 'serif',
+          fontSize: textSize.appBarTitleSize,
           fontWeight: FontWeight.w700,
-          color: palette.onSurface,
+          letterSpacing: -0.2,
+          color: palette.primary,
         ),
       ),
       cardTheme: CardThemeData(
@@ -1681,11 +1693,10 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: isDark
-            ? palette.surfaceContainerLow
-            : palette.cardSurface,
+        backgroundColor: palette.surface,
         indicatorColor: palette.primaryContainer,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         height: 76,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -1693,14 +1704,14 @@ class AppTheme {
           return TextStyle(
             fontSize: navLabelSize,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected ? palette.primary : palette.onSurface,
+            color: selected ? palette.onPrimaryContainer : palette.secondaryInk,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 26,
-            color: selected ? palette.primary : palette.secondaryInk,
+            color: selected ? palette.onPrimaryContainer : palette.secondaryInk,
           );
         }),
       ),

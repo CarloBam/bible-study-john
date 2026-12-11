@@ -16,6 +16,7 @@ enum AppTextSize {
     headlineSmallSize: 17.0,
     titleLargeSize: 16.0,
     titleMediumSize: 15.0,
+    appBarTitleSize: 20.0,
   ),
   medium(
     storageKey: 'medium',
@@ -27,6 +28,7 @@ enum AppTextSize {
     headlineSmallSize: 19.0,
     titleLargeSize: 18.0,
     titleMediumSize: 17.0,
+    appBarTitleSize: 22.0,
   ),
   large(
     storageKey: 'large',
@@ -38,6 +40,7 @@ enum AppTextSize {
     headlineSmallSize: 23.0,
     titleLargeSize: 22.0,
     titleMediumSize: 20.0,
+    appBarTitleSize: 24.0,
   );
 
   const AppTextSize({
@@ -50,6 +53,7 @@ enum AppTextSize {
     required this.headlineSmallSize,
     required this.titleLargeSize,
     required this.titleMediumSize,
+    required this.appBarTitleSize,
   });
 
   static const AppTextSize defaultSize = AppTextSize.medium;
@@ -63,6 +67,7 @@ enum AppTextSize {
   final double headlineSmallSize;
   final double titleLargeSize;
   final double titleMediumSize;
+  final double appBarTitleSize;
 
   /// Migrates saved keys from the previous 5-preset schema (`extraSmall`,
   /// `small`, `medium`, `large`, `extraLarge`) to the 3-preset schema.

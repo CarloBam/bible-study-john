@@ -30,6 +30,7 @@ class TodayScreen extends StatelessWidget {
     this.onDismissRemoteNotice,
     this.playGreetingAnimation = true,
     this.onGreetingAnimationPlayed,
+    this.topBarInset = 0.0,
   });
 
   final List<Study> studies;
@@ -46,6 +47,11 @@ class TodayScreen extends StatelessWidget {
   final VoidCallback? onDismissRemoteNotice;
   final bool playGreetingAnimation;
   final VoidCallback? onGreetingAnimationPlayed;
+
+  /// Top inset reserved for the translucent AppBar when [Scaffold.extendBodyBehindAppBar]
+  /// is enabled on the Today tab so header art can extend slightly behind the
+  /// top bar without ever overlapping the title.
+  final double topBarInset;
 
   /// First word of a display name, or null when there is nothing usable.
   static String? firstNameFrom(String? displayName) {
@@ -94,7 +100,12 @@ class TodayScreen extends StatelessWidget {
         if (progressController.status == MembershipLoadStatus.loading ||
             progressController.status == MembershipLoadStatus.signedOut ||
             studies.isEmpty) {
-          return const TodayLoadingSkeleton();
+          return topBarInset > 0
+              ? Padding(
+                  padding: EdgeInsets.only(top: topBarInset),
+                  child: const TodayLoadingSkeleton(),
+                )
+              : const TodayLoadingSkeleton();
         }
         final state = progressController.journeyState;
         final schedule = progressController.schedule;
@@ -108,7 +119,13 @@ class TodayScreen extends StatelessWidget {
             !progressController.allLessonsOpenForReading;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+          key: const Key('today_scroll_view'),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            topBarInset > 0 ? topBarInset + 18 : 10,
+            20,
+            28,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -118,6 +135,7 @@ class TodayScreen extends StatelessWidget {
                 progressController: progressController,
                 playGreetingAnimation: playGreetingAnimation,
                 onGreetingAnimationPlayed: onGreetingAnimationPlayed,
+                canLiftArtIntoAppBar: topBarInset > 0,
               ),
               if (progressController.showWelcomeBackCard &&
                   progressController.nextStudyNumber != null) ...[
@@ -252,6 +270,7 @@ class _TodayHeader extends StatefulWidget {
     required this.progressController,
     required this.playGreetingAnimation,
     this.onGreetingAnimationPlayed,
+    this.canLiftArtIntoAppBar = false,
   });
 
   final String greeting;
@@ -259,6 +278,7 @@ class _TodayHeader extends StatefulWidget {
   final StudyProgressController progressController;
   final bool playGreetingAnimation;
   final VoidCallback? onGreetingAnimationPlayed;
+  final bool canLiftArtIntoAppBar;
 
   @override
   State<_TodayHeader> createState() => _TodayHeaderState();
@@ -438,6 +458,21 @@ class _TodayHeaderState extends State<_TodayHeader>
       return LayoutBuilder(
         builder: (context, constraints) {
           final compactArt = constraints.maxWidth < 300;
+          final titleFontSize =
+              theme.appBarTheme.titleTextStyle?.fontSize ?? 22.0;
+          final scaledTitle = MediaQuery.textScalerOf(
+            context,
+          ).scale(titleFontSize);
+          final liftArtIntoAppBar =
+              widget.canLiftArtIntoAppBar &&
+              constraints.maxWidth >= 340 &&
+              scaledTitle <= 26.0;
+          final artWidget = TodayHeaderArt(
+            palette: palette,
+            width: compactArt ? 64 : 84,
+            height: compactArt ? 52 : 68,
+            entranceProgress: artProgress,
+          );
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -484,12 +519,13 @@ class _TodayHeaderState extends State<_TodayHeader>
               ),
               if (hasHeaderArt) ...[
                 const SizedBox(width: 12),
-                TodayHeaderArt(
-                  palette: palette,
-                  width: compactArt ? 64 : 84,
-                  height: compactArt ? 52 : 68,
-                  entranceProgress: artProgress,
-                ),
+                if (liftArtIntoAppBar)
+                  Transform.translate(
+                    offset: const Offset(0, -24),
+                    child: artWidget,
+                  )
+                else
+                  artWidget,
               ],
             ],
           );

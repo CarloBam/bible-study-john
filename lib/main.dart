@@ -28,6 +28,7 @@ import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
 import 'widgets/skeleton_placeholders.dart';
+import 'widgets/themed_app_bar.dart';
 import 'widgets/verse_share.dart';
 
 Future<void> main() async {
@@ -327,7 +328,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         return switch (_progressController.status) {
           MembershipLoadStatus.signedOut ||
           MembershipLoadStatus.loading => Scaffold(
-            appBar: AppBar(title: const Text('Bible Study: John')),
+            appBar: buildThemedTabAppBar(
+              context,
+              title: const TodayAppBarTitle(),
+              centerTitle: false,
+              titleSpacing: 20,
+              toolbarHeight: themedAppBarHeight(context),
+            ),
             body: const SafeArea(child: TodayLoadingSkeleton()),
           ),
           MembershipLoadStatus.error => _LoadErrorScreen(
@@ -414,7 +421,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
               }
 
               return Scaffold(
-                appBar: AppBar(title: const Text('Bible Study: John')),
+                appBar: buildThemedTabAppBar(
+                  context,
+                  title: const TodayAppBarTitle(),
+                  centerTitle: false,
+                  titleSpacing: 20,
+                  toolbarHeight: themedAppBarHeight(context),
+                ),
                 body: const SafeArea(child: TodayLoadingSkeleton()),
               );
             },
@@ -512,9 +525,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             warmCream: _settingsController.warmCreamBackground,
           ),
           builder: (context, child) {
-            return SplashFadeOverlay(
-              onRemoveNativeSplash: widget.onRemoveNativeSplash,
-              child: child ?? const SizedBox.shrink(),
+            final palette = AppTheme.paletteOf(context);
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.systemOverlayStyleFor(palette),
+              child: SplashFadeOverlay(
+                onRemoveNativeSplash: widget.onRemoveNativeSplash,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: _buildRootHome(),

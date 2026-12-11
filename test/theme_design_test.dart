@@ -9,6 +9,7 @@ import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/screens/journey_complete_screen.dart';
 import 'package:bible_study/screens/progress_screen.dart';
+import 'package:bible_study/screens/settings_screen.dart';
 import 'package:bible_study/screens/study_finish_screen.dart';
 import 'package:bible_study/screens/study_screen.dart';
 import 'package:bible_study/screens/today_screen.dart';
@@ -105,6 +106,12 @@ void main() {
               _contrastRatio(p.onPrimaryContainer, p.primaryContainer),
               greaterThanOrEqualTo(4.5),
               reason: '$label onPrimaryContainer on primaryContainer',
+            );
+            expect(
+              _contrastRatio(p.onPrimaryContainer, p.surface),
+              greaterThanOrEqualTo(4.5),
+              reason:
+                  '$label onPrimaryContainer on surface (selected nav label)',
             );
             expect(
               _contrastRatio(p.onSecondaryContainer, p.secondaryContainer),
@@ -213,6 +220,22 @@ void main() {
               _contrastRatio(cs.onPrimaryContainer, cs.primaryContainer),
               greaterThanOrEqualTo(4.5),
               reason: '$label onPrimaryContainer on primaryContainer',
+            );
+            expect(
+              _contrastRatio(cs.onPrimaryContainer, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason:
+                  '$label onPrimaryContainer on surface (selected nav label)',
+            );
+            expect(
+              _contrastRatio(cs.primary, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label primary on surface (AppBar title)',
+            );
+            expect(
+              _contrastRatio(p.secondaryInk, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label secondaryInk on surface (unselected nav tab)',
             );
             expect(
               _contrastRatio(cs.onSecondary, cs.secondary),
@@ -1263,6 +1286,305 @@ void main() {
           );
           expect(find.text('Good morning, David'), findsOneWidget);
         }
+      },
+    );
+  });
+
+  group('Themed top bar and bottom navigation bar', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    test('AppBarTheme and NavigationBarTheme match palette and status bar rules across all themes in light and dark', () {
+      for (final colorTheme in AppColorTheme.values) {
+        for (final brightness in Brightness.values) {
+          for (final textSize in AppTextSize.values) {
+            final theme = brightness == Brightness.dark
+                ? AppTheme.dark(colorTheme: colorTheme, textSize: textSize)
+                : AppTheme.light(colorTheme: colorTheme, textSize: textSize);
+            final palette = AppTheme.paletteFor(
+              colorTheme: colorTheme,
+              brightness: brightness,
+            );
+            final label =
+                '${colorTheme.label}/${brightness.name}/${textSize.label}';
+
+            final appBar = theme.appBarTheme;
+            expect(appBar.backgroundColor, palette.surface, reason: label);
+            expect(appBar.elevation, 0, reason: label);
+            expect(appBar.scrolledUnderElevation, 0, reason: label);
+            expect(appBar.titleTextStyle?.fontFamily, 'serif', reason: label);
+            expect(
+              appBar.titleTextStyle?.fontSize,
+              inInclusiveRange(20.0, 24.0),
+              reason: label,
+            );
+            expect(
+              appBar.titleTextStyle?.color,
+              palette.primary,
+              reason: label,
+            );
+
+            final overlay = appBar.systemOverlayStyle;
+            expect(overlay, isNotNull, reason: label);
+            if (brightness == Brightness.dark) {
+              expect(
+                overlay!.statusBarIconBrightness,
+                Brightness.light,
+                reason: label,
+              );
+              expect(
+                overlay.statusBarBrightness,
+                Brightness.dark,
+                reason: label,
+              );
+            } else {
+              expect(
+                overlay!.statusBarIconBrightness,
+                Brightness.dark,
+                reason: label,
+              );
+              expect(
+                overlay.statusBarBrightness,
+                Brightness.light,
+                reason: label,
+              );
+            }
+
+            final nav = theme.navigationBarTheme;
+            expect(nav.backgroundColor, palette.surface, reason: label);
+            expect(nav.indicatorColor, palette.primaryContainer, reason: label);
+            expect(nav.elevation, 0, reason: label);
+            expect(
+              nav.labelTextStyle?.resolve({WidgetState.selected})?.color,
+              palette.onPrimaryContainer,
+              reason: '$label selected nav label',
+            );
+            expect(
+              nav.labelTextStyle?.resolve(<WidgetState>{})?.color,
+              palette.secondaryInk,
+              reason: '$label unselected nav label',
+            );
+            expect(
+              nav.iconTheme?.resolve({WidgetState.selected})?.color,
+              palette.onPrimaryContainer,
+              reason: '$label selected nav icon',
+            );
+            expect(
+              nav.iconTheme?.resolve(<WidgetState>{})?.color,
+              palette.secondaryInk,
+              reason: '$label unselected nav icon',
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets(
+      'Today, Progress and Settings tabs show themed serif titles, badge/ornaments, scroll-under border, non-overlapping art and themed bottom nav bar',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({
+          'welcome_purpose_seen': true,
+          LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+        });
+
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-themed-bars',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        final auth = FakeAuthService(
+          user: const AuthUser(
+            uid: 'uid-themed-bars',
+            displayName: 'Sarah',
+            email: 'sarah@example.test',
+          ),
+        );
+        final consent = FakeConsentRepository(
+          policyVersion: '1.0',
+          initialRecords: {
+            'uid-themed-bars': UserConsentRecord(
+              policyVersion: '1.0',
+              acceptedAt: DateTime.utc(2026, 6, 1),
+            ),
+          },
+        );
+        addTearDown(() {
+          repo.dispose();
+          progress.dispose();
+          settings.dispose();
+        });
+
+        await tester.pumpWidget(
+          BibleStudyApp(
+            studyRepository: testRepository,
+            authService: auth,
+            consentRepository: consent,
+            membershipRepository: repo,
+            feedbackRepository: FakeFeedbackRepository(),
+            progressController: progress,
+            settingsController: settings,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final ctx = tester.element(find.byKey(const Key('themed_tab_app_bar')));
+        final palette = AppTheme.paletteOf(ctx);
+
+        // Today tab: brand badge + "Bible Study: John" title, no border when unscrolled.
+        expect(find.byKey(const Key('today_app_bar_badge')), findsOneWidget);
+        expect(find.byKey(const Key('today_app_bar_title')), findsOneWidget);
+        expect(find.byKey(const Key('app_bar_title_ornament')), findsNothing);
+        final todayBarUnscrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(todayBarUnscrolled.backgroundColor, palette.surface);
+        expect(todayBarUnscrolled.elevation, 0);
+        expect(todayBarUnscrolled.shape, isNull);
+        expect(todayBarUnscrolled.centerTitle, isFalse);
+
+        // Header art must never overlap the AppBar title text.
+        final artRect = tester.getRect(
+          find.byKey(const Key('today_header_art')),
+        );
+        final titleRect = tester.getRect(
+          find.byKey(const Key('today_app_bar_title')),
+        );
+        expect(artRect.overlaps(titleRect), isFalse);
+
+        // Scrolling Today down shows the subtleBorder bottom hairline and surface background.
+        await tester.drag(
+          find.byKey(const Key('today_scroll_view')),
+          const Offset(0, -140),
+        );
+        await tester.pumpAndSettle();
+        final todayBarScrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(todayBarScrolled.backgroundColor, palette.surface);
+        expect(todayBarScrolled.shape, isA<Border>());
+        expect(
+          (todayBarScrolled.shape! as Border).bottom.color,
+          palette.subtleBorder,
+        );
+
+        // Bottom navigation bar has subtleBorder top line in light mode.
+        final navFrame = tester.widget<DecoratedBox>(
+          find.byKey(const Key('bottom_nav_bar_frame')),
+        );
+        final navBorder =
+            (navFrame.decoration as BoxDecoration).border! as Border;
+        expect(navBorder.top.color, palette.subtleBorder);
+        expect(navFrame.position, DecorationPosition.foreground);
+
+        // Progress tab: centred serif title + accent ornament, surface background, no border until scrolled.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Progress'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('today_app_bar_badge')), findsNothing);
+        expect(find.byKey(const Key('app_bar_title_ornament')), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('centered_app_bar_title')))
+              .data,
+          'Progress',
+        );
+        final progressBar = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(progressBar.centerTitle, isTrue);
+        expect(progressBar.backgroundColor, palette.surface);
+        expect(progressBar.shape, isNull);
+
+        // Settings tab: centred serif title + accent ornament, surface background, border appears on scroll.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Settings'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('app_bar_title_ornament')), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('centered_app_bar_title')))
+              .data,
+          'Settings',
+        );
+        final settingsBarUnscrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(settingsBarUnscrolled.centerTitle, isTrue);
+        expect(settingsBarUnscrolled.backgroundColor, palette.surface);
+        expect(settingsBarUnscrolled.shape, isNull);
+
+        await tester.drag(
+          find.descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(SingleChildScrollView),
+          ),
+          const Offset(0, -180),
+        );
+        await tester.pumpAndSettle();
+        final settingsBarScrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(settingsBarScrolled.shape, isA<Border>());
+        expect(
+          (settingsBarScrolled.shape! as Border).bottom.color,
+          palette.subtleBorder,
+        );
+
+        // Dark mode + Large text + 200% scale: zero overflow on all three tabs,
+        // and header art still never overlaps the Today title.
+        await settings.setThemeMode(AppThemeMode.dark);
+        await settings.setTextSize(AppTextSize.large);
+        await tester.pumpAndSettle();
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final tabLabel in ['Progress', 'Today']) {
+          await tester.tap(
+            find.descendant(
+              of: find.byType(NavigationBar),
+              matching: find.text(tabLabel),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '200% dark $tabLabel');
+        }
+        // Scroll Today back to top before verifying large-scale art clearance.
+        await tester.drag(
+          find.byKey(const Key('today_scroll_view')),
+          const Offset(0, 300),
+        );
+        await tester.pumpAndSettle();
+        final largeArtRect = tester.getRect(
+          find.byKey(const Key('today_header_art')),
+        );
+        final largeTitleRect = tester.getRect(
+          find.byKey(const Key('today_app_bar_title')),
+        );
+        expect(largeArtRect.overlaps(largeTitleRect), isFalse);
       },
     );
   });
