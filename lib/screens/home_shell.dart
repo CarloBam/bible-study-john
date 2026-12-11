@@ -12,6 +12,7 @@ import '../services/legal_links.dart';
 import '../theme/app_theme.dart';
 import '../widgets/passage_reader.dart';
 import '../widgets/skeleton_placeholders.dart';
+import '../widgets/verse_share.dart';
 import 'journey_complete_screen.dart';
 import 'progress_screen.dart';
 import 'purpose_welcome_screen.dart';
@@ -35,6 +36,7 @@ class HomeShell extends StatefulWidget {
     this.timePickerBuilder,
     this.remoteNotice,
     this.onDismissRemoteNotice,
+    this.verseSharer = const SystemVerseSharer(),
   });
 
   final List<Study> studies;
@@ -54,6 +56,7 @@ class HomeShell extends StatefulWidget {
   timePickerBuilder;
   final RemoteAppConfig? remoteNotice;
   final VoidCallback? onDismissRemoteNotice;
+  final VerseSharer verseSharer;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -131,6 +134,7 @@ class _HomeShellState extends State<HomeShell> {
               ? widget.studies[study.study]
               : null,
           allStudies: widget.studies,
+          verseSharer: widget.verseSharer,
         ),
       ),
     );
@@ -143,6 +147,7 @@ class _HomeShellState extends State<HomeShell> {
         builder: (context) => JourneyCompleteScreen(
           studies: widget.studies,
           passageReaderAdapter: widget.passageReaderAdapter,
+          sharer: widget.verseSharer,
         ),
       ),
     );

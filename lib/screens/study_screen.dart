@@ -129,6 +129,29 @@ class _StudyScreenState extends State<StudyScreen> {
     });
   }
 
+  void _handlePreviewEnding() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final isFinalDay =
+        widget.study.study == widget.progressController.totalStudies;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => isFinalDay
+            ? JourneyCompleteScreen(
+                studies: widget.allStudies ?? [widget.study],
+                passageReaderAdapter: widget.passageReaderAdapter,
+                isPreview: true,
+                sharer: widget.verseSharer,
+              )
+            : StudyFinishScreen(
+                study: widget.study,
+                nextStudy: widget.nextStudy,
+                isPreview: true,
+                sharer: widget.verseSharer,
+              ),
+      ),
+    );
+  }
+
   Future<void> _handleMarkAsDone() async {
     if (_submitting) {
       return;
@@ -225,6 +248,10 @@ class _StudyScreenState extends State<StudyScreen> {
             final canMarkDone = widget.progressController.canMarkDone(
               widget.study.study,
             );
+            final canPreviewEnding =
+                !canMarkDone &&
+                !isCompleted &&
+                widget.progressController.allLessonsOpenForReading;
             final isPaced = !isCompleted;
             final visibleSteps = isPaced
                 ? _revealedSteps
@@ -416,9 +443,10 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ],
 
-                  // Carry this verse, shown with the final step
+                  // Carry this verse, shown inline when rereading a completed study
                   if (visibleSteps >= StudyScreen.totalGuidedSteps &&
                       !canMarkDone &&
+                      !canPreviewEnding &&
                       widget.study.verseText != null &&
                       widget.study.verseRef != null) ...[
                     const SizedBox(height: 16),
@@ -436,7 +464,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ],
 
-                  // 7. Mark as done (or Completed confirmation when rereading)
+                  // 7. Mark as done (or See the ending in review mode, or Completed banner)
                   if (visibleSteps >= StudyScreen.totalGuidedSteps) ...[
                     const SizedBox(height: 24),
                     KeyedSubtree(
@@ -454,6 +482,17 @@ class _StudyScreenState extends State<StudyScreen> {
                                 label: Text(
                                   _submitting ? 'Saving…' : 'Mark as done',
                                 ),
+                              ),
+                            )
+                          : canPreviewEnding
+                          ? _PacedSection(
+                              key: const ValueKey<String>('study_section_done'),
+                              animate: animateSections,
+                              child: FilledButton.icon(
+                                key: const Key('preview_ending_button'),
+                                onPressed: _handlePreviewEnding,
+                                icon: const Icon(Icons.arrow_forward_rounded),
+                                label: const Text('See the ending'),
                               ),
                             )
                           : isCompleted

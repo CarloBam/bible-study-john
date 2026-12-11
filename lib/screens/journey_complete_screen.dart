@@ -18,6 +18,7 @@ class JourneyCompleteScreen extends StatelessWidget {
     required this.studies,
     required this.passageReaderAdapter,
     this.savedOffline = false,
+    this.isPreview = false,
     this.sharer = const SystemVerseSharer(),
   });
 
@@ -27,6 +28,7 @@ class JourneyCompleteScreen extends StatelessWidget {
   final List<Study> studies;
   final PassageReaderAdapter passageReaderAdapter;
   final bool savedOffline;
+  final bool isPreview;
   final VerseSharer sharer;
 
   BeforeReading get _john20Info {
@@ -95,6 +97,10 @@ class JourneyCompleteScreen extends StatelessWidget {
                     color: palette.secondaryInk,
                   ),
                 ),
+              ],
+              if (isPreview) ...[
+                const SizedBox(height: 12),
+                const PreviewEndingNote(key: Key('journey_preview_note')),
               ],
               const SizedBox(height: 20),
               SoftCard(

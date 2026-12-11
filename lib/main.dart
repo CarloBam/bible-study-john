@@ -28,6 +28,7 @@ import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
 import 'widgets/skeleton_placeholders.dart';
+import 'widgets/verse_share.dart';
 
 Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +77,7 @@ class BibleStudyApp extends StatefulWidget {
     this.legalLinkLauncher,
     this.timePickerBuilder,
     this.onRemoveNativeSplash,
+    this.verseSharer = const SystemVerseSharer(),
   });
 
   final StudyRepository studyRepository;
@@ -96,6 +98,7 @@ class BibleStudyApp extends StatefulWidget {
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
   final VoidCallback? onRemoveNativeSplash;
+  final VerseSharer verseSharer;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -363,6 +366,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                       _remoteNoticeDismissed = true;
                     });
                   },
+                  verseSharer: widget.verseSharer,
                 );
               }
 

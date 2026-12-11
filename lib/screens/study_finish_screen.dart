@@ -15,15 +15,19 @@ class StudyFinishScreen extends StatelessWidget {
     required this.study,
     this.nextStudy,
     this.savedOffline = false,
+    this.isPreview = false,
     this.sharer = const SystemVerseSharer(),
   });
 
   static const String offlineMessage =
       "Saved on this phone. It will sync when you're back online.";
 
+  static const String previewMessage = "Preview. This day isn't marked done.";
+
   final Study study;
   final Study? nextStudy;
   final bool savedOffline;
+  final bool isPreview;
   final VerseSharer sharer;
 
   @override
@@ -79,6 +83,10 @@ class StudyFinishScreen extends StatelessWidget {
                   color: palette.secondaryInk,
                 ),
               ),
+              if (isPreview) ...[
+                const SizedBox(height: 12),
+                const PreviewEndingNote(key: Key('finish_preview_note')),
+              ],
               if (hasVerse) ...[
                 const SizedBox(height: 24),
                 CarryVerseCard(study: study),
@@ -150,6 +158,49 @@ class StudyFinishScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small calm note shown on ending screens opened in review/preview mode.
+class PreviewEndingNote extends StatelessWidget {
+  const PreviewEndingNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                Icons.visibility_outlined,
+                size: 16,
+                color: palette.secondaryInk,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                StudyFinishScreen.previewMessage,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.secondaryInk,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
