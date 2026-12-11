@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../config/preview_mode.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
@@ -28,7 +27,7 @@ class ProgressScreen extends StatelessWidget {
     final status = progressController.statusForStudy(study.study);
     final messenger = ScaffoldMessenger.of(context);
 
-    if (previewAllLessons ||
+    if (progressController.allLessonsOpenForReading ||
         status == StudyTileStatus.done ||
         progressController.canMarkDone(study.study)) {
       onOpenStudy(study);
@@ -94,8 +93,8 @@ class ProgressScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (previewAllLessons) ...[
-                const _PreviewBanner(),
+              if (progressController.allLessonsOpenForReading) ...[
+                _PreviewBanner(isReviewGroup: progressController.isReviewGroup),
                 const SizedBox(height: 14),
               ],
               _GridCard(
@@ -590,7 +589,9 @@ class _JourneyCompleteRowCard extends StatelessWidget {
 }
 
 class _PreviewBanner extends StatelessWidget {
-  const _PreviewBanner();
+  const _PreviewBanner({required this.isReviewGroup});
+
+  final bool isReviewGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -612,7 +613,9 @@ class _PreviewBanner extends StatelessWidget {
             : null,
       ),
       child: Text(
-        'Preview mode: every lesson opens for testing. Only today\'s study can be marked done.',
+        isReviewGroup
+            ? "Review mode: every day is open for reading. Only today's study can be marked done."
+            : "Preview mode: every lesson opens for testing. Only today's study can be marked done.",
         style: theme.textTheme.bodyMedium?.copyWith(
           color: palette.onSecondaryContainer,
         ),

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// App version recorded alongside in-app feedback (matches `pubspec.yaml`).
-const String currentAppVersion = '1.0.3+4';
+const String currentAppVersion = '1.0.7+8';
 
 /// Maximum allowed length for a feedback message.
 const int maxFeedbackMessageLength = 1000;

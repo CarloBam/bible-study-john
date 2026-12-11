@@ -121,6 +121,7 @@ void main() {
       () {
         for (final filePath in [
           'hosting/public/index.html',
+          'hosting/public/join.html',
           'hosting/public/privacy.html',
           'hosting/public/terms.html',
           'hosting/public/delete-account.html',
@@ -212,9 +213,69 @@ void main() {
         expect(deletePage, contains('Delete my account and data'));
         expect(deletePage, contains('No Analytics in this version'));
 
+        final indexPage = File('hosting/public/index.html').readAsStringSync();
+        expect(indexPage, contains('href="/join"'));
+        expect(indexPage, contains('Join early access'));
+
+        final joinPage = File('hosting/public/join.html').readAsStringSync();
+        expect(joinPage, contains('Join the Bible Study: John early access'));
+        expect(
+          joinPage,
+          contains(
+            'A 25-day journey through the Gospel of John. It takes about 5 minutes to get started. You need an Android phone and a Google account.',
+          ),
+        );
+        expect(joinPage, isNot(contains('A free 25-day journey')));
+        expect(
+          joinPage,
+          contains('https://groups.google.com/g/bible-study-john-testers'),
+        );
+        expect(joinPage, isNot(contains('biblestudy-john-testers')));
+        expect(
+          joinPage,
+          contains(
+            'https://play.google.com/apps/testing/com.kovalabs.biblestudy',
+          ),
+        );
+        expect(
+          joinPage,
+          contains(
+            'https://play.google.com/store/apps/details?id=com.kovalabs.biblestudy',
+          ),
+        );
+        expect(joinPage, contains('Step 1. Join the testers group'));
+        expect(joinPage, contains('Step 2. Become a tester'));
+        expect(joinPage, contains('Step 3. Install the app'));
+        expect(joinPage, contains('Step 4. Sign in and join'));
+        expect(joinPage, contains('Testers.GRACE25'));
+        expect(joinPage, contains('Copy code'));
+        expect(joinPage, contains('navigator.clipboard.writeText'));
+        expect(joinPage, contains("'Copied'"));
+        expect(
+          joinPage,
+          contains(
+            'Open the app, sign in with the same Google account, then tap Copy code above and paste it into the app. Capital letters matter if you type it.',
+          ),
+        );
+        expect(joinPage, contains('Using an iPhone?'));
+        expect(joinPage, contains("isn't available on iPhone yet."));
+        expect(joinPage, contains(publicSupportEmail));
+        expect(joinPage, contains('href="/privacy"'));
+        expect(joinPage, contains('href="/terms"'));
+        // Allow exactly one inline clipboard script; forbid external scripts and tracking.
+        expect(RegExp(r'<script\b').allMatches(joinPage).length, 1);
+        expect(joinPage, isNot(contains(RegExp(r'<script[^>]+src='))));
+        expect(joinPage, isNot(contains('fonts.googleapis')));
+        expect(joinPage, isNot(contains('gtag')));
+        expect(joinPage, isNot(contains('Carlo')));
+        expect(joinPage, isNot(contains('—')));
+        expect(joinPage, isNot(contains('&mdash;')));
+
         for (final otherPath in [
           'hosting/public/index.html',
+          'hosting/public/join.html',
           'hosting/public/404.html',
+          'hosting/public/styles.css',
         ]) {
           final text = File(otherPath).readAsStringSync();
           expect(text, isNot(contains('Carlo')), reason: otherPath);

@@ -16,6 +16,7 @@ enum AppTextSize {
     headlineSmallSize: 17.0,
     titleLargeSize: 16.0,
     titleMediumSize: 15.0,
+    appBarTitleSize: 20.0,
   ),
   medium(
     storageKey: 'medium',
@@ -27,6 +28,7 @@ enum AppTextSize {
     headlineSmallSize: 19.0,
     titleLargeSize: 18.0,
     titleMediumSize: 17.0,
+    appBarTitleSize: 22.0,
   ),
   large(
     storageKey: 'large',
@@ -38,6 +40,7 @@ enum AppTextSize {
     headlineSmallSize: 23.0,
     titleLargeSize: 22.0,
     titleMediumSize: 20.0,
+    appBarTitleSize: 24.0,
   );
 
   const AppTextSize({
@@ -50,6 +53,7 @@ enum AppTextSize {
     required this.headlineSmallSize,
     required this.titleLargeSize,
     required this.titleMediumSize,
+    required this.appBarTitleSize,
   });
 
   static const AppTextSize defaultSize = AppTextSize.medium;
@@ -63,6 +67,7 @@ enum AppTextSize {
   final double headlineSmallSize;
   final double titleLargeSize;
   final double titleMediumSize;
+  final double appBarTitleSize;
 
   /// Migrates saved keys from the previous 5-preset schema (`extraSmall`,
   /// `small`, `medium`, `large`, `extraLarge`) to the 3-preset schema.
@@ -158,34 +163,146 @@ enum AppThemeMode {
   }
 }
 
-/// Five accessible colour themes persisted on device (`Blush & Butter` by default).
+/// Visual group used to organise themes in Settings.
+enum AppThemeGroup {
+  softAndFloral(label: 'Soft and floral'),
+  simpleAndStrong(label: 'Simple and strong');
+
+  const AppThemeGroup({required this.label});
+
+  final String label;
+}
+
+/// Decorative top-right header artwork drawn on the Today screen.
+enum TodayHeaderArtKind {
+  none,
+  floralSprig,
+  mountainCross,
+  shepherdStar,
+  cedarSun,
+  tiberiasIchthys,
+  desertRoad,
+}
+
+/// Thirteen accessible colour themes persisted on device (`Blush & Butter` by
+/// default). Removed legacy keys (`lavender`, `sage`, `sky`) migrate cleanly to
+/// [AppColorTheme.blush].
 enum AppColorTheme {
+  // Soft and floral (Blush & Butter first as Default)
+  blush(
+    storageKey: 'blush',
+    label: 'Blush & Butter',
+    description: 'Rose with warm butter and gold',
+    group: AppThemeGroup.softAndFloral,
+    headerArt: TodayHeaderArtKind.floralSprig,
+    usesScriptGreeting: true,
+  ),
+  lilacLinen(
+    storageKey: 'lilac_linen',
+    label: 'Lilac & Linen',
+    description: 'Soft lilac on warm linen with gold',
+    group: AppThemeGroup.softAndFloral,
+    headerArt: TodayHeaderArtKind.floralSprig,
+    usesScriptGreeting: true,
+  ),
+  roseGarden(
+    storageKey: 'rose_garden',
+    label: 'Rose Garden',
+    description: 'Dusty rose with blush petals and gold',
+    group: AppThemeGroup.softAndFloral,
+    headerArt: TodayHeaderArtKind.floralSprig,
+    usesScriptGreeting: true,
+  ),
+  morningDove(
+    storageKey: 'morning_dove',
+    label: 'Morning Dove',
+    description: 'Soft dove blue with mist and gold',
+    group: AppThemeGroup.softAndFloral,
+    headerArt: TodayHeaderArtKind.floralSprig,
+    usesScriptGreeting: true,
+  ),
+  honeyCream(
+    storageKey: 'honey_cream',
+    label: 'Honey & Cream',
+    description: 'Warm honey gold on soft cream',
+    group: AppThemeGroup.softAndFloral,
+    headerArt: TodayHeaderArtKind.floralSprig,
+    usesScriptGreeting: true,
+  ),
+  wisteria(
+    storageKey: 'wisteria',
+    label: 'Wisteria',
+    description: 'Gentle periwinkle with soft petals and gold',
+    group: AppThemeGroup.softAndFloral,
+    headerArt: TodayHeaderArtKind.floralSprig,
+    usesScriptGreeting: true,
+  ),
+
+  // Simple and strong
+  leatherParchment(
+    storageKey: 'leather_parchment',
+    label: 'Leather & Parchment',
+    description: 'Warm saddle brown on parchment with brass',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.mountainCross,
+    usesScriptGreeting: false,
+  ),
+  slateStone(
+    storageKey: 'slate_stone',
+    label: 'Slate & Stone',
+    description: 'Calm slate grey on stone with ochre',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.mountainCross,
+    usesScriptGreeting: false,
+  ),
+  shepherdsNavy(
+    storageKey: 'shepherds_navy',
+    label: "Shepherd's Navy",
+    description: 'Deep navy on warm paper with brass',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.shepherdStar,
+    usesScriptGreeting: false,
+  ),
+  cedarEmber(
+    storageKey: 'cedar_ember',
+    label: 'Cedar & Ember',
+    description: 'Rich cedar brown with warm amber',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.cedarSun,
+    usesScriptGreeting: false,
+  ),
+  tiberiasBlue(
+    storageKey: 'tiberias_blue',
+    label: 'Tiberias Blue',
+    description: 'Lake blue with weathered rope tones',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.tiberiasIchthys,
+    usesScriptGreeting: false,
+  ),
+  desertRoad(
+    storageKey: 'desert_road',
+    label: 'Desert Road',
+    description: 'Charcoal ink on warm sand and sandstone',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.desertRoad,
+    usesScriptGreeting: false,
+  ),
   classic(
     storageKey: 'classic',
     label: 'Classic',
     description: 'Deep navy & crisp paper',
-  ),
-  blush(
-    storageKey: 'blush',
-    label: 'Blush & Butter',
-    description: 'Rose with warm butter and sage',
-  ),
-  lavender(
-    storageKey: 'lavender',
-    label: 'Lavender',
-    description: 'Gentle wisteria & plum',
-  ),
-  sage(storageKey: 'sage', label: 'Sage', description: 'Calm botanical green'),
-  sky(
-    storageKey: 'sky',
-    label: 'Galilee Morning',
-    description: 'Lake blue with soft coral and sand',
+    group: AppThemeGroup.simpleAndStrong,
+    headerArt: TodayHeaderArtKind.none,
+    usesScriptGreeting: false,
   );
 
   const AppColorTheme({
     required this.storageKey,
     required this.label,
     required this.description,
+    required this.group,
+    required this.headerArt,
+    required this.usesScriptGreeting,
   });
 
   static const AppColorTheme defaultTheme = AppColorTheme.blush;
@@ -193,6 +310,14 @@ enum AppColorTheme {
   final String storageKey;
   final String label;
   final String description;
+  final AppThemeGroup group;
+  final TodayHeaderArtKind headerArt;
+  final bool usesScriptGreeting;
+
+  static List<AppColorTheme> valuesInGroup(AppThemeGroup group) => [
+    for (final theme in AppColorTheme.values)
+      if (theme.group == group) theme,
+  ];
 
   static AppColorTheme fromStorageKey(String? key) {
     for (final value in AppColorTheme.values) {

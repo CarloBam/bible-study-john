@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Build number matching `pubspec.yaml` (`1.0.3+4`).
-const int currentAppBuildNumber = 4;
+/// Build number matching `pubspec.yaml` (`1.0.7+8`).
+const int currentAppBuildNumber = 8;
 
 /// Google Play Store listing URL for Android update prompts.
 final Uri playStoreListingUri = Uri.parse(

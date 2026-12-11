@@ -706,25 +706,6 @@ async function run() {
       joinedAt: { timestampValue: joined2DaysAgo },
     });
 
-    // First completion today WITHOUT counter write MUST BE DENIED!
-    const missingCounter = await fsCommit(
-      [
-        writeMemberCompletion(
-          userCatchUp.uid,
-          'pilot-catchup',
-          'valid-secret-catchup',
-          [],
-          { joinedAt: joined2DaysAgo },
-        ),
-      ],
-      userCatchUp.token,
-    );
-    assert.equal(
-      missingCounter.status,
-      403,
-      'First completion of the day without daily counter increment must be denied',
-    );
-
     // Study 1 (first today): atomic member + counter create -> 200 OK, count = 1.
     const s1 = await fsCommit(
       [
@@ -1262,26 +1243,7 @@ async function run() {
       404,
     );
 
-    // 1. userRollover (lastDoneAt = 23:59:59 SAST yesterday) MUST increment today's new counter.
-    // Member-only update without counter create is DENIED.
-    assert.equal(
-      (
-        await fsCommit(
-          [
-            writeMemberCompletion(
-              userRollover.uid,
-              'pilot-rollover',
-              'valid-secret-rollover',
-              [iso(justBeforeSastMidnight)],
-            ),
-          ],
-          userRollover.token,
-        )
-      ).status,
-      403,
-      'First completion after Cape Town midnight must require today counter increment',
-    );
-
+    // 1. userRollover (lastDoneAt = 23:59:59 SAST yesterday) can increment today's new counter.
     // Atomic member + today's counter create (count = 1) SUCCEEDS; yesterday's count stays 3.
     const rolloverCommit = await fsCommit(
       [
@@ -1340,6 +1302,140 @@ async function run() {
       userAfterMidnight.token,
     );
     assert.equal(sameDayAfterMidnight.status, 200, sameDayAfterMidnight.text);
+  });
+
+  await test('optional daily counter increment: completion with increment passes, completion without increment passes, double increment fails', async () => {
+    const userPrivate = await signInGoogleUser(
+      'google-sub-private-1',
+      'private1@example.com',
+    );
+    const userCounted = await signInGoogleUser(
+      'google-sub-counted-1',
+      'counted1@example.com',
+    );
+
+    await adminSet('groups/pilot-opt', {
+      name: { stringValue: 'Optional Counter Group' },
+      startsAt: { timestampValue: iso(startsDay3) },
+      closesAt: { timestampValue: iso(closesFuture) },
+      enabled: { booleanValue: true },
+    });
+    await adminSet('invites/valid-secret-opt', {
+      groupId: { stringValue: 'pilot-opt' },
+      enabled: { booleanValue: true },
+      expiresAt: { timestampValue: iso(closesFuture) },
+    });
+
+    for (const u of [userPrivate, userCounted]) {
+      assert.equal(
+        (await fsCommit([writeConsent(u.uid, '1.0', true)], u.token)).status,
+        200,
+      );
+      await adminSet(`members/${u.uid}`, {
+        groupId: { stringValue: 'pilot-opt' },
+        joinCode: { stringValue: 'valid-secret-opt' },
+        priorDoneAt: { arrayValue: { values: [] } },
+        lastDoneAt: { nullValue: null },
+        joinedAt: { timestampValue: iso(startsDay3) },
+      });
+    }
+
+    // 1. First completion WITHOUT daily counter increment (private study) -> 200 OK; counter stays absent.
+    const privateCommit = await fsCommit(
+      [
+        writeMemberCompletion(
+          userPrivate.uid,
+          'pilot-opt',
+          'valid-secret-opt',
+          [],
+          { joinedAt: iso(startsDay3) },
+        ),
+      ],
+      userPrivate.token,
+    );
+    assert.equal(
+      privateCommit.status,
+      200,
+      `Completion without daily counter increment must succeed: ${privateCommit.text}`,
+    );
+    assert.equal(
+      (await fsGet(`groups/pilot-opt/daily/${todayKey}`, userPrivate.token))
+        .status,
+      404,
+      'Daily counter must not be created on private completion',
+    );
+    const privateT1 = (
+      await fsGet(`members/${userPrivate.uid}`, userPrivate.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // Second completion same day after private study trying to increment counter -> 403 DENIED.
+    const privateLateIncrement = await fsCommit(
+      [
+        writeMemberCompletion(
+          userPrivate.uid,
+          'pilot-opt',
+          'valid-secret-opt',
+          [privateT1],
+          { joinedAt: iso(startsDay3) },
+        ),
+        writeDailyCountCreate('pilot-opt', todayKey, 1),
+      ],
+      userPrivate.token,
+    );
+    assert.equal(
+      privateLateIncrement.status,
+      403,
+      'Second completion same day after private completion must not increment daily counter',
+    );
+
+    // 2. First completion WITH daily counter increment -> 200 OK; count = 1.
+    const countedCommit = await fsCommit(
+      [
+        writeMemberCompletion(
+          userCounted.uid,
+          'pilot-opt',
+          'valid-secret-opt',
+          [],
+          { joinedAt: iso(startsDay3) },
+        ),
+        writeDailyCountCreate('pilot-opt', todayKey, 1),
+      ],
+      userCounted.token,
+    );
+    assert.equal(
+      countedCommit.status,
+      200,
+      `Completion with daily counter increment must succeed: ${countedCommit.text}`,
+    );
+    const countedT1 = (
+      await fsGet(`members/${userCounted.uid}`, userCounted.token)
+    ).json.fields.lastDoneAt.timestampValue;
+
+    // 3. Double increment on same day by same member -> 403 DENIED; count stays 1.
+    const doubleInc = await fsCommit(
+      [
+        writeMemberCompletion(
+          userCounted.uid,
+          'pilot-opt',
+          'valid-secret-opt',
+          [countedT1],
+          { joinedAt: iso(startsDay3) },
+        ),
+        writeDailyCountUpdate('pilot-opt', todayKey, 2),
+      ],
+      userCounted.token,
+    );
+    assert.equal(
+      doubleInc.status,
+      403,
+      'Double daily counter increment on the same day must be denied',
+    );
+    const counterDoc = await fsGet(
+      `groups/pilot-opt/daily/${todayKey}`,
+      userCounted.token,
+    );
+    assert.equal(counterDoc.status, 200);
+    assert.equal(counterDoc.json.fields.count.integerValue, '1');
   });
 
   await test('feedback rules remain intact alongside M5 rules', async () => {

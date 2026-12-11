@@ -33,15 +33,21 @@ abstract interface class MembershipRepository {
     required String joinCode,
   });
 
+  /// Deletes the signed-in member's `members/{uid}` document so they can join
+  /// a different group with a new invite code.
+  Future<void> leaveGroup(String uid);
+
   /// Saves completion of [studyNumber] (1..25) once inside a transaction,
   /// appending the previous trusted `lastDoneAt` to `priorDoneAt`, writing
-  /// `FieldValue.serverTimestamp()` to `lastDoneAt`, and incrementing
+  /// `FieldValue.serverTimestamp()` to `lastDoneAt`, and (when
+  /// [incrementDailyCount] is `true`) incrementing
   /// `groups/{gid}/daily/{capeTownDayKey}` by 1 only on the member's first
   /// confirmed completion on [capeTownDayKey].
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
+    bool incrementDailyCount = true,
   });
 }
 
@@ -64,6 +70,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
   static const String startsAtField = 'startsAt';
   static const String closesAtField = 'closesAt';
   static const String enabledField = 'enabled';
+  static const String allDaysOpenField = 'allDaysOpen';
   static const String countField = 'count';
 
   final FirebaseFirestore _firestore;
@@ -101,7 +108,11 @@ class FirestoreMembershipRepository implements MembershipRepository {
     if (!snapshot.exists) {
       return null;
     }
-    final data = snapshot.data();
+    return parseGroup(groupId, snapshot.data());
+  }
+
+  /// Parses a `groups/{gid}` document map into [GroupMetadata].
+  static GroupMetadata? parseGroup(String groupId, Map<String, dynamic>? data) {
     if (data == null) {
       return null;
     }
@@ -117,6 +128,9 @@ class FirestoreMembershipRepository implements MembershipRepository {
     final enabled = data[enabledField] is bool
         ? data[enabledField] as bool
         : true;
+    final allDaysOpen = data[allDaysOpenField] is bool
+        ? data[allDaysOpenField] as bool
+        : false;
 
     return GroupMetadata(
       id: groupId,
@@ -124,6 +138,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
       startsAt: startsAt,
       closesAt: closesAt,
       enabled: enabled,
+      allDaysOpen: allDaysOpen,
     );
   }
 
@@ -185,10 +200,16 @@ class FirestoreMembershipRepository implements MembershipRepository {
   }
 
   @override
+  Future<void> leaveGroup(String uid) async {
+    await _firestore.collection(membersCollection).doc(uid).delete();
+  }
+
+  @override
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
+    bool incrementDailyCount = true,
   }) async {
     final memberRef = _firestore.collection(membersCollection).doc(uid);
     try {
@@ -236,10 +257,12 @@ class FirestoreMembershipRepository implements MembershipRepository {
             lastTimestamp == null ||
             formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
                 capeTownDayKey;
+        final shouldIncrementDaily =
+            incrementDailyCount && isFirstCompletionToday;
 
         DocumentReference<Map<String, dynamic>>? dailyRef;
         DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
-        if (isFirstCompletionToday) {
+        if (shouldIncrementDaily) {
           dailyRef = _firestore
               .collection(groupsCollection)
               .doc(groupId)
@@ -262,9 +285,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
         };
         transaction.update(memberRef, updatePayload);
 
-        if (isFirstCompletionToday &&
-            dailyRef != null &&
-            dailySnapshot != null) {
+        if (shouldIncrementDaily && dailyRef != null && dailySnapshot != null) {
           if (!dailySnapshot.exists) {
             transaction.set(dailyRef, {countField: 1});
           } else {

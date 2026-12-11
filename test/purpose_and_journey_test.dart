@@ -172,8 +172,26 @@ void main() {
         await tester.tap(beginBtn);
         await tester.pumpAndSettle();
 
-        // Dismisses to Today and stores welcome_purpose_seen = true.
+        // Right after joining, shows the one-time "You're in" welcome screen.
         expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsOneWidget,
+        );
+        expect(find.text("You're in"), findsOneWidget);
+        await tester.tap(
+          find.byKey(const Key('group_joined_start_day1_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Day 1 of 25'), findsOneWidget);
+
+        // Returning from Day 1 lands on Today and stores welcome_purpose_seen = true.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsNothing,
+        );
         expect(
           tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
           'Day 1 of 25',
@@ -653,6 +671,24 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'Journey $label');
+          expect(
+            find.byKey(const Key('journey_closing_verse_card')),
+            findsOneWidget,
+          );
+          expect(
+            find.text(JourneyCompleteScreen.closingVerseText),
+            findsOneWidget,
+          );
+          expect(find.text('John 21:25 · ESV'), findsOneWidget);
+          expect(
+            find.byKey(const Key('journey_thank_you_card')),
+            findsOneWidget,
+          );
+          expect(find.text('Thank you'), findsOneWidget);
+          expect(
+            find.text(JourneyCompleteScreen.thankYouMessage),
+            findsOneWidget,
+          );
         }
       },
     );

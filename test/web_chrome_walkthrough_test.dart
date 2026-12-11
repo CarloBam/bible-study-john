@@ -151,7 +151,7 @@ void main() {
       await tester.tap(find.byKey(const Key('join_group_button')));
       await tester.pumpAndSettle();
 
-      // 3. One-time Welcome page -> Begin -> Today.
+      // 3. One-time Welcome page -> Begin -> You're in welcome -> Start Day 1.
       expect(find.byKey(const Key('purpose_welcome_screen')), findsOneWidget);
       final beginBtn = find.byKey(const Key('purpose_welcome_begin_button'));
       await tester.ensureVisible(beginBtn);
@@ -159,20 +159,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
-        'Day 1 of 25',
+        find.byKey(const Key('group_joined_welcome_screen')),
+        findsOneWidget,
       );
-      expect(find.text('Day 1 of 25'), findsWidgets);
-      expect(find.textContaining('catch up'), findsNothing);
-      expect(find.text("Start today's study"), findsOneWidget);
-
-      // 4. Full lesson (Day 1): thread badge sheet + guided pace -> Mark as done.
-      await tester.ensureVisible(
-        find.byKey(const Key('start_today_study_button')),
+      await tester.tap(
+        find.byKey(const Key('group_joined_start_day1_button')),
       );
-      await tester.tap(find.byKey(const Key('start_today_study_button')));
       await tester.pumpAndSettle();
 
+      // 4. Full lesson (Day 1): thread badge sheet + guided pace -> Mark as done.
       await tester.tap(find.byKey(const Key('lesson_header_thread')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('thread_note_sheet')), findsOneWidget);
@@ -181,21 +176,18 @@ void main() {
 
       for (var step = 0; step < 6; step++) {
         final continueBtn = find.byKey(const Key('study_continue_button'));
-        await tester.scrollUntilVisible(continueBtn, 300);
-        await tester.ensureVisible(continueBtn);
-        await tester.pump();
         await tester.tap(continueBtn);
         await tester.pumpAndSettle();
       }
 
       // Open ESV link during the lesson and confirm no error.
-      await tester.scrollUntilVisible(find.text('Read on ESV.org'), -300);
-      await tester.tap(find.text('Read on ESV.org'));
+      final readBtn = find.byKey(const Key('read_passage_button'));
+      await tester.ensureVisible(readBtn);
+      await tester.tap(readBtn);
       await tester.pumpAndSettle();
       expect(openedUris, [Uri.parse('https://www.esv.org/John+1:1-18/')]);
 
       final markDone = find.byKey(const Key('mark_as_done_button'));
-      await tester.scrollUntilVisible(markDone, 300);
       await tester.tap(markDone);
       await tester.pumpAndSettle();
 
@@ -252,15 +244,15 @@ void main() {
         expect(find.text('Reminders not arriving?'), findsNothing);
       }
 
-      // Verify default theme is Blush & Butter + Light, then switch to Galilee Morning and Dark mode.
+      // Verify default theme is Blush & Butter + Light, then switch to Tiberias Blue and Dark mode.
       expect(settings.colorTheme, AppColorTheme.blush);
       expect(settings.themeMode, AppThemeMode.light);
 
-      final skySwatch = find.byKey(const Key('color_theme_sky'));
-      await tester.scrollUntilVisible(skySwatch, 250);
-      await tester.tap(skySwatch);
+      final tiberiasSwatch = find.byKey(const Key('color_theme_tiberias_blue'));
+      await tester.scrollUntilVisible(tiberiasSwatch, 250);
+      await tester.tap(tiberiasSwatch);
       await tester.pumpAndSettle();
-      expect(settings.colorTheme, AppColorTheme.sky);
+      expect(settings.colorTheme, AppColorTheme.tiberiasBlue);
 
       final darkOption = find.byKey(const Key('theme_mode_dark'));
       await tester.scrollUntilVisible(darkOption, 250);

@@ -41,11 +41,13 @@ class CompleteStudyCall {
     required this.uid,
     required this.studyNumber,
     required this.capeTownDayKey,
+    this.incrementDailyCount = true,
   });
 
   final String uid;
   final int studyNumber;
   final String capeTownDayKey;
+  final bool incrementDailyCount;
 }
 
 class FakeInvite {
@@ -92,6 +94,8 @@ class FakeMembershipRepository implements MembershipRepository {
   Object? completeError;
   Object? Function(int studyNumber)? completeErrorForStudy;
   bool dailyCountUnavailable = false;
+  int leaveGroupCalls = 0;
+  Object? leaveError;
 
   /// Helper matching the M1/M2/M3 Group Day 3 test scenario: Group started
   /// 2026-06-01 (midnight SAST = 2026-05-31T22:00Z), closes 2026-07-15,
@@ -188,6 +192,9 @@ class FakeMembershipRepository implements MembershipRepository {
   @override
   Future<GroupMetadata?> fetchGroup(String groupId) async => groups[groupId];
 
+  int get activeDailyCountListeners =>
+      _dailyControllers.values.fold<int>(0, (sum, set) => sum + set.length);
+
   String _dailyKey(String groupId, String capeTownDayKey) =>
       '$groupId/$capeTownDayKey';
 
@@ -283,16 +290,28 @@ class FakeMembershipRepository implements MembershipRepository {
   }
 
   @override
+  Future<void> leaveGroup(String uid) async {
+    leaveGroupCalls++;
+    if (leaveError != null) {
+      throw leaveError!;
+    }
+    members.remove(uid);
+    _controllers[uid]?.add(null);
+  }
+
+  @override
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
+    bool incrementDailyCount = true,
   }) async {
     completeStudyCalls.add(
       CompleteStudyCall(
         uid: uid,
         studyNumber: studyNumber,
         capeTownDayKey: capeTownDayKey,
+        incrementDailyCount: incrementDailyCount,
       ),
     );
     _inFlightCompletes++;
@@ -359,7 +378,7 @@ class FakeMembershipRepository implements MembershipRepository {
       members[uid] = updated;
       _controllers[uid]?.add(updated);
 
-      if (isFirstCompletionToday) {
+      if (incrementDailyCount && isFirstCompletionToday) {
         final key = _dailyKey(existing.groupId, capeTownDayKey);
         final nextCount = (dailyCounts[key] ?? 0) + 1;
         dailyCounts[key] = nextCount;

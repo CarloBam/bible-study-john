@@ -29,6 +29,8 @@ import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/passage_reader.dart';
 import 'widgets/skeleton_placeholders.dart';
+import 'widgets/themed_app_bar.dart';
+import 'widgets/verse_share.dart';
 
 Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -88,6 +90,7 @@ class BibleStudyApp extends StatefulWidget {
     this.legalLinkLauncher,
     this.timePickerBuilder,
     this.onRemoveNativeSplash,
+    this.verseSharer = const SystemVerseSharer(),
   });
 
   final StudyRepository studyRepository;
@@ -108,6 +111,7 @@ class BibleStudyApp extends StatefulWidget {
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
   final VoidCallback? onRemoveNativeSplash;
+  final VerseSharer verseSharer;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -134,6 +138,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   RemoteAppConfig? _remoteAppConfig;
   bool _remoteNoticeDismissed = false;
+  bool _launchGreetingPlayed = false;
   AuthGateStatus? _lastAuthStatus;
   String? _loadedProgressUid;
   MembershipLoadStatus? _lastMembershipStatus;
@@ -155,6 +160,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     _ownsSettingsController = widget.settingsController == null;
     _settingsController =
         widget.settingsController ?? LocalSettingsController();
+    _settingsController.addListener(_handleSettingsChanged);
+    _progressController.setWatchDailyCountEnabled(
+      _settingsController.showGroupActivity,
+    );
 
     _ownsAuthConsentController = widget.authConsentController == null;
     _authConsentController =
@@ -193,6 +202,12 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
       onReminderTap: _openTodayFromReminder,
       remainingActiveDays: _progressController.remainingActiveDays,
     );
+    _progressController.setWatchDailyCountEnabled(
+      _settingsController.showGroupActivity,
+    );
+    _progressController.setIncludeInGroupCount(
+      _settingsController.includeInGroupCount,
+    );
     await _authConsentController.initialize();
     await configFuture;
     if (launchedFromReminder && mounted) {
@@ -212,6 +227,15 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     } catch (_) {
       // Never block normal startup if remote config cannot be read.
     }
+  }
+
+  void _handleSettingsChanged() {
+    _progressController.setWatchDailyCountEnabled(
+      _settingsController.showGroupActivity,
+    );
+    _progressController.setIncludeInGroupCount(
+      _settingsController.includeInGroupCount,
+    );
   }
 
   Future<void> _clearAccountState() async {
@@ -246,6 +270,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   void _handleMembershipStatusChanged() {
     final nextStatus = _progressController.status;
+    if (_lastMembershipStatus == MembershipLoadStatus.ready &&
+        nextStatus == MembershipLoadStatus.needsGroup) {
+      _scaffoldMessengerKey.currentState?.clearSnackBars();
+    }
     if (_lastMembershipStatus != MembershipLoadStatus.ready &&
         nextStatus == MembershipLoadStatus.ready) {
       // Once the group's closesAt is loaded, refresh reminder bounds cleanly.
@@ -281,6 +309,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   @override
   void dispose() {
+    _settingsController.removeListener(_handleSettingsChanged);
     _progressController.removeListener(_handleMembershipStatusChanged);
     _authConsentController.removeListener(_handleAuthStatusChanged);
     _lifecycleListener.dispose();
@@ -311,7 +340,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         return switch (_progressController.status) {
           MembershipLoadStatus.signedOut ||
           MembershipLoadStatus.loading => Scaffold(
-            appBar: AppBar(title: const Text('Bible Study: John')),
+            appBar: buildThemedTabAppBar(
+              context,
+              title: const TodayAppBarTitle(),
+              centerTitle: false,
+              titleSpacing: 20,
+              toolbarHeight: themedAppBarHeight(context),
+            ),
             body: const SafeArea(child: TodayLoadingSkeleton()),
           ),
           MembershipLoadStatus.error => _LoadErrorScreen(
@@ -357,6 +392,11 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                       _remoteNoticeDismissed = true;
                     });
                   },
+                  verseSharer: widget.verseSharer,
+                  playLaunchGreetingAnimation: !_launchGreetingPlayed,
+                  onLaunchGreetingPlayed: () {
+                    _launchGreetingPlayed = true;
+                  },
                 );
               }
 
@@ -393,7 +433,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
               }
 
               return Scaffold(
-                appBar: AppBar(title: const Text('Bible Study: John')),
+                appBar: buildThemedTabAppBar(
+                  context,
+                  title: const TodayAppBarTitle(),
+                  centerTitle: false,
+                  titleSpacing: 20,
+                  toolbarHeight: themedAppBarHeight(context),
+                ),
                 body: const SafeArea(child: TodayLoadingSkeleton()),
               );
             },
@@ -491,10 +537,14 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             warmCream: _settingsController.warmCreamBackground,
           ),
           builder: (context, child) {
+            final palette = AppTheme.paletteOf(context);
             final appChild = child ?? const SizedBox.shrink();
-            return SplashFadeOverlay(
-              onRemoveNativeSplash: widget.onRemoveNativeSplash,
-              child: kIsWeb ? WebPhoneFrame(child: appChild) : appChild,
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.systemOverlayStyleFor(palette),
+              child: SplashFadeOverlay(
+                onRemoveNativeSplash: widget.onRemoveNativeSplash,
+                child: kIsWeb ? WebPhoneFrame(child: appChild) : appChild,
+              ),
             );
           },
           home: _buildRootHome(),

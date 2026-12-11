@@ -140,8 +140,8 @@ void main() {
         );
       }
 
-      // Valid pasteable groupId.secret joins group and opens Today on personal Day 1
-      // with nothing to catch up, even though the group started 2 days earlier.
+      // Valid pasteable groupId.secret joins group and shows the one-time
+      // "You're in" welcome screen first, with a button that opens Day 1.
       await tester.enterText(
         find.byKey(const Key('invite_code_field')),
         'pilot-1.valid-secret',
@@ -149,6 +149,35 @@ void main() {
       await tester.tap(find.byKey(const Key('join_group_button')));
       await tester.pumpAndSettle();
 
+      expect(
+        find.byKey(const Key('group_joined_welcome_screen')),
+        findsOneWidget,
+      );
+      expect(find.text("You're in"), findsOneWidget);
+      expect(
+        find.text(
+          'Welcome to Church Group Pilot. Day 1 is ready when you are.',
+        ),
+        findsOneWidget,
+      );
+      final startDay1Btn = find.byKey(
+        const Key('group_joined_start_day1_button'),
+      );
+      expect(startDay1Btn, findsOneWidget);
+      expect(find.text('Start Day 1'), findsOneWidget);
+
+      await tester.tap(startDay1Btn);
+      await tester.pumpAndSettle();
+
+      // Opens Day 1 directly; going back lands on Today and never shows "You're in" again.
+      expect(find.text('Day 1 of 25'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('group_joined_welcome_screen')),
+        findsNothing,
+      );
       expect(find.text('Church Group Pilot'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,

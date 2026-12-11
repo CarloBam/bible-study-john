@@ -12,6 +12,9 @@ import '../services/legal_links.dart';
 import '../theme/app_theme.dart';
 import '../widgets/passage_reader.dart';
 import '../widgets/skeleton_placeholders.dart';
+import '../widgets/themed_app_bar.dart';
+import '../widgets/verse_share.dart';
+import 'group_joined_welcome_screen.dart';
 import 'journey_complete_screen.dart';
 import 'progress_screen.dart';
 import 'purpose_welcome_screen.dart';
@@ -35,6 +38,9 @@ class HomeShell extends StatefulWidget {
     this.timePickerBuilder,
     this.remoteNotice,
     this.onDismissRemoteNotice,
+    this.verseSharer = const SystemVerseSharer(),
+    this.playLaunchGreetingAnimation = true,
+    this.onLaunchGreetingPlayed,
   });
 
   final List<Study> studies;
@@ -54,16 +60,32 @@ class HomeShell extends StatefulWidget {
   timePickerBuilder;
   final RemoteAppConfig? remoteNotice;
   final VoidCallback? onDismissRemoteNotice;
+  final VerseSharer verseSharer;
+  final bool playLaunchGreetingAnimation;
+  final VoidCallback? onLaunchGreetingPlayed;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final ValueNotifier<int> _focusThemesSignal = ValueNotifier<int>(0);
+  final List<bool> _tabScrolledUnder = [false, false, false];
   int _selectedIndex = 0;
   bool? _welcomeSeen;
 
-  static const _titles = ['Bible Study: John', 'Progress', 'Settings'];
+  bool _handleTabScroll(int tabIndex, ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final scrolled = notification.metrics.pixels > 0.5;
+    if (_tabScrolledUnder[tabIndex] != scrolled) {
+      setState(() {
+        _tabScrolledUnder[tabIndex] = scrolled;
+      });
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -106,7 +128,13 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     widget.openTodaySignal?.removeListener(_handleOpenTodaySignal);
+    _focusThemesSignal.dispose();
     super.dispose();
+  }
+
+  void _openThemePickerInSettings() {
+    _selectTab(2);
+    _focusThemesSignal.value = _focusThemesSignal.value + 1;
   }
 
   void _handleOpenTodaySignal() {
@@ -116,6 +144,13 @@ class _HomeShellState extends State<HomeShell> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).popUntil((route) => route.isFirst);
     _selectTab(0);
+  }
+
+  void _handleStartDay1AfterJoin() {
+    widget.progressController.consumeJoinWelcome();
+    if (widget.studies.isNotEmpty) {
+      _openStudy(widget.studies.first);
+    }
   }
 
   void _openStudy(Study study) {
@@ -131,6 +166,9 @@ class _HomeShellState extends State<HomeShell> {
               ? widget.studies[study.study]
               : null,
           allStudies: widget.studies,
+          settingsController: widget.settingsController,
+          timePickerBuilder: widget.timePickerBuilder,
+          verseSharer: widget.verseSharer,
         ),
       ),
     );
@@ -143,6 +181,7 @@ class _HomeShellState extends State<HomeShell> {
         builder: (context) => JourneyCompleteScreen(
           studies: widget.studies,
           passageReaderAdapter: widget.passageReaderAdapter,
+          sharer: widget.verseSharer,
         ),
       ),
     );
@@ -160,15 +199,62 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppTheme.paletteOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+
     if (_welcomeSeen == null) {
+      final toolbarHeight = themedAppBarHeight(context);
       return Scaffold(
-        appBar: AppBar(title: const Text('Bible Study: John')),
+        appBar: buildThemedTabAppBar(
+          context,
+          title: const TodayAppBarTitle(),
+          centerTitle: false,
+          titleSpacing: 20,
+          toolbarHeight: toolbarHeight,
+        ),
         body: const SafeArea(child: TodayLoadingSkeleton()),
       );
     }
     if (_welcomeSeen == false) {
       return PurposeWelcomeScreen(onBegin: _dismissWelcome);
     }
+    if (widget.progressController.hasPendingJoinWelcome) {
+      return GroupJoinedWelcomeScreen(
+        groupName: widget.progressController.group?.name,
+        onStartDay1: _handleStartDay1AfterJoin,
+      );
+    }
+
+    final isToday = _selectedIndex == 0;
+    final toolbarHeight = themedAppBarHeight(context, hasOrnament: !isToday);
+    final tabAppBar = switch (_selectedIndex) {
+      0 => buildThemedTabAppBar(
+        context,
+        title: const TodayAppBarTitle(),
+        centerTitle: false,
+        titleSpacing: 20,
+        toolbarHeight: toolbarHeight,
+        scrolledUnder: _tabScrolledUnder[0],
+      ),
+      1 => buildThemedTabAppBar(
+        context,
+        title: const CenteredOrnamentTitle(title: 'Progress'),
+        centerTitle: true,
+        toolbarHeight: toolbarHeight,
+        scrolledUnder: _tabScrolledUnder[1],
+      ),
+      _ => buildThemedTabAppBar(
+        context,
+        title: const CenteredOrnamentTitle(title: 'Settings'),
+        centerTitle: true,
+        toolbarHeight: toolbarHeight,
+        scrolledUnder: _tabScrolledUnder[2],
+      ),
+    };
+    final navBorderColor = highContrast
+        ? palette.outline
+        : palette.subtleBorder;
+    final navBorderWidth = highContrast ? 1.5 : 1.0;
 
     return PopScope(
       canPop: _selectedIndex == 0,
@@ -178,49 +264,62 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_titles[_selectedIndex])),
+        appBar: tabAppBar,
         body: SafeArea(
+          top: false,
+          bottom: false,
           child: IndexedStack(
             index: _selectedIndex,
             children: [
-              TodayScreen(
-                studies: widget.studies,
-                progressController: widget.progressController,
-                onOpenStudy: _openStudy,
-                onOpenProgress: () => _selectTab(1),
-                firstName: TodayScreen.firstNameFrom(
-                  widget.authConsentController.currentUser?.displayName,
+              NotificationListener<ScrollNotification>(
+                onNotification: (n) => _handleTabScroll(0, n),
+                child: TodayScreen(
+                  studies: widget.studies,
+                  progressController: widget.progressController,
+                  onOpenStudy: _openStudy,
+                  onOpenProgress: () => _selectTab(1),
+                  settingsController: widget.settingsController,
+                  onOpenThemes: _openThemePickerInSettings,
+                  firstName: TodayScreen.firstNameFrom(
+                    widget.authConsentController.currentUser?.displayName,
+                  ),
+                  remoteNotice: widget.remoteNotice,
+                  onDismissRemoteNotice: widget.onDismissRemoteNotice,
+                  playGreetingAnimation: widget.playLaunchGreetingAnimation,
+                  onGreetingAnimationPlayed: widget.onLaunchGreetingPlayed,
                 ),
-                remoteNotice: widget.remoteNotice,
-                onDismissRemoteNotice: widget.onDismissRemoteNotice,
               ),
-              ProgressScreen(
-                studies: widget.studies,
-                progressController: widget.progressController,
-                onOpenStudy: _openStudy,
-                onOpenJourneyComplete: _openJourneyComplete,
+              NotificationListener<ScrollNotification>(
+                onNotification: (n) => _handleTabScroll(1, n),
+                child: ProgressScreen(
+                  studies: widget.studies,
+                  progressController: widget.progressController,
+                  onOpenStudy: _openStudy,
+                  onOpenJourneyComplete: _openJourneyComplete,
+                ),
               ),
-              SettingsScreen(
-                progressController: widget.progressController,
-                settingsController: widget.settingsController,
-                authConsentController: widget.authConsentController,
-                feedbackRepository: widget.feedbackRepository,
-                legalLinkLauncher: widget.legalLinkLauncher,
-                timePickerBuilder: widget.timePickerBuilder,
+              NotificationListener<ScrollNotification>(
+                onNotification: (n) => _handleTabScroll(2, n),
+                child: SettingsScreen(
+                  progressController: widget.progressController,
+                  settingsController: widget.settingsController,
+                  authConsentController: widget.authConsentController,
+                  feedbackRepository: widget.feedbackRepository,
+                  legalLinkLauncher: widget.legalLinkLauncher,
+                  timePickerBuilder: widget.timePickerBuilder,
+                  focusThemesSignal: _focusThemesSignal,
+                ),
               ),
             ],
           ),
         ),
         bottomNavigationBar: DecoratedBox(
+          key: const Key('bottom_nav_bar_frame'),
+          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            border: AppTheme.paletteOf(context).isDark
-                ? Border(
-                    top: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      width: 1,
-                    ),
-                  )
-                : null,
+            border: Border(
+              top: BorderSide(color: navBorderColor, width: navBorderWidth),
+            ),
           ),
           child: NavigationBar(
             selectedIndex: _selectedIndex,

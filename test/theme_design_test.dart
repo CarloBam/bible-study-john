@@ -9,6 +9,7 @@ import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/screens/journey_complete_screen.dart';
 import 'package:bible_study/screens/progress_screen.dart';
+import 'package:bible_study/screens/settings_screen.dart';
 import 'package:bible_study/screens/study_finish_screen.dart';
 import 'package:bible_study/screens/study_screen.dart';
 import 'package:bible_study/screens/today_screen.dart';
@@ -49,8 +50,9 @@ class _LocalFileAssetBundle extends CachingAssetBundle {
 }
 
 void main() {
-  group('WCAG AA contrast verification across all 20 theme variants', () {
+  group('WCAG AA contrast verification across all 52 theme variants', () {
     test('every theme × light/dark × warm-cream variant meets WCAG AA (>= 4.5:1) and body AAA (>= 7:1)', () {
+      expect(AppColorTheme.values.length, 13);
       for (final colorTheme in AppColorTheme.values) {
         for (final brightness in Brightness.values) {
           for (final warmCream in [false, true]) {
@@ -104,6 +106,12 @@ void main() {
               _contrastRatio(p.onPrimaryContainer, p.primaryContainer),
               greaterThanOrEqualTo(4.5),
               reason: '$label onPrimaryContainer on primaryContainer',
+            );
+            expect(
+              _contrastRatio(p.onPrimaryContainer, p.surface),
+              greaterThanOrEqualTo(4.5),
+              reason:
+                  '$label onPrimaryContainer on surface (selected nav label)',
             );
             expect(
               _contrastRatio(p.onSecondaryContainer, p.secondaryContainer),
@@ -214,6 +222,22 @@ void main() {
               reason: '$label onPrimaryContainer on primaryContainer',
             );
             expect(
+              _contrastRatio(cs.onPrimaryContainer, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason:
+                  '$label onPrimaryContainer on surface (selected nav label)',
+            );
+            expect(
+              _contrastRatio(cs.primary, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label primary on surface (AppBar title)',
+            );
+            expect(
+              _contrastRatio(p.secondaryInk, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label secondaryInk on surface (unselected nav tab)',
+            );
+            expect(
               _contrastRatio(cs.onSecondary, cs.secondary),
               greaterThanOrEqualTo(4.5),
               reason: '$label onSecondary on secondary',
@@ -296,7 +320,7 @@ void main() {
       expect(controller.warmCreamBackground, isTrue);
 
       await controller.setThemeMode(AppThemeMode.dark);
-      await controller.setColorTheme(AppColorTheme.lavender);
+      await controller.setColorTheme(AppColorTheme.lilacLinen);
       await controller.setWarmCreamBackground(false);
 
       // Clearing account reminders on sign-out must NOT reset device appearance.
@@ -309,8 +333,72 @@ void main() {
       await restarted.initialize(onReminderTap: () {}, remainingActiveDays: 10);
 
       expect(restarted.themeMode, AppThemeMode.dark);
-      expect(restarted.colorTheme, AppColorTheme.lavender);
+      expect(restarted.colorTheme, AppColorTheme.lilacLinen);
       expect(restarted.warmCreamBackground, isFalse);
+    });
+
+    test('migrates removed legacy themes (lavender, sage, sky) to Blush & Butter and persists', () async {
+      for (final legacyKey in ['lavender', 'sage', 'sky', 'unknown_theme']) {
+        expect(
+          AppColorTheme.fromStorageKey(legacyKey),
+          AppColorTheme.blush,
+          reason: 'fromStorageKey($legacyKey)',
+        );
+
+        SharedPreferences.setMockInitialValues({
+          LocalSettingsController.colorThemeKey: legacyKey,
+        });
+        final controller = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        await controller.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 10,
+        );
+        expect(
+          controller.colorTheme,
+          AppColorTheme.blush,
+          reason: 'initialize($legacyKey)',
+        );
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getString(LocalSettingsController.colorThemeKey),
+          AppColorTheme.blush.storageKey,
+        );
+        controller.dispose();
+      }
+    });
+
+    test('organises all 13 themes into Soft and floral (Blush & Butter first) and Simple and strong (Classic included)', () {
+      final soft = AppColorTheme.valuesInGroup(AppThemeGroup.softAndFloral);
+      final strong = AppColorTheme.valuesInGroup(AppThemeGroup.simpleAndStrong);
+
+      expect(soft, [
+        AppColorTheme.blush,
+        AppColorTheme.lilacLinen,
+        AppColorTheme.roseGarden,
+        AppColorTheme.morningDove,
+        AppColorTheme.honeyCream,
+        AppColorTheme.wisteria,
+      ]);
+      expect(strong, [
+        AppColorTheme.leatherParchment,
+        AppColorTheme.slateStone,
+        AppColorTheme.shepherdsNavy,
+        AppColorTheme.cedarEmber,
+        AppColorTheme.tiberiasBlue,
+        AppColorTheme.desertRoad,
+        AppColorTheme.classic,
+      ]);
+      expect(AppColorTheme.defaultTheme, AppColorTheme.blush);
+      for (final theme in soft) {
+        expect(theme.usesScriptGreeting, isTrue);
+        expect(theme.headerArt, TodayHeaderArtKind.floralSprig);
+      }
+      for (final theme in strong) {
+        expect(theme.usesScriptGreeting, isFalse);
+      }
+      expect(AppColorTheme.classic.headerArt, TodayHeaderArtKind.none);
     });
 
     test('preserves previously saved theme, night mode, and warm cream choice for existing users', () async {
@@ -427,11 +515,44 @@ void main() {
         expect(find.byKey(const Key('today_encouragement')), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // Open Settings -> Appearance and switch to Dark + Sage + Warm cream.
+        // Open Settings -> Appearance: verify two theme groups, Blush & Butter first with Default badge, and switch to Dark + Tiberias Blue + Warm cream off.
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
 
         final settingsScroll = find.byType(Scrollable).last;
+        final softGroupFinder = find.byKey(
+          const Key('theme_group_softAndFloral'),
+        );
+        await tester.scrollUntilVisible(
+          softGroupFinder,
+          250,
+          scrollable: settingsScroll,
+        );
+        expect(find.text('Soft and floral'), findsOneWidget);
+        expect(find.byKey(const Key('default_theme_badge')), findsOneWidget);
+        expect(find.text('Default'), findsOneWidget);
+
+        final strongGroupFinder = find.byKey(
+          const Key('theme_group_simpleAndStrong'),
+        );
+        await tester.scrollUntilVisible(
+          strongGroupFinder,
+          250,
+          scrollable: settingsScroll,
+        );
+        expect(find.text('Simple and strong'), findsOneWidget);
+
+        final tiberiasTile = find.byKey(const Key('color_theme_tiberias_blue'));
+        await tester.scrollUntilVisible(
+          tiberiasTile,
+          250,
+          scrollable: settingsScroll,
+        );
+        await tester.ensureVisible(tiberiasTile);
+        await tester.pumpAndSettle();
+        await tester.tap(tiberiasTile);
+        await tester.pumpAndSettle();
+
         final darkChip = find.byKey(const Key('theme_mode_dark'));
         await tester.scrollUntilVisible(
           darkChip,
@@ -443,19 +564,12 @@ void main() {
         await tester.tap(darkChip);
         await tester.pumpAndSettle();
 
-        final sageTile = find.byKey(const Key('color_theme_sage'));
+        final warmCreamSwitch = find.byKey(const Key('warm_cream_switch'));
         await tester.scrollUntilVisible(
-          sageTile,
+          warmCreamSwitch,
           250,
           scrollable: settingsScroll,
         );
-        await tester.ensureVisible(sageTile);
-        await tester.pumpAndSettle();
-        await tester.tap(sageTile);
-        await tester.pumpAndSettle();
-
-        final warmCreamSwitch = find.byKey(const Key('warm_cream_switch'));
-        await tester.drag(settingsScroll, const Offset(0, -320));
         await tester.pumpAndSettle();
         final switchControl = find.descendant(
           of: warmCreamSwitch,
@@ -467,7 +581,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(settings.themeMode, AppThemeMode.dark);
-        expect(settings.colorTheme, AppColorTheme.sage);
+        expect(settings.colorTheme, AppColorTheme.tiberiasBlue);
         expect(settings.warmCreamBackground, isFalse);
 
         final materialApp = tester.widget<MaterialApp>(
@@ -477,14 +591,14 @@ void main() {
         expect(
           materialApp.darkTheme?.scaffoldBackgroundColor,
           AppTheme.paletteFor(
-            colorTheme: AppColorTheme.sage,
+            colorTheme: AppColorTheme.tiberiasBlue,
             brightness: Brightness.dark,
             warmCream: false,
           ).surface,
         );
         expect(tester.takeException(), isNull);
 
-        // Switch back to Today in Dark + Sage (warm cream off) at 200% -> zero overflow!
+        // Switch back to Today in Dark + Tiberias Blue (warm cream off) at 200% -> zero overflow!
         await tester.tap(find.text('Today'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -568,7 +682,7 @@ void main() {
           findsOneWidget,
         );
 
-        // 2. Lesson (Day 1 completed -> shows header, thread chip, CarryVerseCard) in dark Sky,
+        // 2. Lesson (Day 1 completed -> shows header, thread chip, CarryVerseCard) in dark Tiberias Blue,
         // and tapping the thread chip opens thread_note_sheet cleanly.
         await tester.pumpWidget(
           wrapDark(
@@ -579,8 +693,8 @@ void main() {
               feedbackRepository: FakeFeedbackRepository(),
               allStudies: studies,
             ),
-            tag: 'dark_lesson_sky',
-            colorTheme: AppColorTheme.sky,
+            tag: 'dark_lesson_tiberias',
+            colorTheme: AppColorTheme.tiberiasBlue,
           ),
         );
         await tester.pumpAndSettle();
@@ -599,12 +713,12 @@ void main() {
         await tester.tap(closeSheetBtn);
         await tester.pumpAndSettle();
 
-        // 3. Finish screen in dark Lavender.
+        // 3. Finish screen in dark Lilac & Linen.
         await tester.pumpWidget(
           wrapDark(
             StudyFinishScreen(study: studies[4], nextStudy: studies[5]),
-            tag: 'dark_finish_lavender',
-            colorTheme: AppColorTheme.lavender,
+            tag: 'dark_finish_lilac',
+            colorTheme: AppColorTheme.lilacLinen,
           ),
         );
         await tester.pumpAndSettle();
@@ -630,15 +744,15 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('progress_rhythm_card')), findsOneWidget);
 
-        // 5. JourneyCompleteScreen in dark Sage.
+        // 5. JourneyCompleteScreen in dark Cedar & Ember.
         await tester.pumpWidget(
           wrapDark(
             JourneyCompleteScreen(
               studies: studies,
               passageReaderAdapter: adapter,
             ),
-            tag: 'dark_journey_sage',
-            colorTheme: AppColorTheme.sage,
+            tag: 'dark_journey_cedar',
+            colorTheme: AppColorTheme.cedarEmber,
           ),
         );
         await tester.pumpAndSettle();
@@ -665,6 +779,812 @@ void main() {
         );
         final cardColor = (cardContainer.decoration as BoxDecoration).color!;
         expect(cardColor.computeLuminance(), greaterThan(0.7));
+      },
+    );
+
+    testWidgets(
+      'Today header renders script greeting and non-overlapping CustomPainter art across all 13 themes (and no art for Classic)',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final studies = await testRepository.loadStudies();
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-header-art',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        addTearDown(repo.dispose);
+        addTearDown(progress.dispose);
+        await progress.loadForUser('uid-header-art');
+
+        for (final colorTheme in AppColorTheme.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey<String>('today_art_${colorTheme.storageKey}'),
+              theme: AppTheme.light(
+                textSize: AppTextSize.large,
+                colorTheme: colorTheme,
+              ),
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 568),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: Scaffold(
+                  body: TodayScreen(
+                    studies: studies,
+                    progressController: progress,
+                    onOpenStudy: (_) {},
+                    onOpenProgress: () {},
+                    firstName: 'Reader',
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Overflow on ${colorTheme.label}',
+          );
+
+          final greetingWidget = tester.widget<Text>(
+            find.byKey(const Key('today_greeting')),
+          );
+          if (colorTheme.usesScriptGreeting) {
+            expect(
+              greetingWidget.style?.fontFamily,
+              'DancingScript',
+              reason: colorTheme.label,
+            );
+            expect(
+              greetingWidget.style?.fontWeight,
+              FontWeight.w600,
+              reason: colorTheme.label,
+            );
+          } else {
+            expect(
+              greetingWidget.style?.fontFamily,
+              'serif',
+              reason: colorTheme.label,
+            );
+          }
+
+          final artFinder = find.byKey(const Key('today_header_art'));
+          if (colorTheme == AppColorTheme.classic) {
+            expect(artFinder, findsNothing, reason: 'Classic has no art');
+          } else {
+            expect(artFinder, findsOneWidget, reason: colorTheme.label);
+            final artRect = tester.getRect(artFinder);
+            final dateRect = tester.getRect(
+              find.byKey(const Key('today_date_line')),
+            );
+            final greetingRect = tester.getRect(
+              find.byKey(const Key('today_greeting')),
+            );
+            final chipRect = tester.getRect(
+              find.byKey(const Key('today_group_name_chip')),
+            );
+            expect(
+              artRect.overlaps(dateRect),
+              isFalse,
+              reason: '${colorTheme.label} art overlaps date',
+            );
+            expect(
+              artRect.overlaps(greetingRect),
+              isFalse,
+              reason: '${colorTheme.label} art overlaps greeting',
+            );
+            expect(
+              artRect.overlaps(chipRect),
+              isFalse,
+              reason: '${colorTheme.label} art overlaps day/group chip',
+            );
+          }
+        }
+      },
+    );
+  });
+
+  group('One-time "Make it yours" theme tip on Today', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    Future<
+      ({
+        FakeMembershipRepository repo,
+        StudyProgressController progress,
+        LocalSettingsController settings,
+      })
+    >
+    pumpAppForTip(
+      WidgetTester tester, {
+      required int completedCount,
+      bool allDaysOpen = false,
+      Map<String, Object> initialPrefs = const {},
+      String tag = 'tip',
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        'welcome_purpose_seen': true,
+        LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+        ...initialPrefs,
+      });
+
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 5));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-tip',
+        completedCount: completedCount,
+        clock: clock,
+      );
+      if (allDaysOpen) {
+        final existing = repo.groups['pilot-1']!;
+        repo.groups['pilot-1'] = GroupMetadata(
+          id: existing.id,
+          name: existing.name,
+          startsAt: existing.startsAt,
+          closesAt: existing.closesAt,
+          enabled: existing.enabled,
+          allDaysOpen: true,
+        );
+      }
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(repo.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          key: ValueKey<String>(tag),
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: FakeAuthService(
+            user: const AuthUser(
+              uid: 'uid-tip',
+              displayName: 'Tip Reader',
+              email: 'tip@example.com',
+            ),
+          ),
+          consentRepository: FakeConsentRepository(
+            policyVersion: '1.0',
+            initialRecords: {
+              'uid-tip': UserConsentRecord(
+                policyVersion: '1.0',
+                acceptedAt: DateTime.utc(2026, 6, 1),
+              ),
+            },
+          ),
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+          onRemoveNativeSplash: () {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (repo: repo, progress: progress, settings: settings);
+    }
+
+    testWidgets(
+      'hidden before 3 studies, hidden if theme changed or in review mode, shown after 3rd study and dismissed permanently by Not now or See themes',
+      (WidgetTester tester) async {
+        // 1. Before 3 studies (2 completed) -> hidden.
+        await pumpAppForTip(tester, completedCount: 2, tag: 'tip_before_3');
+        expect(find.byKey(const Key('today_theme_tip_card')), findsNothing);
+
+        // 2. Theme already changed from default -> hidden even with 3 completed.
+        await pumpAppForTip(
+          tester,
+          completedCount: 3,
+          initialPrefs: {
+            LocalSettingsController.colorThemeKey:
+                AppColorTheme.classic.storageKey,
+          },
+          tag: 'tip_theme_changed',
+        );
+        expect(find.byKey(const Key('today_theme_tip_card')), findsNothing);
+
+        // 3. Review preview mode (allDaysOpen: true) -> hidden even with 3 completed.
+        await pumpAppForTip(
+          tester,
+          completedCount: 3,
+          allDaysOpen: true,
+          tag: 'tip_review_mode',
+        );
+        expect(find.byKey(const Key('today_theme_tip_card')), findsNothing);
+
+        // 4. After 3rd study on default theme -> shown below study card and above stats; "Not now" dismisses forever.
+        final notNowRun = await pumpAppForTip(
+          tester,
+          completedCount: 3,
+          tag: 'tip_not_now',
+        );
+        final tipFinder = find.byKey(const Key('today_theme_tip_card'));
+        expect(tipFinder, findsOneWidget);
+        expect(find.text('Make it yours'), findsOneWidget);
+        expect(
+          find.text(
+            'There are new themes to choose from, soft and floral or simple and strong.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('See themes'), findsOneWidget);
+        expect(find.text('Not now'), findsOneWidget);
+
+        // Positioned below today's study card and above the stats card.
+        final studyBtnY = tester
+            .getBottomLeft(find.byKey(const Key('start_today_study_button')))
+            .dy;
+        final tipTopY = tester.getTopLeft(tipFinder).dy;
+        final tipBottomY = tester.getBottomLeft(tipFinder).dy;
+        final statsY = tester
+            .getTopLeft(find.byKey(const Key('today_streak_summary')))
+            .dy;
+        expect(tipTopY, greaterThan(studyBtnY));
+        expect(statsY, greaterThan(tipBottomY));
+
+        final dismissBtn = find.byKey(
+          const Key('today_theme_tip_dismiss_button'),
+        );
+        await tester.ensureVisible(dismissBtn);
+        await tester.tap(dismissBtn);
+        await tester.pumpAndSettle();
+
+        expect(tipFinder, findsNothing);
+        expect(notNowRun.settings.themeTipSeen, isTrue);
+        var prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool(LocalSettingsController.themeTipSeenKey), isTrue);
+
+        // 5. "See themes" opens Settings directly at the theme picker and dismisses forever.
+        final seeRun = await pumpAppForTip(
+          tester,
+          completedCount: 3,
+          tag: 'tip_see_themes',
+        );
+        expect(tipFinder, findsOneWidget);
+        final seeBtn = find.byKey(const Key('today_theme_tip_see_button'));
+        await tester.ensureVisible(seeBtn);
+        await tester.tap(seeBtn);
+        await tester.pumpAndSettle();
+
+        expect(seeRun.settings.themeTipSeen, isTrue);
+        expect(find.byKey(const Key('appearance_section')), findsOneWidget);
+        expect(find.text('Soft and floral'), findsOneWidget);
+
+        // Returning to Today -> tip never comes back.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Today'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tipFinder, findsNothing);
+
+        prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool(LocalSettingsController.themeTipSeenKey), isTrue);
+      },
+    );
+  });
+
+  group('Launch greeting animation on Today', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    testWidgets(
+      'Soft theme plays ShaderMask ink write once on cold launch, does not replay on tab switch, resume, or theme change, and exposes full greeting to Semantics from frame 0',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          'welcome_purpose_seen': true,
+          LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+        });
+
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-anim-soft',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        addTearDown(repo.dispose);
+        addTearDown(progress.dispose);
+        addTearDown(settings.dispose);
+
+        await tester.pumpWidget(
+          BibleStudyApp(
+            key: UniqueKey(),
+            studyRepository: testRepository,
+            progressController: progress,
+            settingsController: settings,
+            authService: FakeAuthService(
+              user: const AuthUser(
+                uid: 'uid-anim-soft',
+                displayName: 'Grace',
+                email: 'grace@example.com',
+              ),
+            ),
+            consentRepository: FakeConsentRepository(
+              policyVersion: '1.0',
+              initialRecords: {
+                'uid-anim-soft': UserConsentRecord(
+                  policyVersion: '1.0',
+                  acceptedAt: DateTime.utc(2026, 6, 1),
+                ),
+              },
+            ),
+            passageReaderAdapter: EsvPassageReaderAdapter(
+              launcher: (_) async => true,
+            ),
+            onRemoveNativeSplash: () {},
+          ),
+        );
+
+        // Pump just enough frames for async bootstrap to mount Today without finishing the 1.4s animation.
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        expect(find.byKey(const Key('today_greeting')), findsOneWidget);
+        expect(find.text('Good morning, Grace'), findsOneWidget);
+        expect(
+          find.byKey(const Key('today_greeting_ink_mask')),
+          findsOneWidget,
+        );
+
+        // Complete the 1.4s ink-writing animation.
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+        expect(find.text('Good morning, Grace'), findsOneWidget);
+
+        // Switching tabs -> Today does NOT replay.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Progress'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Today'),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+
+        // Returning from background does NOT replay.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+
+        // Changing theme to Simple and strong does NOT replay.
+        await settings.setColorTheme(AppColorTheme.shepherdsNavy);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Simple and strong theme plays 600ms fade+rise on cold launch with alwaysIncludeSemantics, and reduce motion skips animation on both Soft and Strong themes',
+      (WidgetTester tester) async {
+        final studies = await testRepository.loadStudies();
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-anim-strong',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        addTearDown(repo.dispose);
+        addTearDown(progress.dispose);
+        await progress.loadForUser('uid-anim-strong');
+
+        // 1. Simple and strong theme without reduce motion -> plays fade+rise over 600ms.
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
+            home: Scaffold(
+              body: TodayScreen(
+                studies: studies,
+                progressController: progress,
+                onOpenStudy: (_) {},
+                onOpenProgress: () {},
+                firstName: 'David',
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 150));
+
+        expect(find.byKey(const Key('today_greeting_rise')), findsOneWidget);
+        final fadeWidget = tester.widget<Opacity>(
+          find.byKey(const Key('today_greeting_fade')),
+        );
+        expect(fadeWidget.alwaysIncludeSemantics, isTrue);
+        expect(find.text('Good morning, David'), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+        expect(find.byKey(const Key('today_greeting_fade')), findsNothing);
+
+        // 2. Reduce motion ON -> skips animation immediately on BOTH Soft and Simple & strong themes.
+        for (final colorTheme in [
+          AppColorTheme.blush,
+          AppColorTheme.shepherdsNavy,
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey<String>('rm_${colorTheme.storageKey}'),
+              theme: AppTheme.light(colorTheme: colorTheme),
+              home: MediaQuery(
+                data: const MediaQueryData(disableAnimations: true),
+                child: Scaffold(
+                  body: TodayScreen(
+                    studies: studies,
+                    progressController: progress,
+                    onOpenStudy: (_) {},
+                    onOpenProgress: () {},
+                    firstName: 'David',
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(
+            find.byKey(const Key('today_greeting_ink_mask')),
+            findsNothing,
+            reason: '${colorTheme.label} reduce motion',
+          );
+          expect(
+            find.byKey(const Key('today_greeting_rise')),
+            findsNothing,
+            reason: '${colorTheme.label} reduce motion',
+          );
+          expect(
+            find.byKey(const Key('today_greeting_fade')),
+            findsNothing,
+            reason: '${colorTheme.label} reduce motion',
+          );
+          expect(find.text('Good morning, David'), findsOneWidget);
+        }
+      },
+    );
+  });
+
+  group('Themed top bar and bottom navigation bar', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    test('AppBarTheme and NavigationBarTheme match palette and status bar rules across all themes in light and dark', () {
+      for (final colorTheme in AppColorTheme.values) {
+        for (final brightness in Brightness.values) {
+          for (final textSize in AppTextSize.values) {
+            final theme = brightness == Brightness.dark
+                ? AppTheme.dark(colorTheme: colorTheme, textSize: textSize)
+                : AppTheme.light(colorTheme: colorTheme, textSize: textSize);
+            final palette = AppTheme.paletteFor(
+              colorTheme: colorTheme,
+              brightness: brightness,
+            );
+            final label =
+                '${colorTheme.label}/${brightness.name}/${textSize.label}';
+
+            final appBar = theme.appBarTheme;
+            expect(appBar.backgroundColor, palette.surface, reason: label);
+            expect(appBar.elevation, 0, reason: label);
+            expect(appBar.scrolledUnderElevation, 0, reason: label);
+            expect(appBar.titleTextStyle?.fontFamily, 'serif', reason: label);
+            expect(
+              appBar.titleTextStyle?.fontSize,
+              inInclusiveRange(20.0, 24.0),
+              reason: label,
+            );
+            expect(
+              appBar.titleTextStyle?.color,
+              palette.primary,
+              reason: label,
+            );
+
+            final overlay = appBar.systemOverlayStyle;
+            expect(overlay, isNotNull, reason: label);
+            if (brightness == Brightness.dark) {
+              expect(
+                overlay!.statusBarIconBrightness,
+                Brightness.light,
+                reason: label,
+              );
+              expect(
+                overlay.statusBarBrightness,
+                Brightness.dark,
+                reason: label,
+              );
+            } else {
+              expect(
+                overlay!.statusBarIconBrightness,
+                Brightness.dark,
+                reason: label,
+              );
+              expect(
+                overlay.statusBarBrightness,
+                Brightness.light,
+                reason: label,
+              );
+            }
+
+            final nav = theme.navigationBarTheme;
+            expect(nav.backgroundColor, palette.surface, reason: label);
+            expect(nav.indicatorColor, palette.primaryContainer, reason: label);
+            expect(nav.elevation, 0, reason: label);
+            expect(
+              nav.labelTextStyle?.resolve({WidgetState.selected})?.color,
+              palette.onPrimaryContainer,
+              reason: '$label selected nav label',
+            );
+            expect(
+              nav.labelTextStyle?.resolve(<WidgetState>{})?.color,
+              palette.secondaryInk,
+              reason: '$label unselected nav label',
+            );
+            expect(
+              nav.iconTheme?.resolve({WidgetState.selected})?.color,
+              palette.onPrimaryContainer,
+              reason: '$label selected nav icon',
+            );
+            expect(
+              nav.iconTheme?.resolve(<WidgetState>{})?.color,
+              palette.secondaryInk,
+              reason: '$label unselected nav icon',
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets(
+      'Today, Progress and Settings tabs show themed serif titles, badge/ornaments, scroll-under border, non-overlapping art and themed bottom nav bar',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({
+          'welcome_purpose_seen': true,
+          LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+        });
+
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-themed-bars',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        final auth = FakeAuthService(
+          user: const AuthUser(
+            uid: 'uid-themed-bars',
+            displayName: 'Sarah',
+            email: 'sarah@example.test',
+          ),
+        );
+        final consent = FakeConsentRepository(
+          policyVersion: '1.0',
+          initialRecords: {
+            'uid-themed-bars': UserConsentRecord(
+              policyVersion: '1.0',
+              acceptedAt: DateTime.utc(2026, 6, 1),
+            ),
+          },
+        );
+        addTearDown(() {
+          repo.dispose();
+          progress.dispose();
+          settings.dispose();
+        });
+
+        await tester.pumpWidget(
+          BibleStudyApp(
+            studyRepository: testRepository,
+            authService: auth,
+            consentRepository: consent,
+            membershipRepository: repo,
+            feedbackRepository: FakeFeedbackRepository(),
+            progressController: progress,
+            settingsController: settings,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final ctx = tester.element(find.byKey(const Key('themed_tab_app_bar')));
+        final palette = AppTheme.paletteOf(ctx);
+
+        // Today tab: brand badge + "Bible Study: John" title, no border when unscrolled.
+        expect(find.byKey(const Key('today_app_bar_badge')), findsOneWidget);
+        expect(find.byKey(const Key('today_app_bar_title')), findsOneWidget);
+        expect(find.byKey(const Key('app_bar_title_ornament')), findsNothing);
+        final todayBarUnscrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(todayBarUnscrolled.backgroundColor, palette.surface);
+        expect(todayBarUnscrolled.elevation, 0);
+        expect(todayBarUnscrolled.shape, isNull);
+        expect(todayBarUnscrolled.centerTitle, isFalse);
+
+        // Header art must never overlap the AppBar title text.
+        final artRect = tester.getRect(
+          find.byKey(const Key('today_header_art')),
+        );
+        final titleRect = tester.getRect(
+          find.byKey(const Key('today_app_bar_title')),
+        );
+        expect(artRect.overlaps(titleRect), isFalse);
+
+        // Scrolling Today down shows the subtleBorder bottom hairline and surface background.
+        await tester.drag(
+          find.byKey(const Key('today_scroll_view')),
+          const Offset(0, -140),
+        );
+        await tester.pumpAndSettle();
+        final todayBarScrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(todayBarScrolled.backgroundColor, palette.surface);
+        expect(todayBarScrolled.shape, isA<Border>());
+        expect(
+          (todayBarScrolled.shape! as Border).bottom.color,
+          palette.subtleBorder,
+        );
+
+        // Bottom navigation bar has subtleBorder top line in light mode.
+        final navFrame = tester.widget<DecoratedBox>(
+          find.byKey(const Key('bottom_nav_bar_frame')),
+        );
+        final navBorder =
+            (navFrame.decoration as BoxDecoration).border! as Border;
+        expect(navBorder.top.color, palette.subtleBorder);
+        expect(navFrame.position, DecorationPosition.foreground);
+
+        // Progress tab: centred serif title + accent ornament, surface background, no border until scrolled.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Progress'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('today_app_bar_badge')), findsNothing);
+        expect(find.byKey(const Key('app_bar_title_ornament')), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('centered_app_bar_title')))
+              .data,
+          'Progress',
+        );
+        final progressBar = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(progressBar.centerTitle, isTrue);
+        expect(progressBar.backgroundColor, palette.surface);
+        expect(progressBar.shape, isNull);
+
+        // Settings tab: centred serif title + accent ornament, surface background, border appears on scroll.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Settings'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('app_bar_title_ornament')), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('centered_app_bar_title')))
+              .data,
+          'Settings',
+        );
+        final settingsBarUnscrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(settingsBarUnscrolled.centerTitle, isTrue);
+        expect(settingsBarUnscrolled.backgroundColor, palette.surface);
+        expect(settingsBarUnscrolled.shape, isNull);
+
+        await tester.drag(
+          find.descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(SingleChildScrollView),
+          ),
+          const Offset(0, -180),
+        );
+        await tester.pumpAndSettle();
+        final settingsBarScrolled = tester.widget<AppBar>(
+          find.byKey(const Key('themed_tab_app_bar')),
+        );
+        expect(settingsBarScrolled.shape, isA<Border>());
+        expect(
+          (settingsBarScrolled.shape! as Border).bottom.color,
+          palette.subtleBorder,
+        );
+
+        // Dark mode + Large text + 200% scale: zero overflow on all three tabs,
+        // and header art still never overlaps the Today title.
+        await settings.setThemeMode(AppThemeMode.dark);
+        await settings.setTextSize(AppTextSize.large);
+        await tester.pumpAndSettle();
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final tabLabel in ['Progress', 'Today']) {
+          await tester.tap(
+            find.descendant(
+              of: find.byType(NavigationBar),
+              matching: find.text(tabLabel),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '200% dark $tabLabel');
+        }
+        // Scroll Today back to top before verifying large-scale art clearance.
+        await tester.drag(
+          find.byKey(const Key('today_scroll_view')),
+          const Offset(0, 300),
+        );
+        await tester.pumpAndSettle();
+        final largeArtRect = tester.getRect(
+          find.byKey(const Key('today_header_art')),
+        );
+        final largeTitleRect = tester.getRect(
+          find.byKey(const Key('today_app_bar_title')),
+        );
+        expect(largeArtRect.overlaps(largeTitleRect), isFalse);
       },
     );
   });

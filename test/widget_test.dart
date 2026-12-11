@@ -183,7 +183,10 @@ void main() {
       final prayY = tester.getTopLeft(find.text('Pray')).dy;
       final introY = tester.getTopLeft(find.text('Intro')).dy;
       final readY = tester.getTopLeft(find.text('Read')).dy;
-      final esvButtonY = tester.getTopLeft(find.text('Read on ESV.org')).dy;
+      final todaysReadingY = tester
+          .getTopLeft(find.byKey(const Key('todays_reading_card')))
+          .dy;
+      final esvButtonY = tester.getTopLeft(find.text('Read John 1:29–34')).dy;
       final sayY = tester.getTopLeft(find.text('What does it say?')).dy;
       final meanY = tester.getTopLeft(find.text('What does it mean?')).dy;
       final soWhatY = tester.getTopLeft(find.text('So what?')).dy;
@@ -196,7 +199,8 @@ void main() {
 
       expect(prayY, lessThan(introY));
       expect(introY, lessThan(readY));
-      expect(readY, lessThan(esvButtonY));
+      expect(readY, lessThan(todaysReadingY));
+      expect(todaysReadingY, lessThan(esvButtonY));
       expect(esvButtonY, lessThan(sayY));
       expect(sayY, lessThan(meanY));
       expect(meanY, lessThan(soWhatY));
@@ -212,13 +216,13 @@ void main() {
         greaterThanOrEqualTo(AppTheme.readingFontSize),
       );
 
-      // Inline return helper is shown under "Read on ESV.org" on first opens.
+      // Inline return helper is shown under "Read John 1:29–34" on first opens.
       expect(find.byKey(const Key('esv_return_helper_text')), findsOneWidget);
 
       // First ESV launch fails -> inline error + Retry shown (no blocking dialog).
-      await tester.scrollUntilVisible(find.text('Read on ESV.org'), -300);
-      await tester.ensureVisible(find.text('Read on ESV.org'));
-      await tester.tap(find.text('Read on ESV.org'));
+      await tester.scrollUntilVisible(find.text('Read John 1:29–34'), -300);
+      await tester.ensureVisible(find.text('Read John 1:29–34'));
+      await tester.tap(find.text('Read John 1:29–34'));
       await tester.pumpAndSettle();
 
       expect(launchedUris, [Uri.parse('https://www.esv.org/John+1:29-34/')]);
@@ -698,6 +702,125 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Welcome back card is hidden under 3 days, shown after 3+ days away at top of Today, and disappears after tapping Continue or finishing a study',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
+
+      // 1. Last completion was 2 days ago (June 1 -> June 3) -> hidden.
+      final clock2Days = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo2Days = FakeMembershipRepository.day3Sample(
+        uid: 'uid-wb-2',
+        completedCount: 1,
+        clock: clock2Days,
+      );
+      final progress2Days = StudyProgressController(
+        repository: repo2Days,
+        clock: clock2Days,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(repo2Days.dispose);
+      addTearDown(progress2Days.dispose);
+      await progress2Days.loadForUser('uid-wb-2');
+
+      final studies = await testRepository.loadStudies();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: TodayScreen(
+              studies: studies,
+              progressController: progress2Days,
+              onOpenStudy: (_) {},
+              onOpenProgress: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today_welcome_back_card')), findsNothing);
+
+      // 2. Last completion was 3 days ago (June 1 -> June 4) -> shown at top of Today!
+      final clock3Days = FixedStudyClock(DateTime.utc(2026, 6, 4));
+      final repo3Days = FakeMembershipRepository.day3Sample(
+        uid: 'uid-wb-3',
+        completedCount: 1,
+        clock: clock3Days,
+      );
+      final progress3Days = StudyProgressController(
+        repository: repo3Days,
+        clock: clock3Days,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(repo3Days.dispose);
+      addTearDown(progress3Days.dispose);
+      await progress3Days.loadForUser('uid-wb-3');
+
+      Study? openedStudy;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: TodayScreen(
+              studies: studies,
+              progressController: progress3Days,
+              onOpenStudy: (s) => openedStudy = s,
+              onOpenProgress: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final wbCard = find.byKey(const Key('today_welcome_back_card'));
+      expect(wbCard, findsOneWidget);
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(
+        find.text(
+          'Grace covers the days you missed. Pick up where you left off.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Continue with Day 2'), findsOneWidget);
+
+      // Appears above the main active study card.
+      final wbBottom = tester.getBottomLeft(wbCard).dy;
+      final startBtnTop = tester
+          .getTopLeft(find.byKey(const Key('start_today_study_button')))
+          .dy;
+      expect(wbBottom, lessThan(startBtnTop));
+
+      // Tapping "Continue with Day 2" opens Day 2 and dismisses the card for this return.
+      await tester.tap(find.byKey(const Key('today_welcome_back_button')));
+      await tester.pumpAndSettle();
+      expect(openedStudy?.study, 2);
+      expect(wbCard, findsNothing);
+
+      // 3. Finishing a study also clears the card without tapping its button.
+      final repoFinish = FakeMembershipRepository.day3Sample(
+        uid: 'uid-wb-finish',
+        completedCount: 1,
+        clock: clock3Days,
+      );
+      final connectivityFinish = FakeConnectivityMonitor(initialOnline: true);
+      final progressFinish = StudyProgressController(
+        repository: repoFinish,
+        clock: clock3Days,
+        connectivityMonitor: connectivityFinish,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(repoFinish.dispose);
+      addTearDown(connectivityFinish.dispose);
+      addTearDown(progressFinish.dispose);
+      await progressFinish.loadForUser('uid-wb-finish');
+      expect(progressFinish.showWelcomeBackCard, isTrue);
+
+      await progressFinish.markStudyDone(2);
+      expect(progressFinish.showWelcomeBackCard, isFalse);
     },
   );
 }

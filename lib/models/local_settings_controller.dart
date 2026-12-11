@@ -20,7 +20,11 @@ class LocalSettingsController extends ChangeNotifier {
   static const String themeModeKey = 'app_theme_mode';
   static const String colorThemeKey = 'app_color_theme';
   static const String warmCreamKey = 'app_warm_cream_background';
+  static const String showGroupActivityKey = 'app_show_group_activity';
+  static const String includeInGroupCountKey = 'app_include_in_group_count';
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
+  static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
+  static const String themeTipSeenKey = 'theme_tip_seen';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -36,7 +40,11 @@ class LocalSettingsController extends ChangeNotifier {
   AppThemeMode _themeMode = AppThemeMode.defaultMode;
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
   bool _warmCreamBackground = true;
+  bool _showGroupActivity = true;
+  bool _includeInGroupCount = true;
   bool _firstLaunchWelcomeSeen = false;
+  bool _finishReminderOfferSeen = false;
+  bool _themeTipSeen = false;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -54,7 +62,15 @@ class LocalSettingsController extends ChangeNotifier {
 
   bool get warmCreamBackground => _warmCreamBackground;
 
+  bool get showGroupActivity => _showGroupActivity;
+
+  bool get includeInGroupCount => _includeInGroupCount;
+
   bool get firstLaunchWelcomeSeen => _firstLaunchWelcomeSeen;
+
+  bool get finishReminderOfferSeen => _finishReminderOfferSeen;
+
+  bool get themeTipSeen => _themeTipSeen;
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -88,9 +104,19 @@ class LocalSettingsController extends ChangeNotifier {
       _textSize = AppTextSize.fromStorageKey(savedTextSizeKey);
     }
     _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
-    _colorTheme = AppColorTheme.fromStorageKey(prefs.getString(colorThemeKey));
+    final savedColorThemeKey = prefs.getString(colorThemeKey);
+    _colorTheme = AppColorTheme.fromStorageKey(savedColorThemeKey);
+    if (savedColorThemeKey != null &&
+        savedColorThemeKey != _colorTheme.storageKey) {
+      await prefs.setString(colorThemeKey, _colorTheme.storageKey);
+    }
     _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
+    _showGroupActivity = prefs.getBool(showGroupActivityKey) ?? true;
+    _includeInGroupCount = prefs.getBool(includeInGroupCountKey) ?? true;
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
+    _finishReminderOfferSeen =
+        prefs.getBool(finishReminderOfferSeenKey) ?? false;
+    _themeTipSeen = prefs.getBool(themeTipSeenKey) ?? false;
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -148,9 +174,16 @@ class LocalSettingsController extends ChangeNotifier {
       return;
     }
     _colorTheme = value;
+    final markTipSeen = value != AppColorTheme.defaultTheme && !_themeTipSeen;
+    if (markTipSeen) {
+      _themeTipSeen = true;
+    }
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setString(colorThemeKey, value.storageKey);
+    if (markTipSeen) {
+      await prefs.setBool(themeTipSeenKey, true);
+    }
   }
 
   Future<void> setWarmCreamBackground(bool value) async {
@@ -163,6 +196,26 @@ class LocalSettingsController extends ChangeNotifier {
     await prefs.setBool(warmCreamKey, value);
   }
 
+  Future<void> setShowGroupActivity(bool value) async {
+    if (_showGroupActivity == value) {
+      return;
+    }
+    _showGroupActivity = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(showGroupActivityKey, value);
+  }
+
+  Future<void> setIncludeInGroupCount(bool value) async {
+    if (_includeInGroupCount == value) {
+      return;
+    }
+    _includeInGroupCount = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(includeInGroupCountKey, value);
+  }
+
   Future<void> markFirstLaunchWelcomeSeen() async {
     if (_firstLaunchWelcomeSeen) {
       return;
@@ -171,6 +224,26 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(firstLaunchWelcomeSeenKey, true);
+  }
+
+  Future<void> markFinishReminderOfferSeen() async {
+    if (_finishReminderOfferSeen) {
+      return;
+    }
+    _finishReminderOfferSeen = true;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(finishReminderOfferSeenKey, true);
+  }
+
+  Future<void> markThemeTipSeen() async {
+    if (_themeTipSeen) {
+      return;
+    }
+    _themeTipSeen = true;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(themeTipSeenKey, true);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join the Bible Study: John early access</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <meta name="theme-color" content="#0c1c38">
+</head>
+<body class="join-page">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/"><img src="/img/icon-96.png" alt="" width="44" height="44"><span>Bible Study: John</span></a>
+      <p class="tagline">Early access for invited Android testers</p>
+      <nav class="site-nav" aria-label="Site pages">
+        <a href="/join" aria-current="page">Join early access</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Use</a>
+        <a href="/delete-account">Delete Account</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <h1>Join the Bible Study: John early access</h1>
+    <p class="join-intro">
+      A 25-day journey through the Gospel of John. It takes about 5 minutes to get started. You need an Android phone and a Google account.
+    </p>
+
+    <section class="card step-card">
+      <span class="step-badge">Step 1 of 4</span>
+      <h2>Step 1. Join the testers group</h2>
+      <a
+        class="button button-primary step-button"
+        href="https://groups.google.com/g/bible-study-john-testers"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Join the group</a>
+      <p class="step-help">
+        Make sure you're signed in with the Google account you use on your phone, then tap "Join group".
+      </p>
+    </section>
+
+    <section class="card step-card">
+      <span class="step-badge">Step 2 of 4</span>
+      <h2>Step 2. Become a tester</h2>
+      <a
+        class="button button-primary step-button"
+        href="https://play.google.com/apps/testing/com.kovalabs.biblestudy"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Become a tester</a>
+      <p class="step-help">
+        Tap "Become a tester". If it says the app isn't available, wait a minute after joining the group and try again.
+      </p>
+    </section>
+
+    <section class="card step-card">
+      <span class="step-badge">Step 3 of 4</span>
+      <h2>Step 3. Install the app</h2>
+      <a
+        class="button button-primary step-button"
+        href="https://play.google.com/store/apps/details?id=com.kovalabs.biblestudy"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Install from Google Play</a>
+      <p class="step-help">
+        It can take a few minutes to appear. Searching the Play Store won't find it yet, so please use this button.
+      </p>
+    </section>
+
+    <section class="card step-card">
+      <span class="step-badge">Step 4 of 4</span>
+      <h2>Step 4. Sign in and join</h2>
+      <div class="group-code-box" id="group-code">Testers.GRACE25</div>
+      <button type="button" id="copy-code-btn" class="button button-primary step-button">Copy code</button>
+      <p class="step-help">
+        Open the app, sign in with the same Google account, then tap Copy code above and paste it into the app. Capital letters matter if you type it.
+      </p>
+    </section>
+
+    <div class="callout">
+      <p><strong>Using an iPhone?</strong> The app isn't available on iPhone yet.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Questions? <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a></p>
+    <p class="footer-links">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Use</a>
+      <a href="/delete-account">Delete Account</a>
+    </p>
+  </footer>
+  <script>
+    (function () {
+      var btn = document.getElementById('copy-code-btn');
+      var codeEl = document.getElementById('group-code');
+      if (!btn || !codeEl) return;
+      btn.addEventListener('click', function () {
+        var code = codeEl.textContent.trim();
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+        navigator.clipboard.writeText(code).then(function () {
+          btn.textContent = 'Copied';
+        }).catch(function () {});
+      });
+    })();
+  </script>
+</body>
+</html>

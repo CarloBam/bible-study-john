@@ -18,15 +18,25 @@ class JourneyCompleteScreen extends StatelessWidget {
     required this.studies,
     required this.passageReaderAdapter,
     this.savedOffline = false,
+    this.isPreview = false,
     this.sharer = const SystemVerseSharer(),
   });
 
   static const String defaultJohn20Text =
       'Between yesterday and today, Jesus rose from the dead. John 20 tells of the empty tomb, and of Thomas coming to believe.';
 
+  static const String closingVerseText =
+      'Now there are also many other things that Jesus did. Were every one of them to be written, I suppose that the world itself could not contain the books that would be written.';
+
+  static const String closingVerseRefLabel = 'John 21:25 · ESV';
+
+  static const String thankYouMessage =
+      'Thank you for walking through the Gospel of John these 25 days. Showing up to pray and read, day after day, is no small thing. May these words stay with you, and may you keep believing and find life in his name.';
+
   final List<Study> studies;
   final PassageReaderAdapter passageReaderAdapter;
   final bool savedOffline;
+  final bool isPreview;
   final VerseSharer sharer;
 
   BeforeReading get _john20Info {
@@ -95,6 +105,10 @@ class JourneyCompleteScreen extends StatelessWidget {
                     color: palette.secondaryInk,
                   ),
                 ),
+              ],
+              if (isPreview) ...[
+                const SizedBox(height: 12),
+                const PreviewEndingNote(key: Key('journey_preview_note')),
               ],
               const SizedBox(height: 20),
               SoftCard(
@@ -169,6 +183,55 @@ class JourneyCompleteScreen extends StatelessWidget {
                 passage: john20.passage,
                 adapter: passageReaderAdapter,
                 buttonKey: const Key('journey_john20_button'),
+              ),
+              const SizedBox(height: 20),
+              SoftCard(
+                key: const Key('journey_closing_verse_card'),
+                color: palette.isDark
+                    ? theme.colorScheme.surfaceContainerHigh
+                    : palette.primaryContainer.withValues(alpha: 0.45),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      closingVerseText,
+                      style: readingStyle.copyWith(
+                        fontStyle: FontStyle.italic,
+                        height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      closingVerseRefLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.secondaryInk,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SoftCard(
+                key: const Key('journey_thank_you_card'),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Thank you',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: palette.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(thankYouMessage, style: readingStyle),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
               FilledButton(

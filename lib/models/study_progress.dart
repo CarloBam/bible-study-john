@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../config/preview_mode.dart';
 import '../services/connectivity_monitor.dart';
 import '../services/membership_repository.dart';
 import '../services/pending_completion_store.dart';
@@ -190,6 +191,7 @@ class GroupMetadata {
     required this.closesAt,
     this.name,
     this.enabled = true,
+    this.allDaysOpen = false,
   });
 
   final String id;
@@ -197,6 +199,7 @@ class GroupMetadata {
   final DateTime startsAt;
   final DateTime closesAt;
   final bool enabled;
+  final bool allDaysOpen;
 
   StudyGroupSchedule toSchedule({
     DateTime? memberJoinedAt,
@@ -416,6 +419,8 @@ class StudyProgressController extends ChangeNotifier {
   StreamSubscription<bool>? _connectivitySubscription;
   String? _activeDailyCountKey;
   DailyGroupCountState _dailyGroupCount = const DailyGroupCountState.loading();
+  bool _watchDailyCountEnabled = true;
+  bool _includeInGroupCount = true;
   Timer? _midnightTimer;
   Timer? _syncTimer;
 
@@ -425,12 +430,16 @@ class StudyProgressController extends ChangeNotifier {
   bool _isAppInForeground = true;
 
   bool _isBusy = false;
+  bool _isLeavingGroup = false;
+  bool _pendingJoinWelcome = false;
+  bool _welcomeBackDismissed = false;
   String? _errorMessage;
   String? _joinErrorMessage;
 
   MembershipLoadStatus get status => _status;
   bool get isBusy => _isBusy;
   bool get isSyncing => _isSyncing;
+  bool get hasPendingJoinWelcome => _pendingJoinWelcome;
   String? get errorMessage => _errorMessage;
   String? get joinErrorMessage => _joinErrorMessage;
   MemberProgressRecord? get member => _member;
@@ -438,6 +447,87 @@ class StudyProgressController extends ChangeNotifier {
   StudyGroupSchedule? get schedule => _schedule;
   DailyGroupCountState get dailyGroupCount => _dailyGroupCount;
   String? get activeDailyCountKey => _activeDailyCountKey;
+  bool get watchDailyCountEnabled => _watchDailyCountEnabled;
+  bool get includeInGroupCount => _includeInGroupCount;
+
+  /// Controls whether completing a study increments the group's daily count
+  /// document. When false, completions still update `members/{uid}` normally.
+  void setIncludeInGroupCount(bool enabled) {
+    if (_includeInGroupCount == enabled) {
+      return;
+    }
+    _includeInGroupCount = enabled;
+    notifyListeners();
+  }
+
+  /// Latest completion timestamp across server progress and local offline queue.
+  DateTime? get _latestCompletionInstant {
+    DateTime? latest = _member?.lastDoneAt;
+    for (final item in _effectivePendingCompletions) {
+      if (latest == null || item.completedAtUtc.isAfter(latest)) {
+        latest = item.completedAtUtc;
+      }
+    }
+    return latest;
+  }
+
+  /// True when the member's last completed study was 3 or more Cape Town days
+  /// ago, studies remain to do, and the welcome-back card has not yet been
+  /// dismissed during this return.
+  bool get showWelcomeBackCard {
+    if (_welcomeBackDismissed ||
+        _status != MembershipLoadStatus.ready ||
+        journeyState != StudyJourneyState.active ||
+        nextStudyNumber == null) {
+      return false;
+    }
+    final lastDone = _latestCompletionInstant;
+    if (lastDone == null) {
+      return false;
+    }
+    final daysSince = today.difference(toCapeTownDate(lastDone)).inDays;
+    return daysSince >= 3;
+  }
+
+  /// Dismisses the "Welcome back" card for the current return.
+  void dismissWelcomeBack() {
+    if (_welcomeBackDismissed) {
+      return;
+    }
+    _welcomeBackDismissed = true;
+    notifyListeners();
+  }
+
+  /// Controls whether the controller listens to `groups/{gid}/daily/{dayKey}`
+  /// for the "studied today" count. Turning this off cancels any active
+  /// listener immediately so no Firestore reads are consumed.
+  void setWatchDailyCountEnabled(bool enabled) {
+    if (_watchDailyCountEnabled == enabled) {
+      return;
+    }
+    _watchDailyCountEnabled = enabled;
+    if (!enabled) {
+      final oldSub = _dailyCountSubscription;
+      _dailyCountSubscription = null;
+      if (oldSub != null) {
+        unawaited(oldSub.cancel());
+      }
+      _activeDailyCountKey = null;
+      _dailyGroupCount = const DailyGroupCountState.loading();
+      notifyListeners();
+      return;
+    }
+    final uid = _activeUid;
+    final group = _group;
+    if (_status == MembershipLoadStatus.ready && uid != null && group != null) {
+      _subscribeToDailyCount(
+        uid: uid,
+        groupId: group.id,
+        dayKey: formatCapeTownDayKey(today),
+      );
+    }
+    notifyListeners();
+  }
 
   List<PendingCompletion> get pendingCompletions =>
       List<PendingCompletion>.unmodifiable(_pendingCompletions);
@@ -585,11 +675,30 @@ class StudyProgressController extends ChangeNotifier {
     return _pendingCompletions.any((item) => item.studyNumber == studyNumber);
   }
 
+  /// True when every lesson opens for reading without unlocking completion
+  /// (either because the group sets `allDaysOpen: true` or the compile-time
+  /// `PREVIEW_ALL_LESSONS` flag is enabled).
+  bool get allLessonsOpenForReading =>
+      previewAllLessons || (_group?.allDaysOpen ?? false);
+
+  /// True when the current group enables reviewer read-all access.
+  bool get isReviewGroup => _group?.allDaysOpen ?? false;
+
   /// Only the member's earliest incomplete unlocked study can be marked done.
   bool canMarkDone(int studyNumber) => nextStudyNumber == studyNumber;
 
   static bool _isNetworkFirebaseError(FirebaseException e) {
     return e.code == 'unavailable' || e.code == 'deadline-exceeded';
+  }
+
+  /// Marks the one-time post-join welcome screen as shown so it will not
+  /// reappear for this membership.
+  void consumeJoinWelcome() {
+    if (!_pendingJoinWelcome) {
+      return;
+    }
+    _pendingJoinWelcome = false;
+    notifyListeners();
   }
 
   /// Loads the signed-in user's `members/{uid}` and `groups/{gid}` documents,
@@ -598,6 +707,8 @@ class StudyProgressController extends ChangeNotifier {
   Future<void> loadForUser(String uid) async {
     await _cancelSubscriptionAndTimer();
     _activeUid = uid;
+    _pendingJoinWelcome = false;
+    _welcomeBackDismissed = false;
     _member = null;
     _group = null;
     _schedule = null;
@@ -676,6 +787,12 @@ class StudyProgressController extends ChangeNotifier {
       }
 
       await _loadGroupAndStartListening(uid, member);
+      if (_status == MembershipLoadStatus.ready &&
+          !isBeforeStart &&
+          !isClosed &&
+          completedCount == 0) {
+        _pendingJoinWelcome = true;
+      }
       return _status == MembershipLoadStatus.ready;
     } catch (_) {
       if (_activeUid == uid) {
@@ -683,6 +800,77 @@ class StudyProgressController extends ChangeNotifier {
       }
       return false;
     } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Leaves the current study group by deleting `members/{uid}` and returning
+  /// to [MembershipLoadStatus.needsGroup] so the existing [JoinGroupScreen]
+  /// flow lets the user join a different group with a new invite code.
+  ///
+  /// If the device is offline or deletion fails, leaves the current membership
+  /// untouched, sets a friendly [errorMessage], and returns `false`.
+  Future<bool> leaveGroup() async {
+    final uid = _activeUid;
+    if (uid == null || _isBusy || _status != MembershipLoadStatus.ready) {
+      return false;
+    }
+
+    _errorMessage = null;
+    _isBusy = true;
+    _isLeavingGroup = true;
+    notifyListeners();
+
+    try {
+      final inFlight = _activeSyncFuture;
+      if (inFlight != null) {
+        await inFlight;
+        if (_activeUid != uid) {
+          return false;
+        }
+      }
+
+      final hasConnectivity = await connectivityMonitor.hasConnectivity();
+      if (_activeUid != uid) {
+        return false;
+      }
+      if (!hasConnectivity) {
+        _errorMessage =
+            'You appear to be offline. Connect to the internet and try again.';
+        return false;
+      }
+
+      await repository.leaveGroup(uid);
+      if (_activeUid != uid) {
+        return false;
+      }
+
+      await pendingStore.clearForUid(uid);
+      if (_activeUid != uid) {
+        return false;
+      }
+
+      _detachSubscriptionsAndTimers();
+      _member = null;
+      _group = null;
+      _schedule = null;
+      _pendingCompletions = const [];
+      _activeDailyCountKey = null;
+      _dailyGroupCount = const DailyGroupCountState.loading();
+      _joinErrorMessage = null;
+      _errorMessage = null;
+      _pendingJoinWelcome = false;
+      _welcomeBackDismissed = false;
+      _status = MembershipLoadStatus.needsGroup;
+      return true;
+    } catch (_) {
+      if (_activeUid == uid) {
+        _errorMessage = 'Could not leave your group right now. Check your connection and try again.';
+      }
+      return false;
+    } finally {
+      _isLeavingGroup = false;
       _isBusy = false;
       notifyListeners();
     }
@@ -774,6 +962,7 @@ class StudyProgressController extends ChangeNotifier {
         uid: uid,
         studyNumber: studyNumber,
         capeTownDayKey: formatCapeTownDayKey(today),
+        incrementDailyCount: _includeInGroupCount,
       );
       if (_activeUid != uid) {
         debugPrint(
@@ -884,7 +1073,7 @@ class StudyProgressController extends ChangeNotifier {
     _armMidnightTimer();
     final uid = _activeUid;
     final group = _group;
-    if (uid != null && group != null) {
+    if (_watchDailyCountEnabled && uid != null && group != null) {
       final dayKey = formatCapeTownDayKey(today);
       if (dayKey != _activeDailyCountKey ||
           _dailyGroupCount.status == DailyGroupCountStatus.unavailable) {
@@ -946,6 +1135,8 @@ class StudyProgressController extends ChangeNotifier {
     _dailyGroupCount = const DailyGroupCountState.loading();
     _isBusy = false;
     _isSyncing = false;
+    _pendingJoinWelcome = false;
+    _welcomeBackDismissed = false;
     _errorMessage = null;
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.signedOut;
@@ -1036,6 +1227,7 @@ class StudyProgressController extends ChangeNotifier {
             uid: uid,
             studyNumber: item.studyNumber,
             capeTownDayKey: dayKey,
+            incrementDailyCount: _includeInGroupCount,
           );
           if (_activeUid != uid) {
             break;
@@ -1158,11 +1350,13 @@ class StudyProgressController extends ChangeNotifier {
     _armMidnightTimer();
     _startConnectivityListener(uid);
     _updateSyncTimer();
-    _subscribeToDailyCount(
-      uid: uid,
-      groupId: group.id,
-      dayKey: formatCapeTownDayKey(today),
-    );
+    if (_watchDailyCountEnabled) {
+      _subscribeToDailyCount(
+        uid: uid,
+        groupId: group.id,
+        dayKey: formatCapeTownDayKey(today),
+      );
+    }
 
     _memberSubscription = repository
         .watchMember(uid)
@@ -1172,6 +1366,9 @@ class StudyProgressController extends ChangeNotifier {
               return;
             }
             if (updated == null) {
+              if (_isLeavingGroup) {
+                return;
+              }
               final dailySub = _dailyCountSubscription;
               _dailyCountSubscription = null;
               if (dailySub != null) {
@@ -1293,6 +1490,28 @@ class StudyProgressController extends ChangeNotifier {
         _syncTimer = null;
       }
     });
+  }
+
+  void _detachSubscriptionsAndTimers() {
+    _midnightTimer?.cancel();
+    _midnightTimer = null;
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    final sub = _memberSubscription;
+    _memberSubscription = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    final dailySub = _dailyCountSubscription;
+    _dailyCountSubscription = null;
+    if (dailySub != null) {
+      unawaited(dailySub.cancel());
+    }
+    final connSub = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (connSub != null) {
+      unawaited(connSub.cancel());
+    }
   }
 
   Future<void> _cancelSubscriptionAndTimer() async {
