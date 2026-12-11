@@ -333,7 +333,13 @@ class _StudyScreenState extends State<StudyScreen> {
             !waitingForSoWhatContinue;
 
         Widget? pinnedActionButton;
-        if (showContinue) {
+        if (waitingForSoWhatContinue) {
+          pinnedActionButton = FilledButton(
+            key: const Key('so_what_continue_button'),
+            onPressed: _handleRevealSecondSoWhat,
+            child: const Text('Continue'),
+          );
+        } else if (showContinue) {
           pinnedActionButton = FilledButton(
             key: const Key('study_continue_button'),
             onPressed: _handleContinue,
@@ -540,7 +546,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ],
 
-                  // 6. So what? (first question first, then Continue inside card
+                  // 6. So what? (first question first, then pinned Continue
                   // reveals the second question; completed studies show both).
                   if (visibleSteps >= 6) ...[
                     const SizedBox(height: 16),
@@ -593,17 +599,6 @@ class _StudyScreenState extends State<StudyScreen> {
                                         widget.settingsController,
                                   ),
                                 ],
-                              ],
-                              if (soWhatHasSecond && !showSecondSoWhat) ...[
-                                const SizedBox(height: 16),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FilledButton.tonal(
-                                    key: const Key('so_what_continue_button'),
-                                    onPressed: _handleRevealSecondSoWhat,
-                                    child: const Text('Continue'),
-                                  ),
-                                ),
                               ],
                               if (soWhatHasSecond && showSecondSoWhat)
                                 for (

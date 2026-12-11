@@ -182,8 +182,13 @@ class PassageReaderSection extends StatefulWidget {
 }
 
 class _PassageReaderSectionState extends State<PassageReaderSection> {
+  static const Duration _settledTransitionDuration = Duration(
+    milliseconds: 250,
+  );
+
   bool _opening = false;
   bool _launchFailed = false;
+  bool _openedThisVisit = false;
   int? _openCount;
 
   @override
@@ -240,6 +245,9 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
     setState(() {
       _opening = false;
       _launchFailed = !opened;
+      if (opened) {
+        _openedThisVisit = true;
+      }
       _openCount = updatedCount;
     });
   }
@@ -324,19 +332,57 @@ class _PassageReaderSectionState extends State<PassageReaderSection> {
               ),
             ),
             const SizedBox(height: 16),
-            Semantics(
-              button: true,
-              hint: 'Opens ${widget.passage} on ESV.org in a reading window.',
-              child: FilledButton.icon(
-                key: const Key('read_passage_button'),
-                onPressed: _opening ? null : _handleOpen,
-                icon: const Icon(Icons.open_in_new),
-                label: Text(
-                  _opening
-                      ? 'Opening ESV.org…'
-                      : widget.adapter.buttonLabelFor(widget.passage),
-                ),
-              ),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _openedThisVisit ? 1.0 : 0.0),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : _settledTransitionDuration,
+              curve: Curves.easeOut,
+              builder: (context, t, _) {
+                final settledBg = theme.colorScheme.surfaceContainerHighest;
+                final settledFg = AppTheme.settledActionForegroundFor(palette);
+                final bg = Color.lerp(palette.primary, settledBg, t)!;
+                final fg = Color.lerp(palette.onPrimary, settledFg, t)!;
+                final borderColor = Color.lerp(
+                  Colors.transparent,
+                  theme.colorScheme.outlineVariant,
+                  t,
+                )!;
+                final button = Semantics(
+                  button: true,
+                  hint:
+                      'Opens ${widget.passage} on ESV.org in a reading window.',
+                  child: FilledButton.icon(
+                    key: const Key('read_passage_button'),
+                    onPressed: _opening ? null : _handleOpen,
+                    style: t > 0
+                        ? FilledButton.styleFrom(
+                            backgroundColor: bg,
+                            foregroundColor: fg,
+                            iconColor: fg,
+                            side: BorderSide(color: borderColor, width: 1),
+                          )
+                        : null,
+                    icon: Icon(
+                      _openedThisVisit
+                          ? Icons.check_rounded
+                          : Icons.open_in_new,
+                    ),
+                    label: Text(
+                      _opening
+                          ? 'Opening ESV.org…'
+                          : widget.adapter.buttonLabelFor(widget.passage),
+                    ),
+                  ),
+                );
+                if (_openedThisVisit) {
+                  return KeyedSubtree(
+                    key: const Key('esv_button_read_state'),
+                    child: button,
+                  );
+                }
+                return button;
+              },
             ),
             if (showReturnHelper) ...[
               const SizedBox(height: 10),

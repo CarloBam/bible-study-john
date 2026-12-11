@@ -529,10 +529,19 @@ void main() {
       expect(find.text('So what?'), findsOneWidget);
       expect(scrollController.offset, greaterThan(0));
 
-      // Reveal second So what? question via in-card Continue, then final
-      // bottom Continue switches pinned button to Mark as done.
+      // Reveal second So what? question via pinned bottom Continue (full width,
+      // inside bar, not in scroll view), then final bottom Continue switches
+      // pinned button to Mark as done.
       final soWhatContinue = find.byKey(const Key('so_what_continue_button'));
-      await tester.ensureVisible(soWhatContinue);
+      expect(
+        find.descendant(of: barFinder, matching: soWhatContinue),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: scrollFinder, matching: soWhatContinue),
+        findsNothing,
+      );
+      expect(tester.getSize(soWhatContinue).width, greaterThanOrEqualTo(300));
       await tester.tap(soWhatContinue);
       await tester.pumpAndSettle();
 

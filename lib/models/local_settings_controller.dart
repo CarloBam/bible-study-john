@@ -26,6 +26,8 @@ class LocalSettingsController extends ChangeNotifier {
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
   static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
   static const String themeTipSeenKey = 'theme_tip_seen';
+  static const String themeTipLastMilestoneKey = 'theme_tip_last_milestone';
+  static const List<int> themeTipMilestones = <int>[3, 7, 21];
   static const String favouriteStudiesKey = 'favourite_studies';
   static const String studyNoteKeyPrefix = 'study_note_';
   static const String lastShareQuestionStyleKey = 'last_share_question_style';
@@ -46,7 +48,7 @@ class LocalSettingsController extends ChangeNotifier {
   bool _includeInGroupCount = true;
   bool _firstLaunchWelcomeSeen = false;
   bool _finishReminderOfferSeen = false;
-  bool _themeTipSeen = false;
+  int _lastThemeTipMilestoneSeen = 0;
   Set<int> _favouriteStudies = <int>{};
   Map<String, String> _notes = <String, String>{};
   QuestionShareStyle? _lastShareQuestionStyle;
@@ -71,7 +73,31 @@ class LocalSettingsController extends ChangeNotifier {
 
   bool get finishReminderOfferSeen => _finishReminderOfferSeen;
 
-  bool get themeTipSeen => _themeTipSeen;
+  int get lastThemeTipMilestoneSeen => _lastThemeTipMilestoneSeen;
+
+  bool get themeTipSeen =>
+      _lastThemeTipMilestoneSeen >= themeTipMilestones.first;
+
+  /// Returns the latest pending theme-tip milestone (3, 7, or 21) for
+  /// [completedCount], or `null` if no tip should be shown.
+  ///
+  /// Never returns a milestone once the reader has chosen a theme other than
+  /// [AppColorTheme.defaultTheme].
+  int? pendingThemeTipMilestone(int completedCount) {
+    if (_colorTheme != AppColorTheme.defaultTheme) {
+      return null;
+    }
+    int? latestReached;
+    for (final milestone in themeTipMilestones) {
+      if (completedCount >= milestone) {
+        latestReached = milestone;
+      }
+    }
+    if (latestReached == null || latestReached <= _lastThemeTipMilestoneSeen) {
+      return null;
+    }
+    return latestReached;
+  }
 
   /// Sorted list of favourited study day numbers stored locally on this device.
   List<int> get favouriteStudies => _favouriteStudies.toList()..sort();
@@ -140,7 +166,16 @@ class LocalSettingsController extends ChangeNotifier {
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
     _finishReminderOfferSeen =
         prefs.getBool(finishReminderOfferSeenKey) ?? false;
-    _themeTipSeen = prefs.getBool(themeTipSeenKey) ?? false;
+    final savedTipMilestone = prefs.getInt(themeTipLastMilestoneKey);
+    if (savedTipMilestone != null) {
+      _lastThemeTipMilestoneSeen = savedTipMilestone;
+    } else if (prefs.getBool(themeTipSeenKey) == true) {
+      // Migration: legacy theme_tip_seen == true counts as the Day 3 moment seen.
+      _lastThemeTipMilestoneSeen = themeTipMilestones.first;
+      await prefs.setInt(themeTipLastMilestoneKey, _lastThemeTipMilestoneSeen);
+    } else {
+      _lastThemeTipMilestoneSeen = 0;
+    }
     final savedFavs = prefs.getStringList(favouriteStudiesKey) ?? const [];
     _favouriteStudies = {
       for (final raw in savedFavs)
@@ -209,14 +244,17 @@ class LocalSettingsController extends ChangeNotifier {
       return;
     }
     _colorTheme = value;
-    final markTipSeen = value != AppColorTheme.defaultTheme && !_themeTipSeen;
-    if (markTipSeen) {
-      _themeTipSeen = true;
+    final markAllTipsSeen =
+        value != AppColorTheme.defaultTheme &&
+        _lastThemeTipMilestoneSeen < themeTipMilestones.last;
+    if (markAllTipsSeen) {
+      _lastThemeTipMilestoneSeen = themeTipMilestones.last;
     }
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setString(colorThemeKey, value.storageKey);
-    if (markTipSeen) {
+    if (markAllTipsSeen) {
+      await prefs.setInt(themeTipLastMilestoneKey, _lastThemeTipMilestoneSeen);
       await prefs.setBool(themeTipSeenKey, true);
     }
   }
@@ -261,14 +299,21 @@ class LocalSettingsController extends ChangeNotifier {
     await prefs.setBool(finishReminderOfferSeenKey, true);
   }
 
-  Future<void> markThemeTipSeen() async {
-    if (_themeTipSeen) {
+  Future<void> markThemeTipSeen() =>
+      markThemeTipMilestoneSeen(themeTipMilestones.first);
+
+  /// Marks theme-tip moments up through [milestone] as seen on this device.
+  Future<void> markThemeTipMilestoneSeen(int milestone) async {
+    if (milestone <= _lastThemeTipMilestoneSeen) {
       return;
     }
-    _themeTipSeen = true;
+    _lastThemeTipMilestoneSeen = milestone;
     notifyListeners();
     final prefs = await _getPrefs();
-    await prefs.setBool(themeTipSeenKey, true);
+    await prefs.setInt(themeTipLastMilestoneKey, milestone);
+    if (milestone >= themeTipMilestones.first) {
+      await prefs.setBool(themeTipSeenKey, true);
+    }
   }
 
   /// Toggles whether [studyNumber] is saved as a favourite on this device.

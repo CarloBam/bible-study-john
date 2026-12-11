@@ -110,6 +110,14 @@ void main() {
             reason: '$label onPrimary on primary',
           );
           expect(
+            _contrastRatio(
+              AppTheme.settledActionForegroundFor(p),
+              cs.surfaceContainerHighest,
+            ),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label settled ESV button text on surfaceContainerHighest',
+          );
+          expect(
             _contrastRatio(p.onPrimaryContainer, p.primaryContainer),
             greaterThanOrEqualTo(4.5),
             reason: '$label onPrimaryContainer on primaryContainer',
@@ -793,7 +801,7 @@ void main() {
     );
   });
 
-  group('One-time "Make it yours" theme tip on Today', () {
+  group('"Make it yours" theme tip on Today (Days 3, 7, and 21)', () {
     final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
     Future<
@@ -816,7 +824,7 @@ void main() {
         ...initialPrefs,
       });
 
-      final clock = FixedStudyClock(DateTime.utc(2026, 6, 5));
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 25));
       final repo = FakeMembershipRepository.day3Sample(
         uid: 'uid-tip',
         completedCount: completedCount,
@@ -878,40 +886,33 @@ void main() {
     }
 
     testWidgets(
-      'hidden before 3 studies, hidden if theme changed or in review mode, shown after 3rd study and dismissed permanently by Not now or See themes',
+      'hidden at 2, shows at 3, hidden after dismiss until 7, shows at 7 and 21, shows only latest pending when skipped, never after non-default theme, and migrates legacy theme_tip_seen',
       (WidgetTester tester) async {
-        // 1. Before 3 studies (2 completed) -> hidden.
-        await pumpAppForTip(tester, completedCount: 2, tag: 'tip_before_3');
-        expect(find.byKey(const Key('today_theme_tip_card')), findsNothing);
-
-        // 2. Theme already changed from default -> hidden even with 3 completed.
-        await pumpAppForTip(
-          tester,
-          completedCount: 3,
-          initialPrefs: {
-            LocalSettingsController.colorThemeKey:
-                AppColorTheme.classic.storageKey,
-          },
-          tag: 'tip_theme_changed',
+        final tipFinder = find.byKey(const Key('today_theme_tip_card'));
+        final dismissBtn = find.byKey(
+          const Key('today_theme_tip_dismiss_button'),
         );
-        expect(find.byKey(const Key('today_theme_tip_card')), findsNothing);
+        final seeBtn = find.byKey(const Key('today_theme_tip_see_button'));
 
-        // 3. Review preview mode (allDaysOpen: true) -> hidden even with 3 completed.
+        // 1. Hidden at 2 completed studies.
+        await pumpAppForTip(tester, completedCount: 2, tag: 'tip_at_2');
+        expect(tipFinder, findsNothing);
+
+        // 2. Hidden in review preview mode (allDaysOpen: true) even at 3.
         await pumpAppForTip(
           tester,
           completedCount: 3,
           allDaysOpen: true,
           tag: 'tip_review_mode',
         );
-        expect(find.byKey(const Key('today_theme_tip_card')), findsNothing);
+        expect(tipFinder, findsNothing);
 
-        // 4. After 3rd study on default theme -> shown below study card and above stats; "Not now" dismisses forever.
-        final notNowRun = await pumpAppForTip(
+        // 3. Shows at 3 completed studies, positioned below study card and above stats.
+        final day3Run = await pumpAppForTip(
           tester,
           completedCount: 3,
-          tag: 'tip_not_now',
+          tag: 'tip_at_3',
         );
-        final tipFinder = find.byKey(const Key('today_theme_tip_card'));
         expect(tipFinder, findsOneWidget);
         expect(find.text('Make it yours'), findsOneWidget);
         expect(
@@ -920,10 +921,6 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('See themes'), findsOneWidget);
-        expect(find.text('Not now'), findsOneWidget);
-
-        // Positioned below today's study card and above the stats card.
         final studyBtnY = tester
             .getBottomLeft(find.byKey(const Key('start_today_study_button')))
             .dy;
@@ -935,35 +932,42 @@ void main() {
         expect(tipTopY, greaterThan(studyBtnY));
         expect(statsY, greaterThan(tipBottomY));
 
-        final dismissBtn = find.byKey(
-          const Key('today_theme_tip_dismiss_button'),
-        );
+        // Dismiss Day 3 tip -> marks only Day 3 seen, stays hidden through Day 6.
         await tester.ensureVisible(dismissBtn);
         await tester.tap(dismissBtn);
         await tester.pumpAndSettle();
-
         expect(tipFinder, findsNothing);
-        expect(notNowRun.settings.themeTipSeen, isTrue);
+        expect(day3Run.settings.lastThemeTipMilestoneSeen, 3);
         var prefs = await SharedPreferences.getInstance();
-        expect(prefs.getBool(LocalSettingsController.themeTipSeenKey), isTrue);
+        expect(
+          prefs.getInt(LocalSettingsController.themeTipLastMilestoneKey),
+          3,
+        );
 
-        // 5. "See themes" opens Settings directly at the theme picker and dismisses forever.
-        final seeRun = await pumpAppForTip(
+        await pumpAppForTip(
           tester,
-          completedCount: 3,
-          tag: 'tip_see_themes',
+          completedCount: 6,
+          initialPrefs: {LocalSettingsController.themeTipLastMilestoneKey: 3},
+          tag: 'tip_at_6_after_3_dismissed',
+        );
+        expect(tipFinder, findsNothing);
+
+        // 4. Shows again at 7 completed studies; tapping "See themes" opens Settings
+        // and marks only Day 7 seen (still hidden at 8..20).
+        final day7Run = await pumpAppForTip(
+          tester,
+          completedCount: 7,
+          initialPrefs: {LocalSettingsController.themeTipLastMilestoneKey: 3},
+          tag: 'tip_at_7',
         );
         expect(tipFinder, findsOneWidget);
-        final seeBtn = find.byKey(const Key('today_theme_tip_see_button'));
         await tester.ensureVisible(seeBtn);
         await tester.tap(seeBtn);
         await tester.pumpAndSettle();
-
-        expect(seeRun.settings.themeTipSeen, isTrue);
+        expect(day7Run.settings.lastThemeTipMilestoneSeen, 7);
         expect(find.byKey(const Key('appearance_section')), findsOneWidget);
         expect(find.text('Soft and floral'), findsOneWidget);
 
-        // Returning to Today -> tip never comes back.
         await tester.tap(
           find.descendant(
             of: find.byType(NavigationBar),
@@ -973,8 +977,105 @@ void main() {
         await tester.pumpAndSettle();
         expect(tipFinder, findsNothing);
 
+        await pumpAppForTip(
+          tester,
+          completedCount: 20,
+          initialPrefs: {LocalSettingsController.themeTipLastMilestoneKey: 7},
+          tag: 'tip_at_20_after_7_seen',
+        );
+        expect(tipFinder, findsNothing);
+
+        // 5. Shows at 21 completed studies; dismissing hides it for good (21..25).
+        final day21Run = await pumpAppForTip(
+          tester,
+          completedCount: 21,
+          initialPrefs: {LocalSettingsController.themeTipLastMilestoneKey: 7},
+          tag: 'tip_at_21',
+        );
+        expect(tipFinder, findsOneWidget);
+        await tester.ensureVisible(dismissBtn);
+        await tester.tap(dismissBtn);
+        await tester.pumpAndSettle();
+        expect(tipFinder, findsNothing);
+        expect(day21Run.settings.lastThemeTipMilestoneSeen, 21);
+
+        await pumpAppForTip(
+          tester,
+          completedCount: 25,
+          initialPrefs: {LocalSettingsController.themeTipLastMilestoneKey: 21},
+          tag: 'tip_at_25_after_21_seen',
+        );
+        expect(tipFinder, findsNothing);
+
+        // 6. Skipped milestone: reaching 8 without seeing 3 or 7 shows only the
+        // latest pending moment (7) once, then stays hidden until 21.
+        final skippedRun = await pumpAppForTip(
+          tester,
+          completedCount: 8,
+          tag: 'tip_skipped_to_8',
+        );
+        expect(tipFinder, findsOneWidget);
+        await tester.ensureVisible(dismissBtn);
+        await tester.tap(dismissBtn);
+        await tester.pumpAndSettle();
+        expect(tipFinder, findsNothing);
+        expect(skippedRun.settings.lastThemeTipMilestoneSeen, 7);
+        expect(skippedRun.settings.pendingThemeTipMilestone(8), isNull);
+        expect(skippedRun.settings.pendingThemeTipMilestone(21), 21);
+
+        // 7. Never shows if a non-default theme is chosen (even at 3, 7, or 21,
+        // or if the reader switches back to default later).
+        final nonDefaultRun = await pumpAppForTip(
+          tester,
+          completedCount: 21,
+          initialPrefs: {
+            LocalSettingsController.colorThemeKey:
+                AppColorTheme.classic.storageKey,
+          },
+          tag: 'tip_non_default_theme',
+        );
+        expect(tipFinder, findsNothing);
+        expect(nonDefaultRun.settings.pendingThemeTipMilestone(21), isNull);
+
+        // Choosing a non-default theme during a session suppresses future tips
+        // even if switched back to Blush & Butter.
+        final switchedRun = await pumpAppForTip(
+          tester,
+          completedCount: 3,
+          tag: 'tip_switched_non_default',
+        );
+        expect(tipFinder, findsOneWidget);
+        await switchedRun.settings.setColorTheme(AppColorTheme.shepherdsNavy);
+        await tester.pumpAndSettle();
+        expect(tipFinder, findsNothing);
+        await switchedRun.settings.setColorTheme(AppColorTheme.defaultTheme);
+        await tester.pumpAndSettle();
+        expect(tipFinder, findsNothing);
+        expect(switchedRun.settings.pendingThemeTipMilestone(21), isNull);
+
+        // 8. Migration: legacy theme_tip_seen == true counts as Day 3 seen ->
+        // hidden at 3..6, shows at 7 and 21.
+        final migratedAt3 = await pumpAppForTip(
+          tester,
+          completedCount: 3,
+          initialPrefs: {LocalSettingsController.themeTipSeenKey: true},
+          tag: 'tip_migration_at_3',
+        );
+        expect(tipFinder, findsNothing);
+        expect(migratedAt3.settings.lastThemeTipMilestoneSeen, 3);
         prefs = await SharedPreferences.getInstance();
-        expect(prefs.getBool(LocalSettingsController.themeTipSeenKey), isTrue);
+        expect(
+          prefs.getInt(LocalSettingsController.themeTipLastMilestoneKey),
+          3,
+        );
+
+        await pumpAppForTip(
+          tester,
+          completedCount: 7,
+          initialPrefs: {LocalSettingsController.themeTipSeenKey: true},
+          tag: 'tip_migration_at_7',
+        );
+        expect(tipFinder, findsOneWidget);
       },
     );
   });
@@ -1038,7 +1139,7 @@ void main() {
           ),
         );
 
-        // Pump just enough frames for async bootstrap to mount Today without finishing the 1.4s animation.
+        // Pump just enough frames for async bootstrap to mount Today without finishing the 2.4s animation.
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
@@ -1050,7 +1151,14 @@ void main() {
           findsOneWidget,
         );
 
-        // Complete the 1.4s ink-writing animation.
+        // Still animating past the old 1.4s duration (now 2.4s).
+        await tester.pump(const Duration(milliseconds: 1500));
+        expect(
+          find.byKey(const Key('today_greeting_ink_mask')),
+          findsOneWidget,
+        );
+
+        // Complete the 2.4s ink-writing animation.
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
         expect(find.text('Good morning, Grace'), findsOneWidget);
@@ -1098,7 +1206,7 @@ void main() {
     );
 
     testWidgets(
-      'Simple and strong theme plays 600ms fade+rise on cold launch with alwaysIncludeSemantics, and reduce motion skips animation on both Soft and Strong themes',
+      'Simple and strong theme plays 1000ms fade+rise on cold launch with alwaysIncludeSemantics, and reduce motion skips animation on both Soft and Strong themes',
       (WidgetTester tester) async {
         final studies = await testRepository.loadStudies();
         final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
@@ -1115,7 +1223,7 @@ void main() {
         addTearDown(progress.dispose);
         await progress.loadForUser('uid-anim-strong');
 
-        // 1. Neutral Blush & Butter (and Simple and strong) play 600ms serif fade+rise on cold launch.
+        // 1. Neutral Blush & Butter (and Simple and strong) play 1000ms serif fade+rise on cold launch.
         for (final colorTheme in [
           AppColorTheme.blush,
           AppColorTheme.shepherdsNavy,
@@ -1135,7 +1243,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump(const Duration(milliseconds: 150));
+          await tester.pump(const Duration(milliseconds: 700));
 
           expect(
             find.byKey(const Key('today_greeting_rise')),
