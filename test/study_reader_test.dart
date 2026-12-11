@@ -288,7 +288,10 @@ void main() {
 
         await pumpPassage(
           'John 7:53–8:11',
-          theme: AppTheme.dark(textSize: AppTextSize.large),
+          theme: AppTheme.light(
+            textSize: AppTextSize.large,
+            colorTheme: AppColorTheme.shepherdsNavy,
+          ),
           textScale: 2.0,
         );
         expect(tester.takeException(), isNull);

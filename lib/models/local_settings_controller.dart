@@ -41,9 +41,7 @@ class LocalSettingsController extends ChangeNotifier {
   bool _initialized = false;
 
   AppTextSize _textSize = AppTextSize.defaultSize;
-  AppThemeMode _themeMode = AppThemeMode.defaultMode;
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
-  bool _warmCreamBackground = true;
   bool _showGroupActivity = true;
   bool _includeInGroupCount = true;
   bool _firstLaunchWelcomeSeen = false;
@@ -63,11 +61,7 @@ class LocalSettingsController extends ChangeNotifier {
 
   AppTextSize get textSize => _textSize;
 
-  AppThemeMode get themeMode => _themeMode;
-
   AppColorTheme get colorTheme => _colorTheme;
-
-  bool get warmCreamBackground => _warmCreamBackground;
 
   bool get showGroupActivity => _showGroupActivity;
 
@@ -132,14 +126,15 @@ class LocalSettingsController extends ChangeNotifier {
     } else {
       _textSize = AppTextSize.fromStorageKey(savedTextSizeKey);
     }
-    _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
+    // Legacy dark-mode and background-colour preferences (themeModeKey,
+    // warmCreamKey) are intentionally ignored: the app always uses the light
+    // warm-cream palette.
     final savedColorThemeKey = prefs.getString(colorThemeKey);
     _colorTheme = AppColorTheme.fromStorageKey(savedColorThemeKey);
     if (savedColorThemeKey != null &&
         savedColorThemeKey != _colorTheme.storageKey) {
       await prefs.setString(colorThemeKey, _colorTheme.storageKey);
     }
-    _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
     _showGroupActivity = prefs.getBool(showGroupActivityKey) ?? true;
     _includeInGroupCount = prefs.getBool(includeInGroupCountKey) ?? true;
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
@@ -209,16 +204,6 @@ class LocalSettingsController extends ChangeNotifier {
     await prefs.setInt(textSizeSchemaVersionKey, currentTextSizeSchemaVersion);
   }
 
-  Future<void> setThemeMode(AppThemeMode value) async {
-    if (_themeMode == value) {
-      return;
-    }
-    _themeMode = value;
-    notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setString(themeModeKey, value.storageKey);
-  }
-
   Future<void> setColorTheme(AppColorTheme value) async {
     if (_colorTheme == value) {
       return;
@@ -234,16 +219,6 @@ class LocalSettingsController extends ChangeNotifier {
     if (markTipSeen) {
       await prefs.setBool(themeTipSeenKey, true);
     }
-  }
-
-  Future<void> setWarmCreamBackground(bool value) async {
-    if (_warmCreamBackground == value) {
-      return;
-    }
-    _warmCreamBackground = value;
-    notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setBool(warmCreamKey, value);
   }
 
   Future<void> setShowGroupActivity(bool value) async {

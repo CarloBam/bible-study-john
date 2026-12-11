@@ -637,7 +637,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: AppTheme.dark(textSize: AppTextSize.large),
+            theme: AppTheme.light(textSize: AppTextSize.large),
             home: MediaQuery(
               data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
               child: StudyFinishScreen(

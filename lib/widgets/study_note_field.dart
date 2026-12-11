@@ -36,6 +36,7 @@ class StudyNoteField extends StatefulWidget {
 }
 
 class _StudyNoteFieldState extends State<StudyNoteField> {
+  final Object _tapRegionGroupId = Object();
   TextEditingController? _textController;
   FocusNode? _focusNode;
   Timer? _debounceTimer;
@@ -62,6 +63,18 @@ class _StudyNoteFieldState extends State<StudyNoteField> {
       _textController = controller;
       _focusNode = focusNode;
       _isEditing = true;
+    });
+  }
+
+  void _finishEditing() {
+    if (!_isEditing) {
+      return;
+    }
+    _flushPendingSave();
+    _focusNode?.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _isEditing = false;
     });
   }
 
@@ -121,77 +134,98 @@ class _StudyNoteFieldState extends State<StudyNoteField> {
         final keySuffix = '${widget.studyNumber}_${widget.question.storageKey}';
 
         if (_isEditing && _textController != null) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                key: Key('note_input_$keySuffix'),
-                controller: _textController,
-                focusNode: _focusNode,
-                autofocus: true,
-                keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
-                textCapitalization: TextCapitalization.sentences,
-                minLines: 2,
-                maxLines: null,
-                maxLength: maxStudyNoteLength,
-                maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                style: AppTheme.readingStyle(context),
-                onChanged: _handleTextChanged,
-                buildCounter:
-                    (
-                      context, {
-                      required currentLength,
-                      required isFocused,
-                      required maxLength,
-                    }) {
-                      if (maxLength == null || currentLength < 4500) {
-                        return null;
-                      }
-                      return Text(
-                        '$currentLength / $maxLength',
+          return TapRegion(
+            groupId: _tapRegionGroupId,
+            onTapOutside: (_) => _finishEditing(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: Key('note_input_$keySuffix'),
+                  controller: _textController,
+                  focusNode: _focusNode,
+                  groupId: _tapRegionGroupId,
+                  autofocus: true,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  textCapitalization: TextCapitalization.sentences,
+                  minLines: 2,
+                  maxLines: null,
+                  maxLength: maxStudyNoteLength,
+                  maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                  style: AppTheme.readingStyle(context),
+                  onChanged: _handleTextChanged,
+                  buildCounter:
+                      (
+                        context, {
+                        required currentLength,
+                        required isFocused,
+                        required maxLength,
+                      }) {
+                        if (maxLength == null || currentLength < 4500) {
+                          return null;
+                        }
+                        return Text(
+                          '$currentLength / $maxLength',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.secondaryInk,
+                          ),
+                        );
+                      },
+                  decoration: InputDecoration(
+                    hintText: StudyNoteField.placeholderText,
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                      color: palette.secondaryInk,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    filled: true,
+                    fillColor: palette.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: ruleColor, width: 1.2),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: ruleColor, width: 1.2),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: palette.primary,
+                        width: 1.8,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        StudyNoteField.privacyCaption,
+                        key: Key('note_privacy_caption_$keySuffix'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: palette.secondaryInk,
                         ),
-                      );
-                    },
-                decoration: InputDecoration(
-                  hintText: StudyNoteField.placeholderText,
-                  hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                    color: palette.secondaryInk,
-                    fontStyle: FontStyle.italic,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  filled: true,
-                  fillColor: palette.isDark
-                      ? palette.surfaceContainerLowest
-                      : palette.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: ruleColor, width: 1.2),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: ruleColor, width: 1.2),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: palette.primary, width: 1.8),
-                  ),
+                      ),
+                    ),
+                    TextButton(
+                      key: Key('note_done_$keySuffix'),
+                      onPressed: _finishEditing,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: const Text('Done'),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                StudyNoteField.privacyCaption,
-                key: Key('note_privacy_caption_$keySuffix'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: palette.secondaryInk,
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         }
 

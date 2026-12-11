@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bible_study/main.dart';
+import 'package:bible_study/models/app_settings.dart';
 import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
@@ -643,7 +644,7 @@ void main() {
             disableAnimations: true,
           ),
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
             home: Scaffold(
               body: TodayScreen(
                 studies: studies,
@@ -687,7 +688,7 @@ void main() {
             disableAnimations: true,
           ),
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
             home: Scaffold(
               body: ProgressScreen(
                 studies: studies,

@@ -284,6 +284,44 @@ void main() {
           find.text('Jesus is the eternal Word made flesh.'),
           findsOneWidget,
         );
+
+        // Open editor on Day 1: Done button appears, tapping Done saves & unfocuses/closes editor.
+        await tester.ensureVisible(find.byKey(const Key('note_saved_1_mean')));
+        await tester.tap(find.byKey(const Key('note_saved_1_mean')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('note_input_1_mean')), findsOneWidget);
+        expect(find.byKey(const Key('note_done_1_mean')), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('note_input_1_mean')),
+          'Edited note saved via Done button.',
+        );
+        await tester.ensureVisible(find.byKey(const Key('note_done_1_mean')));
+        await tester.tap(find.byKey(const Key('note_done_1_mean')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('note_input_1_mean')), findsNothing);
+        expect(find.byKey(const Key('note_saved_1_mean')), findsOneWidget);
+        expect(
+          reloadedSettings.noteFor(1, StudyQuestionKey.mean),
+          'Edited note saved via Done button.',
+        );
+
+        // Reopen editor and tap outside -> closes editor, unfocuses, and keeps autosaved text.
+        await tester.ensureVisible(find.byKey(const Key('note_saved_1_mean')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('note_saved_1_mean')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('note_input_1_mean')), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('note_input_1_mean')),
+          'Saved after tapping outside.',
+        );
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('note_input_1_mean')), findsNothing);
+        expect(
+          reloadedSettings.noteFor(1, StudyQuestionKey.mean),
+          'Saved after tapping outside.',
+        );
       },
     );
 

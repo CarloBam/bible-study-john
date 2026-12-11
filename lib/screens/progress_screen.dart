@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/local_settings_controller.dart';
@@ -433,16 +435,22 @@ class _DayButton extends StatelessWidget {
       StudyTileStatus.locked => 'Locked. Unlocks on day ${study.study}.',
     };
 
+    final isDashedMissed = status == StudyTileStatus.missed;
     final (Color fill, Color ink, BorderSide side) = switch (status) {
       StudyTileStatus.done => (
         style.border,
         style.filledForeground,
         BorderSide.none,
       ),
-      StudyTileStatus.today || StudyTileStatus.missed => (
+      StudyTileStatus.today => (
         style.background,
         style.foreground,
-        BorderSide(color: style.border, width: isNextStudy ? 3 : 2),
+        BorderSide(color: style.border, width: isNextStudy ? 3.0 : 2.5),
+      ),
+      StudyTileStatus.missed => (
+        style.background,
+        style.foreground,
+        BorderSide.none,
       ),
       StudyTileStatus.locked => (
         style.background,
@@ -451,33 +459,23 @@ class _DayButton extends StatelessWidget {
       ),
     };
 
-    return Semantics(
-      button: true,
-      label: 'Day ${study.study}, ${study.title}, $semanticsNote',
-      excludeSemantics: true,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Material(
-            color: fill,
-            shape: CircleBorder(side: side),
-            child: InkWell(
-              key: Key('study_tile_${study.study}'),
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Text(
-                      '${study.study}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+    final tileCircle = Material(
+      color: fill,
+      shape: CircleBorder(side: side),
+      child: InkWell(
+        key: Key('study_tile_${study.study}'),
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                '${study.study}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: ink,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -485,6 +483,69 @@ class _DayButton extends StatelessWidget {
         ),
       ),
     );
+
+    return Semantics(
+      button: true,
+      label: 'Day ${study.study}, ${study.title}, $semanticsNote',
+      excludeSemantics: true,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: isDashedMissed
+              ? CustomPaint(
+                  foregroundPainter: _DashedCirclePainter(
+                    color: style.border,
+                    strokeWidth: isNextStudy ? 2.6 : 2.2,
+                    dashCount: 10,
+                  ),
+                  child: tileCircle,
+                )
+              : tileCircle,
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedCirclePainter extends CustomPainter {
+  const _DashedCirclePainter({
+    required this.color,
+    required this.strokeWidth,
+    this.dashCount = 10,
+  });
+
+  final Color color;
+  final double strokeWidth;
+  final int dashCount;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+    if (radius <= 0) {
+      return;
+    }
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: radius,
+    );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final step = (2 * math.pi) / dashCount;
+    final sweep = step * 0.52;
+    for (var i = 0; i < dashCount; i++) {
+      canvas.drawArc(rect, -math.pi / 2 + i * step, sweep, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedCirclePainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.dashCount != dashCount;
   }
 }
 
@@ -497,25 +558,60 @@ class _Legend extends StatelessWidget {
     final palette = AppTheme.paletteOf(context);
     Widget item(StudyTileStatus status) {
       final style = TileStatusStyle.forStatus(context, status);
-      final filled = status == StudyTileStatus.done;
-      final outlined =
-          status == StudyTileStatus.today || status == StudyTileStatus.missed;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
+      final Widget swatch;
+      if (status == StudyTileStatus.done) {
+        swatch = Container(
+          key: const Key('legend_swatch_done'),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: style.border,
+          ),
+        );
+      } else if (status == StudyTileStatus.today) {
+        swatch = Container(
+          key: const Key('legend_swatch_today'),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: style.background,
+            border: Border.all(color: style.border, width: 2),
+          ),
+        );
+      } else if (status == StudyTileStatus.missed) {
+        swatch = CustomPaint(
+          key: const Key('legend_swatch_missed'),
+          foregroundPainter: _DashedCirclePainter(
+            color: style.border,
+            strokeWidth: 1.8,
+            dashCount: 6,
+          ),
+          child: Container(
             width: 12,
             height: 12,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: filled ? style.border : style.background,
-              border: outlined
-                  ? Border.all(color: style.border, width: 2)
-                  : (status == StudyTileStatus.locked
-                        ? Border.all(color: style.border, width: 1)
-                        : null),
+              color: style.background,
             ),
           ),
+        );
+      } else {
+        swatch = Container(
+          key: const Key('legend_swatch_locked'),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: style.background,
+          ),
+        );
+      }
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          swatch,
           const SizedBox(width: 6),
           Text(
             style.label,

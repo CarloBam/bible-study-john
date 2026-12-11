@@ -512,38 +512,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    _FieldLabel('Night mode'),
-                    const SizedBox(height: 8),
-                    _Segmented(
-                      semanticsPrefix: 'Night mode',
-                      options: [
-                        for (final mode in AppThemeMode.values)
-                          _SegmentOption(
-                            key: Key('theme_mode_${mode.storageKey}'),
-                            label: mode.label,
-                            selected: mode == settings.themeMode,
-                            onTap: () => settings.setThemeMode(mode),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    SwitchListTile(
-                      key: const Key('warm_cream_switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        'Warm cream background',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      subtitle: Text(
-                        'A soft paper tint behind your theme.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.secondaryInk,
-                        ),
-                      ),
-                      value: settings.warmCreamBackground,
-                      onChanged: settings.setWarmCreamBackground,
-                    ),
                   ],
                 ),
               ),
@@ -1164,8 +1132,16 @@ class _ColourThemePicker extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        // Neutral default theme shown standalone at the top above the two groups.
+        _ThemeOptionTile(
+          option: AppColorTheme.defaultTheme,
+          selected: AppColorTheme.defaultTheme == selected,
+          isDefault: true,
+          onTap: () => onSelect(AppColorTheme.defaultTheme),
+        ),
         for (final group in AppThemeGroup.values) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Semantics(
             header: true,
             child: Text(
@@ -1182,8 +1158,7 @@ class _ColourThemePicker extends StatelessWidget {
             _ThemeOptionTile(
               option: option,
               selected: option == selected,
-              isDefault: option == AppColorTheme.defaultTheme,
-              brightness: palette.brightness,
+              isDefault: false,
               onTap: () => onSelect(option),
             ),
             const SizedBox(height: 6),
@@ -1199,24 +1174,19 @@ class _ThemeOptionTile extends StatelessWidget {
     required this.option,
     required this.selected,
     required this.isDefault,
-    required this.brightness,
     required this.onTap,
   });
 
   final AppColorTheme option;
   final bool selected;
   final bool isDefault;
-  final Brightness brightness;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = AppTheme.paletteOf(context);
-    final preview = AppTheme.paletteFor(
-      colorTheme: option,
-      brightness: brightness,
-    );
+    final preview = AppTheme.paletteFor(colorTheme: option);
     final semanticLabel = StringBuffer('Colour theme ${option.label}');
     if (isDefault) {
       semanticLabel.write(', Default');

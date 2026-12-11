@@ -663,7 +663,6 @@ class _StateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    final done = TileStatusStyle.forStatus(context, StudyTileStatus.done);
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
       child: Column(
@@ -672,10 +671,10 @@ class _StateCard extends StatelessWidget {
           Row(
             children: [
               ExcludeSemantics(
-                child: Icon(icon, size: 20, color: done.foreground),
+                child: Icon(icon, size: 20, color: palette.primary),
               ),
               const SizedBox(width: 8),
-              Expanded(child: EyebrowLabel(eyebrow, color: done.foreground)),
+              Expanded(child: EyebrowLabel(eyebrow, color: palette.primary)),
             ],
           ),
           const SizedBox(height: 12),
@@ -800,10 +799,7 @@ class _StatsCard extends StatelessWidget {
                               DailyGroupCountStatus.unavailable
                           ? Icons.cloud_off_outlined
                           : Icons.groups_outlined,
-                      iconColor: TileStatusStyle.forStatus(
-                        context,
-                        StudyTileStatus.done,
-                      ).foreground,
+                      iconColor: palette.primary,
                       value: countValue,
                       caption: countCaption,
                       semanticsLabel: countSemantics,

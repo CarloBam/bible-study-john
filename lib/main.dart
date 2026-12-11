@@ -518,21 +518,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           scaffoldMessengerKey: _scaffoldMessengerKey,
           title: 'Bible Study: John',
           debugShowCheckedModeBanner: false,
-          themeMode: _settingsController.themeMode.toFlutterThemeMode(),
+          themeMode: ThemeMode.light,
           theme: AppTheme.light(
             textSize: _settingsController.textSize,
             colorTheme: _settingsController.colorTheme,
-            warmCream: _settingsController.warmCreamBackground,
-          ),
-          darkTheme: AppTheme.dark(
-            textSize: _settingsController.textSize,
-            colorTheme: _settingsController.colorTheme,
-            warmCream: _settingsController.warmCreamBackground,
-          ),
-          highContrastDarkTheme: AppTheme.highContrastDark(
-            textSize: _settingsController.textSize,
-            colorTheme: _settingsController.colorTheme,
-            warmCream: _settingsController.warmCreamBackground,
           ),
           builder: (context, child) {
             final palette = AppTheme.paletteOf(context);

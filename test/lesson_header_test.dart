@@ -109,20 +109,22 @@ void main() {
       expect(find.text('The Lamb of God'), findsOneWidget);
     });
 
-    testWidgets('dark mode drops the tinted band and shows Day-only eyebrow', (
-      tester,
-    ) async {
-      final day25 = _loadStudies()[24];
-      await tester.pumpWidget(
-        _host(
-          LessonHeader(study: day25, totalStudies: 25),
-          theme: AppTheme.dark(),
-        ),
-      );
-      expect(find.byKey(const Key('lesson_header_band')), findsNothing);
-      expect(find.text('DAY 25 OF 25'), findsOneWidget);
-      expect(find.textContaining('EPILOGUE'), findsNothing);
-    });
+    testWidgets(
+      'high contrast drops the tinted band and shows Day-only eyebrow',
+      (tester) async {
+        final day25 = _loadStudies()[24];
+        await tester.pumpWidget(
+          _host(
+            LessonHeader(study: day25, totalStudies: 25),
+            theme: AppTheme.light(),
+            highContrast: true,
+          ),
+        );
+        expect(find.byKey(const Key('lesson_header_band')), findsNothing);
+        expect(find.text('DAY 25 OF 25'), findsOneWidget);
+        expect(find.textContaining('EPILOGUE'), findsNothing);
+      },
+    );
 
     testWidgets(
       'header and verse card fit at large text and 200% scale and never show part names',
@@ -280,13 +282,6 @@ void main() {
                 expectBand: true,
               ),
               (
-                name: 'dark mode',
-                study: studies[24], // Day 25 in dark mode
-                theme: AppTheme.dark(),
-                highContrast: false,
-                expectBand: false,
-              ),
-              (
                 name: 'high contrast',
                 study: studies[4], // Day 5 in high contrast
                 theme: AppTheme.light(),
@@ -353,7 +348,7 @@ void main() {
     );
 
     testWidgets(
-      'thread badge text follows Small, Medium, and Large text sizes in light and dark mode (noted and unnoted)',
+      'thread badge text follows Small, Medium, and Large text sizes (noted and unnoted)',
       (tester) async {
         final day2 = _loadStudies()[1]; // has thread + threadNote
         const unnoted = Study(
@@ -368,30 +363,26 @@ void main() {
           thread: 'Plain badge',
         );
 
-        for (final brightness in Brightness.values) {
-          for (final size in AppTextSize.values) {
-            final theme = brightness == Brightness.dark
-                ? AppTheme.dark(textSize: size)
-                : AppTheme.light(textSize: size);
-            for (final study in [day2, unnoted]) {
-              await tester.pumpWidget(
-                _host(
-                  LessonHeader(study: study, totalStudies: 25),
-                  appKey: ValueKey<String>(
-                    'thread_scale_${brightness.name}_${size.name}_${study.study}',
-                  ),
-                  theme: theme,
+        for (final size in AppTextSize.values) {
+          final theme = AppTheme.light(textSize: size);
+          for (final study in [day2, unnoted]) {
+            await tester.pumpWidget(
+              _host(
+                LessonHeader(study: study, totalStudies: 25),
+                appKey: ValueKey<String>(
+                  'thread_scale_${size.name}_${study.study}',
                 ),
-              );
-              await tester.pumpAndSettle();
+                theme: theme,
+              ),
+            );
+            await tester.pumpAndSettle();
 
-              final labelText = tester.widget<Text>(find.text(study.thread!));
-              expect(
-                labelText.style?.fontSize,
-                size.bodyFontSize,
-                reason: '${brightness.name}/${size.name}/${study.thread}',
-              );
-            }
+            final labelText = tester.widget<Text>(find.text(study.thread!));
+            expect(
+              labelText.style?.fontSize,
+              size.bodyFontSize,
+              reason: '${size.name}/${study.thread}',
+            );
           }
         }
       },
