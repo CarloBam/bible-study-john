@@ -125,6 +125,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   RemoteAppConfig? _remoteAppConfig;
   bool _remoteNoticeDismissed = false;
+  bool _launchGreetingPlayed = false;
   AuthGateStatus? _lastAuthStatus;
   String? _loadedProgressUid;
   MembershipLoadStatus? _lastMembershipStatus;
@@ -373,6 +374,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                     });
                   },
                   verseSharer: widget.verseSharer,
+                  playLaunchGreetingAnimation: !_launchGreetingPlayed,
+                  onLaunchGreetingPlayed: () {
+                    _launchGreetingPlayed = true;
+                  },
                 );
               }
 

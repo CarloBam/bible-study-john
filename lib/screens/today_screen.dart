@@ -28,6 +28,8 @@ class TodayScreen extends StatelessWidget {
     this.firstName,
     this.remoteNotice,
     this.onDismissRemoteNotice,
+    this.playGreetingAnimation = true,
+    this.onGreetingAnimationPlayed,
   });
 
   final List<Study> studies;
@@ -42,6 +44,8 @@ class TodayScreen extends StatelessWidget {
   final String? firstName;
   final RemoteAppConfig? remoteNotice;
   final VoidCallback? onDismissRemoteNotice;
+  final bool playGreetingAnimation;
+  final VoidCallback? onGreetingAnimationPlayed;
 
   /// First word of a display name, or null when there is nothing usable.
   static String? firstNameFrom(String? displayName) {
@@ -112,6 +116,8 @@ class TodayScreen extends StatelessWidget {
                 greeting: greeting,
                 firstName: firstName,
                 progressController: progressController,
+                playGreetingAnimation: playGreetingAnimation,
+                onGreetingAnimationPlayed: onGreetingAnimationPlayed,
               ),
               if (progressController.showWelcomeBackCard &&
                   progressController.nextStudyNumber != null) ...[
@@ -239,16 +245,30 @@ class TodayScreen extends StatelessWidget {
   }
 }
 
-class _TodayHeader extends StatelessWidget {
+class _TodayHeader extends StatefulWidget {
   const _TodayHeader({
     required this.greeting,
     required this.firstName,
     required this.progressController,
+    required this.playGreetingAnimation,
+    this.onGreetingAnimationPlayed,
   });
 
   final String greeting;
   final String? firstName;
   final StudyProgressController progressController;
+  final bool playGreetingAnimation;
+  final VoidCallback? onGreetingAnimationPlayed;
+
+  @override
+  State<_TodayHeader> createState() => _TodayHeaderState();
+}
+
+class _TodayHeaderState extends State<_TodayHeader>
+    with SingleTickerProviderStateMixin {
+  static const Duration _scriptWriteDuration = Duration(milliseconds: 1400);
+  static const Duration _strongRiseDuration = Duration(milliseconds: 600);
+  static const double _inkFeatherWidth = 0.22;
 
   static const _weekdays = [
     'Monday',
@@ -274,28 +294,126 @@ class _TodayHeader extends StatelessWidget {
     'December',
   ];
 
+  AnimationController? _controller;
+  Animation<double>? _curve;
+  bool _initialized = false;
+  bool _animating = false;
+  bool _animatingScript = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) {
+      return;
+    }
+    _initialized = true;
+
+    final palette = AppTheme.paletteOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    if (widget.playGreetingAnimation) {
+      widget.onGreetingAnimationPlayed?.call();
+    }
+
+    if (!widget.playGreetingAnimation || reduceMotion) {
+      _animating = false;
+      return;
+    }
+
+    _animating = true;
+    _animatingScript = palette.colorTheme.usesScriptGreeting;
+    final controller = AnimationController(
+      vsync: this,
+      duration: _animatingScript ? _scriptWriteDuration : _strongRiseDuration,
+    );
+    _controller = controller;
+    _curve = CurvedAnimation(
+      parent: controller,
+      curve: _animatingScript ? Curves.easeInOutCubic : Curves.easeOutCubic,
+    );
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _animating = false);
+      }
+    });
+    unawaited(controller.forward());
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Widget _buildGreeting(
+    String greetingText,
+    TextStyle? greetingStyle,
+    double progress,
+  ) {
+    final textWidget = Text(
+      greetingText,
+      key: const Key('today_greeting'),
+      style: greetingStyle,
+    );
+    if (!_animating) {
+      return textWidget;
+    }
+    if (_animatingScript) {
+      final lead = progress * (1.0 + _inkFeatherWidth);
+      final tail = (lead - _inkFeatherWidth).clamp(0.0, 1.0);
+      final head = lead.clamp(0.0, 1.0);
+      return ShaderMask(
+        key: const Key('today_greeting_ink_mask'),
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: const [
+            Color(0xFFFFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0x00FFFFFF),
+          ],
+          stops: [0.0, tail, head],
+        ).createShader(bounds),
+        child: textWidget,
+      );
+    }
+    return Transform.translate(
+      key: const Key('today_greeting_rise'),
+      offset: Offset(0, 6.0 * (1.0 - progress)),
+      child: Opacity(
+        key: const Key('today_greeting_fade'),
+        opacity: progress.clamp(0.0, 1.0),
+        alwaysIncludeSemantics: true,
+        child: textWidget,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
-    final groupName = progressController.group?.name;
-    final catchUp = progressController.catchUpCount;
-    final local = progressController.clock.nowUtc().toUtc().add(
+    final groupName = widget.progressController.group?.name;
+    final catchUp = widget.progressController.catchUpCount;
+    final local = widget.progressController.clock.nowUtc().toUtc().add(
       capeTownUtcOffset,
     );
     final dateLine =
         '${_weekdays[local.weekday - 1]} ${local.day} ${_months[local.month - 1]}';
-    final name = firstName?.trim() ?? '';
-    final greetingText = name.isEmpty ? greeting : '$greeting, $name';
+    final name = widget.firstName?.trim() ?? '';
+    final greetingText = name.isEmpty
+        ? widget.greeting
+        : '${widget.greeting}, $name';
 
     final String dayLabel;
-    if (progressController.isBeforeStart) {
+    if (widget.progressController.isBeforeStart) {
       dayLabel = 'Group has not started yet';
-    } else if (progressController.isClosed) {
+    } else if (widget.progressController.isClosed) {
       dayLabel = 'Group study period closed';
     } else {
       dayLabel =
-          'Day ${progressController.memberCalendarDay} of ${progressController.totalStudies}';
+          'Day ${widget.progressController.memberCalendarDay} of ${widget.progressController.totalStudies}';
     }
     final quiet = theme.textTheme.bodyMedium?.copyWith(
       color: palette.secondaryInk,
@@ -315,72 +433,80 @@ class _TodayHeader extends StatelessWidget {
     final hasHeaderArt =
         palette.colorTheme.headerArt != TodayHeaderArtKind.none;
 
+    Widget buildHeaderRow(double progress) {
+      final artProgress = (_animating && !_animatingScript) ? progress : 1.0;
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final compactArt = constraints.maxWidth < 300;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dateLine,
+                      key: const Key('today_date_line'),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: palette.secondaryInk,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _buildGreeting(greetingText, greetingStyle, progress),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      key: const Key('today_group_name_chip'),
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          dayLabel,
+                          key: const Key('today_day_label'),
+                          style: quiet,
+                        ),
+                        if (groupName != null &&
+                            groupName.trim().isNotEmpty) ...[
+                          ExcludeSemantics(child: Text('·', style: quiet)),
+                          Text(
+                            groupName,
+                            key: const Key('today_group_name_text'),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: quiet,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (hasHeaderArt) ...[
+                const SizedBox(width: 12),
+                TodayHeaderArt(
+                  palette: palette,
+                  width: compactArt ? 64 : 84,
+                  height: compactArt ? 52 : 68,
+                  entranceProgress: artProgress,
+                ),
+              ],
+            ],
+          );
+        },
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final compactArt = constraints.maxWidth < 300;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        dateLine,
-                        key: const Key('today_date_line'),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: palette.secondaryInk,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        greetingText,
-                        key: const Key('today_greeting'),
-                        style: greetingStyle,
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        key: const Key('today_group_name_chip'),
-                        spacing: 6,
-                        runSpacing: 2,
-                        children: [
-                          Text(
-                            dayLabel,
-                            key: const Key('today_day_label'),
-                            style: quiet,
-                          ),
-                          if (groupName != null &&
-                              groupName.trim().isNotEmpty) ...[
-                            ExcludeSemantics(child: Text('·', style: quiet)),
-                            Text(
-                              groupName,
-                              key: const Key('today_group_name_text'),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: quiet,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                if (hasHeaderArt) ...[
-                  const SizedBox(width: 12),
-                  TodayHeaderArt(
-                    palette: palette,
-                    width: compactArt ? 64 : 84,
-                    height: compactArt ? 52 : 68,
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
+        if (_animating && _curve != null)
+          AnimatedBuilder(
+            animation: _curve!,
+            builder: (context, _) => buildHeaderRow(_curve!.value),
+          )
+        else
+          buildHeaderRow(1.0),
         if (catchUp > 0) ...[
           const SizedBox(height: 8),
           Text(

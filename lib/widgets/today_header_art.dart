@@ -16,11 +16,17 @@ class TodayHeaderArt extends StatelessWidget {
     required this.palette,
     this.width = 84,
     this.height = 68,
+    this.entranceProgress = 1.0,
   });
 
   final AppPalette palette;
   final double width;
   final double height;
+
+  /// Entrance progress (`0.0`..`1.0`) used once on cold launch for Simple and
+  /// strong themes so the main shape rises gently into place alongside the
+  /// greeting.
+  final double entranceProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +46,7 @@ class TodayHeaderArt extends StatelessWidget {
             accent: palette.artAccent,
             fillPrimary: palette.artFillPrimary,
             fillSecondary: palette.artFillSecondary,
+            entranceProgress: entranceProgress.clamp(0.0, 1.0),
           ),
         ),
       ),
@@ -54,6 +61,7 @@ class _TodayHeaderArtPainter extends CustomPainter {
     required this.accent,
     required this.fillPrimary,
     required this.fillSecondary,
+    required this.entranceProgress,
   });
 
   final TodayHeaderArtKind kind;
@@ -61,6 +69,7 @@ class _TodayHeaderArtPainter extends CustomPainter {
   final Color accent;
   final Color fillPrimary;
   final Color fillSecondary;
+  final double entranceProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -226,19 +235,20 @@ class _TodayHeaderArtPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
 
     final accentPaint = Paint()
-      ..color = accent
+      ..color = accent.withValues(alpha: entranceProgress)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4
       ..strokeCap = StrokeCap.round;
 
-    // Small sun upper left.
-    final sunCenter = Offset(w * 0.24, h * 0.24);
+    // Small sun upper left rises gently into place on launch.
+    final riseDy = 8.0 * (1.0 - entranceProgress);
+    final sunCenter = Offset(w * 0.24, h * 0.24 + riseDy);
     final sunR = math.min(w, h) * 0.085;
     canvas.drawCircle(
       sunCenter,
       sunR,
       Paint()
-        ..color = fillPrimary.withValues(alpha: 0.65)
+        ..color = fillPrimary.withValues(alpha: 0.65 * entranceProgress)
         ..style = PaintingStyle.fill,
     );
     canvas.drawCircle(sunCenter, sunR, accentPaint);
@@ -308,8 +318,9 @@ class _TodayHeaderArtPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Soft halo behind the star.
-    final starCenter = Offset(w * 0.68, h * 0.30);
+    // Soft halo behind the star; star rises gently into place on launch.
+    final riseDy = 8.0 * (1.0 - entranceProgress);
+    final starCenter = Offset(w * 0.68, h * 0.30 + riseDy);
     final outerR = math.min(w, h) * 0.17;
     final innerR = outerR * 0.42;
 
@@ -331,13 +342,13 @@ class _TodayHeaderArtPainter extends CustomPainter {
     canvas.drawPath(
       star,
       Paint()
-        ..color = fillPrimary.withValues(alpha: 0.75)
+        ..color = fillPrimary.withValues(alpha: 0.75 * entranceProgress)
         ..style = PaintingStyle.fill,
     );
     canvas.drawPath(
       star,
       Paint()
-        ..color = accent
+        ..color = accent.withValues(alpha: entranceProgress)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
         ..strokeJoin = StrokeJoin.round,
@@ -370,19 +381,20 @@ class _TodayHeaderArtPainter extends CustomPainter {
     final h = size.height;
 
     final accentPaint = Paint()
-      ..color = accent
+      ..color = accent.withValues(alpha: entranceProgress)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4
       ..strokeCap = StrokeCap.round;
 
-    // Small warm sun upper right.
-    final sunCenter = Offset(w * 0.77, h * 0.24);
+    // Small warm sun upper right rises gently into place on launch.
+    final riseDy = 8.0 * (1.0 - entranceProgress);
+    final sunCenter = Offset(w * 0.77, h * 0.24 + riseDy);
     final sunR = math.min(w, h) * 0.095;
     canvas.drawCircle(
       sunCenter,
       sunR,
       Paint()
-        ..color = fillPrimary.withValues(alpha: 0.75)
+        ..color = fillPrimary.withValues(alpha: 0.75 * entranceProgress)
         ..style = PaintingStyle.fill,
     );
     canvas.drawCircle(sunCenter, sunR, accentPaint);
@@ -447,7 +459,10 @@ class _TodayHeaderArtPainter extends CustomPainter {
   void _paintTiberiasIchthys(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    final riseDy = 8.0 * (1.0 - entranceProgress);
 
+    canvas.save();
+    canvas.translate(0, riseDy);
     final fishFill = Path()
       ..moveTo(w * 0.16, h * 0.34)
       ..quadraticBezierTo(w * 0.46, h * 0.06, w * 0.76, h * 0.34)
@@ -456,12 +471,12 @@ class _TodayHeaderArtPainter extends CustomPainter {
     canvas.drawPath(
       fishFill,
       Paint()
-        ..color = fillPrimary.withValues(alpha: 0.55)
+        ..color = fillPrimary.withValues(alpha: 0.55 * entranceProgress)
         ..style = PaintingStyle.fill,
     );
 
     final fishPaint = Paint()
-      ..color = primary
+      ..color = primary.withValues(alpha: entranceProgress)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
@@ -482,9 +497,10 @@ class _TodayHeaderArtPainter extends CustomPainter {
       Offset(w * 0.30, h * 0.32),
       1.8,
       Paint()
-        ..color = accent
+        ..color = accent.withValues(alpha: entranceProgress)
         ..style = PaintingStyle.fill,
     );
+    canvas.restore();
 
     // Two wave lines beneath.
     final wave1 = Path()
@@ -521,6 +537,7 @@ class _TodayHeaderArtPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final horizonY = h * 0.46;
+    final riseDy = 8.0 * (1.0 - entranceProgress);
 
     final accentPaint = Paint()
       ..color = accent
@@ -528,8 +545,16 @@ class _TodayHeaderArtPainter extends CustomPainter {
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
 
-    // Half-sun resting on the horizon.
-    final sunCenter = Offset(w * 0.52, horizonY);
+    final sunAccentPaint = Paint()
+      ..color = accent.withValues(alpha: entranceProgress)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+
+    // Half-sun rises gently above the horizon line on launch.
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, w, horizonY));
+    final sunCenter = Offset(w * 0.52, horizonY + riseDy);
     final sunR = math.min(w, h) * 0.17;
     final sunArc = Path()
       ..addArc(
@@ -541,7 +566,7 @@ class _TodayHeaderArtPainter extends CustomPainter {
     canvas.drawPath(
       sunArc,
       Paint()
-        ..color = fillPrimary.withValues(alpha: 0.85)
+        ..color = fillPrimary.withValues(alpha: 0.85 * entranceProgress)
         ..style = PaintingStyle.fill,
     );
     canvas.drawArc(
@@ -549,7 +574,7 @@ class _TodayHeaderArtPainter extends CustomPainter {
       math.pi,
       math.pi,
       false,
-      accentPaint,
+      sunAccentPaint,
     );
 
     // Subtle sun rays above the horizon.
@@ -563,9 +588,10 @@ class _TodayHeaderArtPainter extends CustomPainter {
           sunCenter.dx + math.cos(angle) * (sunR + 7),
           sunCenter.dy + math.sin(angle) * (sunR + 7),
         ),
-        accentPaint,
+        sunAccentPaint,
       );
     }
+    canvas.restore();
 
     // Road fill below the horizon.
     final roadFill = Path()
@@ -624,6 +650,7 @@ class _TodayHeaderArtPainter extends CustomPainter {
         oldDelegate.primary != primary ||
         oldDelegate.accent != accent ||
         oldDelegate.fillPrimary != fillPrimary ||
-        oldDelegate.fillSecondary != fillSecondary;
+        oldDelegate.fillSecondary != fillSecondary ||
+        oldDelegate.entranceProgress != entranceProgress;
   }
 }

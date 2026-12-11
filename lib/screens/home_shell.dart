@@ -38,6 +38,8 @@ class HomeShell extends StatefulWidget {
     this.remoteNotice,
     this.onDismissRemoteNotice,
     this.verseSharer = const SystemVerseSharer(),
+    this.playLaunchGreetingAnimation = true,
+    this.onLaunchGreetingPlayed,
   });
 
   final List<Study> studies;
@@ -58,6 +60,8 @@ class HomeShell extends StatefulWidget {
   final RemoteAppConfig? remoteNotice;
   final VoidCallback? onDismissRemoteNotice;
   final VerseSharer verseSharer;
+  final bool playLaunchGreetingAnimation;
+  final VoidCallback? onLaunchGreetingPlayed;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -223,6 +227,8 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 remoteNotice: widget.remoteNotice,
                 onDismissRemoteNotice: widget.onDismissRemoteNotice,
+                playGreetingAnimation: widget.playLaunchGreetingAnimation,
+                onGreetingAnimationPlayed: widget.onLaunchGreetingPlayed,
               ),
               ProgressScreen(
                 studies: widget.studies,

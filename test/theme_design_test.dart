@@ -1057,4 +1057,213 @@ void main() {
       },
     );
   });
+
+  group('Launch greeting animation on Today', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    testWidgets(
+      'Soft theme plays ShaderMask ink write once on cold launch, does not replay on tab switch, resume, or theme change, and exposes full greeting to Semantics from frame 0',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          'welcome_purpose_seen': true,
+          LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+        });
+
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-anim-soft',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        addTearDown(repo.dispose);
+        addTearDown(progress.dispose);
+        addTearDown(settings.dispose);
+
+        await tester.pumpWidget(
+          BibleStudyApp(
+            key: UniqueKey(),
+            studyRepository: testRepository,
+            progressController: progress,
+            settingsController: settings,
+            authService: FakeAuthService(
+              user: const AuthUser(
+                uid: 'uid-anim-soft',
+                displayName: 'Grace',
+                email: 'grace@example.com',
+              ),
+            ),
+            consentRepository: FakeConsentRepository(
+              policyVersion: '1.0',
+              initialRecords: {
+                'uid-anim-soft': UserConsentRecord(
+                  policyVersion: '1.0',
+                  acceptedAt: DateTime.utc(2026, 6, 1),
+                ),
+              },
+            ),
+            passageReaderAdapter: EsvPassageReaderAdapter(
+              launcher: (_) async => true,
+            ),
+            onRemoveNativeSplash: () {},
+          ),
+        );
+
+        // Pump just enough frames for async bootstrap to mount Today without finishing the 1.4s animation.
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        expect(find.byKey(const Key('today_greeting')), findsOneWidget);
+        expect(find.text('Good morning, Grace'), findsOneWidget);
+        expect(
+          find.byKey(const Key('today_greeting_ink_mask')),
+          findsOneWidget,
+        );
+
+        // Complete the 1.4s ink-writing animation.
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+        expect(find.text('Good morning, Grace'), findsOneWidget);
+
+        // Switching tabs -> Today does NOT replay.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Progress'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Today'),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+
+        // Returning from background does NOT replay.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+
+        // Changing theme to Simple and strong does NOT replay.
+        await settings.setColorTheme(AppColorTheme.shepherdsNavy);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+        expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Simple and strong theme plays 600ms fade+rise on cold launch with alwaysIncludeSemantics, and reduce motion skips animation on both Soft and Strong themes',
+      (WidgetTester tester) async {
+        final studies = await testRepository.loadStudies();
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-anim-strong',
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          scheduleMidnightTimer: false,
+        );
+        addTearDown(repo.dispose);
+        addTearDown(progress.dispose);
+        await progress.loadForUser('uid-anim-strong');
+
+        // 1. Simple and strong theme without reduce motion -> plays fade+rise over 600ms.
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
+            home: Scaffold(
+              body: TodayScreen(
+                studies: studies,
+                progressController: progress,
+                onOpenStudy: (_) {},
+                onOpenProgress: () {},
+                firstName: 'David',
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 150));
+
+        expect(find.byKey(const Key('today_greeting_rise')), findsOneWidget);
+        final fadeWidget = tester.widget<Opacity>(
+          find.byKey(const Key('today_greeting_fade')),
+        );
+        expect(fadeWidget.alwaysIncludeSemantics, isTrue);
+        expect(find.text('Good morning, David'), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+        expect(find.byKey(const Key('today_greeting_fade')), findsNothing);
+
+        // 2. Reduce motion ON -> skips animation immediately on BOTH Soft and Simple & strong themes.
+        for (final colorTheme in [
+          AppColorTheme.blush,
+          AppColorTheme.shepherdsNavy,
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey<String>('rm_${colorTheme.storageKey}'),
+              theme: AppTheme.light(colorTheme: colorTheme),
+              home: MediaQuery(
+                data: const MediaQueryData(disableAnimations: true),
+                child: Scaffold(
+                  body: TodayScreen(
+                    studies: studies,
+                    progressController: progress,
+                    onOpenStudy: (_) {},
+                    onOpenProgress: () {},
+                    firstName: 'David',
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(
+            find.byKey(const Key('today_greeting_ink_mask')),
+            findsNothing,
+            reason: '${colorTheme.label} reduce motion',
+          );
+          expect(
+            find.byKey(const Key('today_greeting_rise')),
+            findsNothing,
+            reason: '${colorTheme.label} reduce motion',
+          );
+          expect(
+            find.byKey(const Key('today_greeting_fade')),
+            findsNothing,
+            reason: '${colorTheme.label} reduce motion',
+          );
+          expect(find.text('Good morning, David'), findsOneWidget);
+        }
+      },
+    );
+  });
 }
