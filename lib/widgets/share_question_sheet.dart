@@ -55,6 +55,8 @@ class ShareQuestionButton extends StatelessWidget {
   }
 }
 
+bool _shareQuestionSheetOpen = false;
+
 /// Shows the "Share this question" bottom sheet with three formatted previews.
 Future<void> showShareQuestionSheet(
   BuildContext context, {
@@ -63,56 +65,67 @@ Future<void> showShareQuestionSheet(
   LocalSettingsController? settingsController,
   Future<void> Function(String text)? questionSharer,
 }) async {
+  if (_shareQuestionSheetOpen) {
+    return;
+  }
+  _shareQuestionSheetOpen = true;
   final lastChosen = settingsController?.lastShareQuestionStyle;
-  final chosen = await showModalBottomSheet<QuestionShareStyle>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheetContext) {
-      final theme = Theme.of(sheetContext);
-      final palette = AppTheme.paletteOf(sheetContext);
-      final highContrast = MediaQuery.highContrastOf(sheetContext);
-      final borderColor = highContrast ? palette.outline : palette.subtleBorder;
+  QuestionShareStyle? chosen;
+  try {
+    chosen = await showModalBottomSheet<QuestionShareStyle>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final palette = AppTheme.paletteOf(sheetContext);
+        final highContrast = MediaQuery.highContrastOf(sheetContext);
+        final borderColor = highContrast
+            ? palette.outline
+            : palette.subtleBorder;
 
-      return SafeArea(
-        child: SingleChildScrollView(
-          key: const Key('share_question_sheet'),
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Share this question',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: palette.primary,
+        return SafeArea(
+          child: SingleChildScrollView(
+            key: const Key('share_question_sheet'),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Share this question',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: palette.primary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              for (final style in QuestionShareStyle.values) ...[
-                _ShareQuestionOptionCard(
-                  key: Key('share_question_option_${style.storageKey}'),
-                  style: style,
-                  preview: style.formatMessage(
-                    question: question,
-                    passage: passage,
+                const SizedBox(height: 14),
+                for (final style in QuestionShareStyle.values) ...[
+                  _ShareQuestionOptionCard(
+                    key: Key('share_question_option_${style.storageKey}'),
+                    style: style,
+                    preview: style.formatMessage(
+                      question: question,
+                      passage: passage,
+                    ),
+                    highlighted: lastChosen == style,
+                    borderColor: borderColor,
+                    onTap: () => Navigator.of(sheetContext).pop(style),
                   ),
-                  highlighted: lastChosen == style,
-                  borderColor: borderColor,
-                  onTap: () => Navigator.of(sheetContext).pop(style),
-                ),
-                if (style != QuestionShareStyle.values.last)
-                  const SizedBox(height: 10),
+                  if (style != QuestionShareStyle.values.last)
+                    const SizedBox(height: 10),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  } finally {
+    _shareQuestionSheetOpen = false;
+  }
 
   if (chosen == null) {
     return;

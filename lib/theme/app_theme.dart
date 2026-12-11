@@ -327,6 +327,26 @@ class AppTheme {
     };
   }
 
+  /// Foreground colour (text and icon) for a settled button sitting on
+  /// `surfaceContainerHighest` (soft cream). Uses [AppPalette.primary] when
+  /// it meets at least 4.5:1 WCAG AA contrast on that surface, and steps to
+  /// the theme's deeper [AppPalette.onPrimaryContainer] (same hue) otherwise.
+  static Color settledActionForegroundFor(AppPalette palette) {
+    if (_contrastRatio(palette.primary, palette.surfaceContainerHighest) >=
+        4.5) {
+      return palette.primary;
+    }
+    return palette.onPrimaryContainer;
+  }
+
+  static double _contrastRatio(Color a, Color b) {
+    final l1 = a.computeLuminance();
+    final l2 = b.computeLuminance();
+    final lighter = l1 > l2 ? l1 : l2;
+    final darker = l1 > l2 ? l2 : l1;
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
   static TextStyle readingStyle(BuildContext context) {
     final metrics = metricsOf(context);
     final palette = paletteOf(context);

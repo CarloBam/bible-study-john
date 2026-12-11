@@ -409,40 +409,6 @@ class _JourneyCompleteScreenState extends State<JourneyCompleteScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 28),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Your 25 verses',
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SoftCard(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < widget.studies.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 1,
-                          indent: 20,
-                          endIndent: 20,
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      _JourneyVerseRow(
-                        study: widget.studies[i],
-                        onShare: () => VerseShareScreen.open(
-                          context,
-                          study: widget.studies[i],
-                          sharer: widget.sharer,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
               const SizedBox(height: 20),
               BeforeReadingCard(
                 title: "If you haven't yet, read John 20",
@@ -683,6 +649,40 @@ class _JourneyCompleteScreenState extends State<JourneyCompleteScreen> {
                   label: const Text('Copy my notes'),
                 ),
               ],
+              const SizedBox(height: 28),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Your 25 verses',
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SoftCard(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < widget.studies.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          indent: 20,
+                          endIndent: 20,
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      _JourneyVerseRow(
+                        study: widget.studies[i],
+                        onShare: () => VerseShareScreen.open(
+                          context,
+                          study: widget.studies[i],
+                          sharer: widget.sharer,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
               const SizedBox(height: 24),
               FilledButton(
                 key: const Key('journey_done_button'),

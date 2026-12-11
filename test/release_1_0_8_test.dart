@@ -93,7 +93,7 @@ void main() {
 
   group('1.0.8 Task 1: Paced So what? card', () {
     testWidgets(
-      'shows only Q1 first with in-card Continue, fades Q2 in (skipped with reduce motion), and completed studies show both immediately',
+      'shows only Q1 first with pinned bottom Continue, fades Q2 in (skipped with reduce motion), then continues as normal; completed studies show both immediately',
       (WidgetTester tester) async {
         final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
         final repo = FakeMembershipRepository.day3Sample(
@@ -146,20 +146,28 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        // Only Q1 is shown; Q2 is hidden; in-card Continue is shown; bottom Continue is hidden.
+        // Only Q1 is shown; Q2 is hidden; pinned bottom Continue uses so_what_continue_button
+        // inside study_bottom_action_bar (never inside the scrollable card).
+        final barFinder = find.byKey(const Key('study_bottom_action_bar'));
+        final scrollFinder = find.byKey(
+          const PageStorageKey<String>('study_scroll_2'),
+        );
+        final soWhatContinue = find.byKey(const Key('so_what_continue_button'));
         expect(find.text(study2.soWhat[0]), findsOneWidget);
         expect(find.text(study2.soWhat[1]), findsNothing);
+        expect(soWhatContinue, findsOneWidget);
         expect(
-          find.byKey(const Key('so_what_continue_button')),
+          find.descendant(of: barFinder, matching: soWhatContinue),
           findsOneWidget,
+        );
+        expect(
+          find.descendant(of: scrollFinder, matching: soWhatContinue),
+          findsNothing,
         );
         expect(find.byKey(const Key('study_continue_button')), findsNothing);
 
-        // Tap in-card Continue -> Q2 fades in using FadeTransition, then bottom Continue returns.
-        await tester.ensureVisible(
-          find.byKey(const Key('so_what_continue_button')),
-        );
-        await tester.tap(find.byKey(const Key('so_what_continue_button')));
+        // Tap pinned Continue -> Q2 fades in using FadeTransition, then bottom Continue returns.
+        await tester.tap(soWhatContinue);
         await tester.pump(const Duration(milliseconds: 50));
 
         expect(find.text(study2.soWhat[1]), findsOneWidget);
@@ -170,8 +178,14 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('so_what_continue_button')), findsNothing);
-        expect(find.byKey(const Key('study_continue_button')), findsOneWidget);
+        expect(soWhatContinue, findsNothing);
+        expect(
+          find.descendant(
+            of: barFinder,
+            matching: find.byKey(const Key('study_continue_button')),
+          ),
+          findsOneWidget,
+        );
 
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('study_continue_button')));
@@ -200,12 +214,13 @@ void main() {
         await tester.pump();
         for (var i = 0; i < 5; i++) {
           await tester.tap(find.byKey(const Key('study_continue_button')));
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 260));
         }
-        await tester.ensureVisible(
-          find.byKey(const Key('so_what_continue_button')),
+        expect(
+          find.descendant(of: barFinder, matching: soWhatContinue),
+          findsOneWidget,
         );
-        await tester.tap(find.byKey(const Key('so_what_continue_button')));
+        await tester.tap(soWhatContinue);
         await tester.pump();
         expect(find.text(study2.soWhat[1]), findsOneWidget);
         expect(
@@ -216,7 +231,7 @@ void main() {
           findsNothing,
         );
 
-        // 3. Completed study (Day 1) shows both questions immediately with no in-card Continue.
+        // 3. Completed study (Day 1) shows both questions immediately with no Continue button.
         final study1 = studies[0];
         await tester.pumpWidget(
           MaterialApp(
@@ -236,7 +251,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(study1.soWhat[0]), findsOneWidget);
         expect(find.text(study1.soWhat[1]), findsOneWidget);
-        expect(find.byKey(const Key('so_what_continue_button')), findsNothing);
+        expect(soWhatContinue, findsNothing);
       },
     );
   });

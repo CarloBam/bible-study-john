@@ -423,4 +423,108 @@ void main() {
       },
     );
   });
+
+  group('PassageReaderSection settled state after reading', () {
+    testWidgets(
+      'normal before tapping, unchanged after failed open, settled after successful open (still tappable), and resets to normal on a fresh screen',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        var shouldSucceed = false;
+        var launchCount = 0;
+        final adapter = EsvPassageReaderAdapter(
+          launcher: (_) async {
+            launchCount++;
+            return shouldSucceed;
+          },
+        );
+
+        Widget buildHost({required Key key, AppColorTheme? colorTheme}) {
+          return MaterialApp(
+            key: key,
+            theme: AppTheme.light(
+              colorTheme: colorTheme ?? AppColorTheme.defaultTheme,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: PassageReaderSection(
+                  passage: 'John 1:1–18',
+                  adapter: adapter,
+                ),
+              ),
+            ),
+          );
+        }
+
+        // 1. Normal before tapping.
+        await tester.pumpWidget(buildHost(key: const ValueKey('visit_1')));
+        await tester.pumpAndSettle();
+
+        final readBtnFinder = find.byKey(const Key('read_passage_button'));
+        final settledWrapperFinder = find.byKey(
+          const Key('esv_button_read_state'),
+        );
+        expect(readBtnFinder, findsOneWidget);
+        expect(settledWrapperFinder, findsNothing);
+        expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+        expect(tester.widget<FilledButton>(readBtnFinder).onPressed, isNotNull);
+
+        // 2. Unchanged after a failed open.
+        await tester.tap(readBtnFinder);
+        await tester.pumpAndSettle();
+        expect(launchCount, 1);
+        expect(settledWrapperFinder, findsNothing);
+        expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+        // 3. Settled after a successful open: wrapper key present, check icon,
+        // soft cream background, theme foreground, 1px outlineVariant border,
+        // and still enabled + tappable.
+        shouldSucceed = true;
+        await tester.tap(readBtnFinder);
+        await tester.pumpAndSettle();
+        expect(launchCount, 2);
+        expect(settledWrapperFinder, findsOneWidget);
+        expect(
+          find.descendant(of: settledWrapperFinder, matching: readBtnFinder),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.open_in_new), findsNothing);
+        expect(find.text('Read John 1:1–18'), findsOneWidget);
+
+        final ctx = tester.element(readBtnFinder);
+        final theme = Theme.of(ctx);
+        final palette = AppTheme.paletteOf(ctx);
+        final settledBtn = tester.widget<FilledButton>(readBtnFinder);
+        expect(settledBtn.onPressed, isNotNull);
+        expect(
+          settledBtn.style?.backgroundColor?.resolve(<WidgetState>{}),
+          theme.colorScheme.surfaceContainerHighest,
+        );
+        expect(
+          settledBtn.style?.foregroundColor?.resolve(<WidgetState>{}),
+          AppTheme.settledActionForegroundFor(palette),
+        );
+        expect(
+          settledBtn.style?.side?.resolve(<WidgetState>{}),
+          BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
+        );
+
+        // Still tappable while settled.
+        await tester.tap(readBtnFinder);
+        await tester.pumpAndSettle();
+        expect(launchCount, 3);
+        expect(settledWrapperFinder, findsOneWidget);
+
+        // 4. Normal again on a fresh screen (session-only, never persisted).
+        await tester.pumpWidget(buildHost(key: const ValueKey('visit_2')));
+        await tester.pumpAndSettle();
+        expect(settledWrapperFinder, findsNothing);
+        expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+      },
+    );
+  });
 }

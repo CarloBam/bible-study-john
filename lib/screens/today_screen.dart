@@ -111,12 +111,12 @@ class TodayScreen extends StatelessWidget {
         final schedule = progressController.schedule;
         final greeting = greetingForInstant(progressController.clock.nowUtc());
         final settings = settingsController;
-        final showThemeTip =
-            settings != null &&
-            !settings.themeTipSeen &&
-            settings.colorTheme == AppColorTheme.defaultTheme &&
-            progressController.completedCount >= 3 &&
-            !progressController.allLessonsOpenForReading;
+        final pendingTipMilestone =
+            settings != null && !progressController.allLessonsOpenForReading
+            ? settings.pendingThemeTipMilestone(
+                progressController.completedCount,
+              )
+            : null;
 
         return SingleChildScrollView(
           key: const Key('today_scroll_view'),
@@ -213,15 +213,19 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               },
-              if (showThemeTip) ...[
+              if (pendingTipMilestone != null) ...[
                 const SizedBox(height: 14),
                 _ThemeTipCard(
                   onSeeThemes: () {
-                    unawaited(settings.markThemeTipSeen());
+                    unawaited(
+                      settings!.markThemeTipMilestoneSeen(pendingTipMilestone),
+                    );
                     onOpenThemes?.call();
                   },
                   onNotNow: () {
-                    unawaited(settings.markThemeTipSeen());
+                    unawaited(
+                      settings!.markThemeTipMilestoneSeen(pendingTipMilestone),
+                    );
                   },
                 ),
               ],
@@ -286,8 +290,8 @@ class _TodayHeader extends StatefulWidget {
 
 class _TodayHeaderState extends State<_TodayHeader>
     with SingleTickerProviderStateMixin {
-  static const Duration _scriptWriteDuration = Duration(milliseconds: 1400);
-  static const Duration _strongRiseDuration = Duration(milliseconds: 600);
+  static const Duration _scriptWriteDuration = Duration(milliseconds: 2400);
+  static const Duration _strongRiseDuration = Duration(milliseconds: 1000);
   static const double _inkFeatherWidth = 0.22;
 
   static const _weekdays = [

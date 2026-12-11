@@ -520,9 +520,48 @@ void main() {
           );
         }
 
-        // Tapping Share on Day 1 opens VerseShareScreen.
+        // Verify the Day 25 ending order:
+        // John 20 -> John 21:25 -> Thank you -> Start a group -> Your 25 verses -> Done.
+        final john20Btn = find.byKey(const Key('journey_john20_button'));
+        final closingVerse = find.byKey(
+          const Key('journey_closing_verse_card'),
+        );
+        final thankYou = find.byKey(const Key('journey_thank_you_card'));
+        final startGroup = find.byKey(const Key('journey_start_group_card'));
+        final versesHeading = find.text('Your 25 verses');
+        final doneBtn = find.byKey(const Key('journey_done_button'));
+
+        expect(
+          tester.getTopLeft(john20Btn).dy,
+          lessThan(tester.getTopLeft(closingVerse).dy),
+        );
+        expect(
+          tester.getTopLeft(closingVerse).dy,
+          lessThan(tester.getTopLeft(thankYou).dy),
+        );
+        expect(
+          tester.getTopLeft(thankYou).dy,
+          lessThan(tester.getTopLeft(startGroup).dy),
+        );
+        expect(
+          tester.getTopLeft(startGroup).dy,
+          lessThan(tester.getTopLeft(versesHeading).dy),
+        );
+        expect(
+          tester.getTopLeft(versesHeading).dy,
+          lessThan(tester.getTopLeft(doneBtn).dy),
+        );
+
+        // Scroll to the John 20 card and tap its button -> opens John 20.
+        await tester.scrollUntilVisible(john20Btn, 300);
+        expect(find.text("If you haven't yet, read John 20"), findsOneWidget);
+        await tester.tap(john20Btn);
+        await tester.pumpAndSettle();
+        expect(launchedUris, [Uri.parse('https://www.esv.org/John+20/')]);
+
+        // Scroll down to "Your 25 verses" at the end and tap Share on Day 1 -> opens VerseShareScreen.
         final shareDay1 = find.byKey(const Key('journey_verse_share_1'));
-        await tester.scrollUntilVisible(shareDay1, 300);
+        await tester.scrollUntilVisible(shareDay1, 400);
         await tester.tap(shareDay1);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('verse_share_card')), findsOneWidget);
@@ -530,17 +569,8 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        // Scroll to the John 20 card and tap its button -> opens John 20.
-        final john20Btn = find.byKey(const Key('journey_john20_button'));
-        await tester.scrollUntilVisible(john20Btn, 600);
-        expect(find.text("If you haven't yet, read John 20"), findsOneWidget);
-        await tester.tap(john20Btn);
-        await tester.pumpAndSettle();
-        expect(launchedUris, [Uri.parse('https://www.esv.org/John+20/')]);
-
-        // Tap Done -> returns to Today (now showing All 25 studies completed).
-        final doneBtn = find.byKey(const Key('journey_done_button'));
-        await tester.scrollUntilVisible(doneBtn, 300);
+        // Tap Done at the very bottom -> returns to Today (now showing All 25 studies completed).
+        await tester.scrollUntilVisible(doneBtn, 600);
         await tester.tap(doneBtn);
         await tester.pumpAndSettle();
         expect(find.text('All 25 studies completed'), findsOneWidget);

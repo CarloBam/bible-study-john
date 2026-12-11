@@ -50,7 +50,10 @@ app.*.map.json
 # Firebase CLI local cache
 .firebase/
 
-# Service account keys, secrets, and local backups
+# Service account keys, secrets, signing keys, and local backups
+key.properties
+*.jks
+*.keystore
 *firebase-adminsdk*.json
 *service-account*.json
 *serviceAccount*.json

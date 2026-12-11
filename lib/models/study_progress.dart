@@ -22,6 +22,7 @@ enum MarkStudyDoneResult {
   completed,
   savedOffline,
   alreadyCompleted,
+  groupClosed,
   notAllowed,
   networkError,
   failed,
@@ -897,6 +898,10 @@ class StudyProgressController extends ChangeNotifier {
       debugPrint('[markStudyDone] study=$studyNumber path=already_completed');
       return MarkStudyDoneResult.alreadyCompleted;
     }
+    if (isClosed || (_group != null && !_group!.enabled)) {
+      debugPrint('[markStudyDone] study=$studyNumber path=group_closed');
+      return MarkStudyDoneResult.groupClosed;
+    }
     if (!canMarkDone(studyNumber)) {
       debugPrint(
         '[markStudyDone] study=$studyNumber path=canMarkDone_false '
@@ -1000,18 +1005,59 @@ class StudyProgressController extends ChangeNotifier {
         }
         return await _queuePendingCompletion(uid, studyNumber);
       }
+      if (await _recheckGroupClosedOrDisabled(uid)) {
+        return MarkStudyDoneResult.groupClosed;
+      }
       return MarkStudyDoneResult.failed;
     } catch (e) {
       debugPrint(
         '[markStudyDone] study=$studyNumber path=exception '
         'type=${e.runtimeType} message=$e',
       );
+      if (await _recheckGroupClosedOrDisabled(uid)) {
+        return MarkStudyDoneResult.groupClosed;
+      }
       return MarkStudyDoneResult.failed;
     } finally {
       _isBusy = false;
       _updateSyncTimer();
       notifyListeners();
     }
+  }
+
+  bool _isGroupClosedOrDisabled(GroupMetadata group) {
+    if (!group.enabled) {
+      return true;
+    }
+    if (!clock.nowUtc().isBefore(group.closesAt)) {
+      return true;
+    }
+    final schedule = group.toSchedule(memberJoinedAt: _member?.joinedAt);
+    return schedule.isClosed(today);
+  }
+
+  /// Refreshes the active group's metadata after a save failure so mid-study
+  /// closure or disabling surfaces a clear message instead of a generic error.
+  Future<bool> _recheckGroupClosedOrDisabled(String uid) async {
+    final groupId = _member?.groupId ?? _group?.id;
+    if (groupId == null || _activeUid != uid) {
+      return false;
+    }
+    try {
+      final latestGroup = await repository.fetchGroup(groupId);
+      if (_activeUid != uid) {
+        return false;
+      }
+      if (latestGroup != null) {
+        _group = latestGroup;
+        _schedule = latestGroup.toSchedule(memberJoinedAt: _member?.joinedAt);
+        return _isGroupClosedOrDisabled(latestGroup);
+      }
+    } catch (_) {
+      // Ignore secondary lookup failure and fall back to the generic error.
+    }
+    final currentGroup = _group;
+    return currentGroup != null && _isGroupClosedOrDisabled(currentGroup);
   }
 
   /// Syncs locally queued completions for the active user in ascending study
