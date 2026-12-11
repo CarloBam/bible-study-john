@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
@@ -22,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
     required this.feedbackRepository,
     this.legalLinkLauncher,
     this.timePickerBuilder,
+    this.focusThemesSignal,
   });
 
   final StudyProgressController progressController;
@@ -34,6 +36,10 @@ class SettingsScreen extends StatefulWidget {
   /// interacting with the modal clock dial.
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
   timePickerBuilder;
+
+  /// Incremented when the user taps "See themes" on Today so Settings scrolls
+  /// directly to the colour theme picker.
+  final ValueListenable<int>? focusThemesSignal;
 
   static const String sourceCredit =
       'Study questions provided for your church group, used with permission.';
@@ -52,7 +58,50 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final GlobalKey _themePickerKey = GlobalKey();
   bool _updatingReminder = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusThemesSignal?.addListener(_scrollToThemePicker);
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusThemesSignal != widget.focusThemesSignal) {
+      oldWidget.focusThemesSignal?.removeListener(_scrollToThemePicker);
+      widget.focusThemesSignal?.addListener(_scrollToThemePicker);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focusThemesSignal?.removeListener(_scrollToThemePicker);
+    super.dispose();
+  }
+
+  void _scrollToThemePicker() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final target = _themePickerKey.currentContext;
+      if (target == null) {
+        return;
+      }
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      Scrollable.ensureVisible(
+        target,
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+        alignment: 0.05,
+      );
+    });
+  }
 
   Future<TimeOfDay?> _pickTime(TimeOfDay initial) {
     final override = widget.timePickerBuilder;
@@ -374,10 +423,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 18),
                     KeyedSubtree(
-                      key: const Key('appearance_section'),
-                      child: _ColourThemePicker(
-                        selected: settings.colorTheme,
-                        onSelect: settings.setColorTheme,
+                      key: _themePickerKey,
+                      child: KeyedSubtree(
+                        key: const Key('appearance_section'),
+                        child: _ColourThemePicker(
+                          selected: settings.colorTheme,
+                          onSelect: settings.setColorTheme,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -972,7 +1024,7 @@ class _ColourThemePicker extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text.rich(
           TextSpan(
@@ -991,83 +1043,169 @@ class _ColourThemePicker extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            for (final option in AppColorTheme.values)
-              _Swatch(
-                option: option,
-                selected: option == selected,
-                brightness: palette.brightness,
-                onTap: () => onSelect(option),
+        for (final group in AppThemeGroup.values) ...[
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              group.label,
+              key: Key('theme_group_${group.name}'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.secondaryInk,
+                fontWeight: FontWeight.w600,
               ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          selected.description,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: palette.secondaryInk,
+            ),
           ),
-        ),
+          const SizedBox(height: 8),
+          for (final option in AppColorTheme.valuesInGroup(group)) ...[
+            _ThemeOptionTile(
+              option: option,
+              selected: option == selected,
+              isDefault: option == AppColorTheme.defaultTheme,
+              brightness: palette.brightness,
+              onTap: () => onSelect(option),
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
       ],
     );
   }
 }
 
-class _Swatch extends StatelessWidget {
-  const _Swatch({
+class _ThemeOptionTile extends StatelessWidget {
+  const _ThemeOptionTile({
     required this.option,
     required this.selected,
+    required this.isDefault,
     required this.brightness,
     required this.onTap,
   });
 
   final AppColorTheme option;
   final bool selected;
+  final bool isDefault;
   final Brightness brightness;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final active = AppTheme.paletteOf(context);
     final preview = AppTheme.paletteFor(
       colorTheme: option,
       brightness: brightness,
     );
+    final semanticLabel = StringBuffer('Colour theme ${option.label}');
+    if (isDefault) {
+      semanticLabel.write(', Default');
+    }
+    if (selected) {
+      semanticLabel.write(', selected');
+    }
+
     return Semantics(
       button: true,
       selected: selected,
-      label:
-          'Colour theme ${option.label}, ${option.description}${selected ? ', selected' : ''}',
+      label: semanticLabel.toString(),
       excludeSemantics: true,
       child: Material(
-        color: Colors.transparent,
-        shape: CircleBorder(
+        color: selected
+            ? active.primaryContainer.withValues(
+                alpha: active.isDark ? 0.55 : 0.7,
+              )
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: selected ? active.primary : Colors.transparent,
-            width: 2.5,
+            color: selected ? active.primary : active.subtleBorder,
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: InkWell(
           key: Key('color_theme_${option.storageKey}'),
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(12),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: preview.swatchPastel,
-                border: Border.all(color: preview.swatchPrimary, width: 5),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: preview.swatchPastel,
+                      border: Border.all(
+                        color: preview.swatchPrimary,
+                        width: 4.5,
+                      ),
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: preview.artAccent,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          option.label,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: selected
+                                ? active.onPrimaryContainer
+                                : active.onSurface,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        if (isDefault)
+                          Container(
+                            key: const Key('default_theme_badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active.isDark
+                                  ? theme.colorScheme.surfaceContainerHighest
+                                  : active.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Default',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: active.secondaryInk,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 20,
+                    color: selected ? active.primary : active.outline,
+                  ),
+                ],
               ),
-              child: selected
-                  ? Icon(Icons.check, size: 18, color: preview.swatchPrimary)
-                  : null,
             ),
           ),
         ),

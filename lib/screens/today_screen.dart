@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../models/app_settings.dart';
+import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../services/app_config_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/skeleton_placeholders.dart';
 import '../widgets/soft_card.dart';
+import '../widgets/today_header_art.dart';
 import 'remote_notice_screen.dart';
 
 /// Calm Today tab: a quiet date and greeting header, one main card for
@@ -20,6 +23,8 @@ class TodayScreen extends StatelessWidget {
     required this.progressController,
     required this.onOpenStudy,
     required this.onOpenProgress,
+    this.settingsController,
+    this.onOpenThemes,
     this.firstName,
     this.remoteNotice,
     this.onDismissRemoteNotice,
@@ -29,6 +34,8 @@ class TodayScreen extends StatelessWidget {
   final StudyProgressController progressController;
   final ValueChanged<Study> onOpenStudy;
   final VoidCallback onOpenProgress;
+  final LocalSettingsController? settingsController;
+  final VoidCallback? onOpenThemes;
 
   /// First name from the signed-in Google account, used only for the
   /// on-screen greeting. Null or empty shows the plain greeting.
@@ -74,8 +81,11 @@ class TodayScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final listenable = settingsController != null
+        ? Listenable.merge([progressController, settingsController!])
+        : progressController;
     return ListenableBuilder(
-      listenable: progressController,
+      listenable: listenable,
       builder: (context, _) {
         if (progressController.status == MembershipLoadStatus.loading ||
             progressController.status == MembershipLoadStatus.signedOut ||
@@ -85,6 +95,13 @@ class TodayScreen extends StatelessWidget {
         final state = progressController.journeyState;
         final schedule = progressController.schedule;
         final greeting = greetingForInstant(progressController.clock.nowUtc());
+        final settings = settingsController;
+        final showThemeTip =
+            settings != null &&
+            !settings.themeTipSeen &&
+            settings.colorTheme == AppColorTheme.defaultTheme &&
+            progressController.completedCount >= 3 &&
+            !progressController.allLessonsOpenForReading;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -156,6 +173,18 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               },
+              if (showThemeTip) ...[
+                const SizedBox(height: 14),
+                _ThemeTipCard(
+                  onSeeThemes: () {
+                    unawaited(settings.markThemeTipSeen());
+                    onOpenThemes?.call();
+                  },
+                  onNotNow: () {
+                    unawaited(settings.markThemeTipSeen());
+                  },
+                ),
+              ],
               const SizedBox(height: 14),
               _StatsCard(progressController: progressController),
               const SizedBox(height: 22),
@@ -255,42 +284,86 @@ class _TodayHeader extends StatelessWidget {
     final quiet = theme.textTheme.bodyMedium?.copyWith(
       color: palette.secondaryInk,
     );
+    final greetingStyle = palette.colorTheme.usesScriptGreeting
+        ? theme.textTheme.headlineMedium?.copyWith(
+            fontFamily: 'DancingScript',
+            fontWeight: FontWeight.w600,
+            fontSize: (theme.textTheme.headlineMedium?.fontSize ?? 23) * 1.25,
+            height: 1.15,
+            letterSpacing: 0,
+          )
+        : theme.textTheme.headlineMedium?.copyWith(
+            fontFamily: 'serif',
+            letterSpacing: -0.3,
+          );
+    final hasHeaderArt =
+        palette.colorTheme.headerArt != TodayHeaderArtKind.none;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          dateLine,
-          key: const Key('today_date_line'),
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: palette.secondaryInk,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          greetingText,
-          key: const Key('today_greeting'),
-          style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: -0.3),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          key: const Key('today_group_name_chip'),
-          spacing: 6,
-          runSpacing: 2,
-          children: [
-            Text(dayLabel, key: const Key('today_day_label'), style: quiet),
-            if (groupName != null && groupName.trim().isNotEmpty) ...[
-              ExcludeSemantics(child: Text('·', style: quiet)),
-              Text(
-                groupName,
-                key: const Key('today_group_name_text'),
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: quiet,
-              ),
-            ],
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compactArt = constraints.maxWidth < 300;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dateLine,
+                        key: const Key('today_date_line'),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: palette.secondaryInk,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        greetingText,
+                        key: const Key('today_greeting'),
+                        style: greetingStyle,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        key: const Key('today_group_name_chip'),
+                        spacing: 6,
+                        runSpacing: 2,
+                        children: [
+                          Text(
+                            dayLabel,
+                            key: const Key('today_day_label'),
+                            style: quiet,
+                          ),
+                          if (groupName != null &&
+                              groupName.trim().isNotEmpty) ...[
+                            ExcludeSemantics(child: Text('·', style: quiet)),
+                            Text(
+                              groupName,
+                              key: const Key('today_group_name_text'),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: quiet,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasHeaderArt) ...[
+                  const SizedBox(width: 12),
+                  TodayHeaderArt(
+                    palette: palette,
+                    width: compactArt ? 64 : 84,
+                    height: compactArt ? 52 : 68,
+                  ),
+                ],
+              ],
+            );
+          },
         ),
         if (catchUp > 0) ...[
           const SizedBox(height: 8),
@@ -747,6 +820,74 @@ class _SyncErrorNotice extends StatelessWidget {
                   : () => unawaited(progressController.retryBlockedSync()),
               child: Text(isSyncing ? 'Trying again…' : 'Try again'),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeTipCard extends StatelessWidget {
+  const _ThemeTipCard({required this.onSeeThemes, required this.onNotNow});
+
+  final VoidCallback onSeeThemes;
+  final VoidCallback onNotNow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    return SoftCard(
+      key: const Key('today_theme_tip_card'),
+      color: palette.isDark
+          ? theme.colorScheme.surfaceContainerHigh
+          : palette.primaryContainer.withValues(alpha: 0.45),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.palette_outlined,
+                  size: 20,
+                  color: palette.primary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Make it yours',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: palette.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'There are new themes to choose from, soft and floral or simple and strong.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: palette.onSurface,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.tonal(
+            key: const Key('today_theme_tip_see_button'),
+            onPressed: onSeeThemes,
+            child: const Text('See themes'),
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            key: const Key('today_theme_tip_dismiss_button'),
+            onPressed: onNotNow,
+            child: const Text('Not now'),
           ),
         ],
       ),

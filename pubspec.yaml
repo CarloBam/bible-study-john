@@ -76,6 +76,12 @@ flutter:
     - assets/studies/john_studies.json
     - assets/icon/splash_icon.png
 
+  fonts:
+    - family: DancingScript
+      fonts:
+        - asset: assets/fonts/DancingScript-SemiBold.ttf
+          weight: 600
+
 flutter_launcher_icons:
   android: true
   ios: false

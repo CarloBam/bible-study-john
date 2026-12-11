@@ -64,6 +64,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final ValueNotifier<int> _focusThemesSignal = ValueNotifier<int>(0);
   int _selectedIndex = 0;
   bool? _welcomeSeen;
 
@@ -110,7 +111,13 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     widget.openTodaySignal?.removeListener(_handleOpenTodaySignal);
+    _focusThemesSignal.dispose();
     super.dispose();
+  }
+
+  void _openThemePickerInSettings() {
+    _selectTab(2);
+    _focusThemesSignal.value = _focusThemesSignal.value + 1;
   }
 
   void _handleOpenTodaySignal() {
@@ -209,6 +216,8 @@ class _HomeShellState extends State<HomeShell> {
                 progressController: widget.progressController,
                 onOpenStudy: _openStudy,
                 onOpenProgress: () => _selectTab(1),
+                settingsController: widget.settingsController,
+                onOpenThemes: _openThemePickerInSettings,
                 firstName: TodayScreen.firstNameFrom(
                   widget.authConsentController.currentUser?.displayName,
                 ),
@@ -228,6 +237,7 @@ class _HomeShellState extends State<HomeShell> {
                 feedbackRepository: widget.feedbackRepository,
                 legalLinkLauncher: widget.legalLinkLauncher,
                 timePickerBuilder: widget.timePickerBuilder,
+                focusThemesSignal: _focusThemesSignal,
               ),
             ],
           ),
