@@ -475,7 +475,7 @@ void main() {
   testWidgets(
     'SplashFadeOverlay removes native splash after first frame, fades out over 500ms, and removes immediately when reduce motion is on',
     (WidgetTester tester) async {
-      // 1. Animations enabled: overlay renders #0C1C38 + 288x288 icon, removes
+      // 1. Animations enabled: overlay renders #FBF1D3 + 288x288 icon, removes
       // native splash on first frame, and fades out over 500 ms ease-out.
       var nativeSplashRemovedCalls = 0;
       await tester.pumpWidget(
@@ -491,7 +491,7 @@ void main() {
       final overlayBox = tester.widget<ColoredBox>(
         find.byKey(const Key('splash_fade_overlay')),
       );
-      expect(overlayBox.color, const Color(0xFF0C1C38));
+      expect(overlayBox.color, const Color(0xFFFBF1D3));
       final icon = tester.widget<Image>(
         find.byKey(const Key('splash_fade_icon')),
       );

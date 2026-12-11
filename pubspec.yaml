@@ -91,18 +91,18 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: "assets/icon/icon_full_1024.png"
-    background_color: "#0C1C38"
-    theme_color: "#0C1C38"
+    background_color: "#FBF1D3"
+    theme_color: "#FBF1D3"
 
 flutter_native_splash:
-  color: "#0C1C38"
-  color_dark: "#0C1C38"
+  color: "#FBF1D3"
+  color_dark: "#FBF1D3"
   image: "assets/icon/splash_icon.png"
   image_dark: "assets/icon/splash_icon.png"
   ios: false
   android_12:
-    color: "#0C1C38"
-    color_dark: "#0C1C38"
+    color: "#FBF1D3"
+    color_dark: "#FBF1D3"
     image: "assets/icon/splash_icon.png"
     image_dark: "assets/icon/splash_icon.png"
 
