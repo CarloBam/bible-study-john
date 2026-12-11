@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:bible_study/main.dart';
 import 'package:bible_study/models/app_settings.dart';
 import 'package:bible_study/models/auth_consent_controller.dart';
 import 'package:bible_study/models/auth_models.dart';
@@ -18,7 +20,9 @@ import 'package:bible_study/screens/today_screen.dart';
 import 'package:bible_study/services/membership_repository.dart';
 import 'package:bible_study/theme/app_theme.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
+import 'package:bible_study/widgets/share_question_sheet.dart';
 import 'package:bible_study/widgets/verse_share.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,6 +143,7 @@ Future<void> _advanceToMarkDone(WidgetTester tester) async {
     }
     await tester.tap(btn);
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 260));
   }
 }
 
@@ -253,7 +258,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(progress.status, MembershipLoadStatus.ready);
 
-        // 2. Rapid double-tap on Continue -> does not crash (note: advances 2 steps because Continue has no debounce).
+        // 2. Rapid double-tap on Continue -> 250ms cooldown blocks the second tap
+        // so it advances only 1 step (Pray -> Intro, Read stays hidden).
         await tester.pumpWidget(
           MaterialApp(
             key: UniqueKey(),
@@ -278,7 +284,36 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Intro'), findsOneWidget);
+        expect(find.text('Read'), findsNothing);
+
+        // After the 250ms cooldown expires, the next tap reveals Read.
+        await tester.pump(const Duration(milliseconds: 260));
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
         expect(find.text('Read'), findsOneWidget);
+
+        // Advance to What does it say? and verify ShareQuestionButton's _sheetOpen
+        // guard prevents opening two sheets if triggered twice before dismissal.
+        await tester.pump(const Duration(milliseconds: 260));
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
+        final shareQ = find.byKey(const Key('share_question_say'));
+        await tester.ensureVisible(shareQ);
+        await tester.tap(shareQ);
+        await tester.pump();
+        unawaited(
+          showShareQuestionSheet(
+            tester.element(shareQ),
+            question: studies[0].whatDoesItSay,
+            passage: studies[0].passage,
+            settingsController: settings,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('share_question_sheet')), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('share_question_sheet')), findsNothing);
 
         await _advanceToMarkDone(tester);
 
@@ -724,6 +759,14 @@ void main() {
         await _advanceToMarkDone(tester);
 
         // Simulate Firestore rules rejecting completion because group.enabled == false.
+        final existing = repo.groups['pilot-1']!;
+        repo.groups['pilot-1'] = GroupMetadata(
+          id: existing.id,
+          name: existing.name,
+          startsAt: existing.startsAt,
+          closesAt: existing.closesAt,
+          enabled: false,
+        );
         repo.completeError = StateError('permission-denied: group disabled');
         await tester.tap(find.byKey(const Key('mark_as_done_button')));
         await tester.pumpAndSettle();
@@ -731,15 +774,17 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(
           find.text(
-            "Couldn't save this study. Please try again later, or send feedback from Settings.",
+            'This study group has closed. Your progress so far is still here.',
           ),
           findsOneWidget,
         );
         expect(progress.isCompleted(3), isFalse);
 
-        // 3. Group closes (closesAt passes) mid-study -> clear message, no crash.
+        // 3. Reload while group is active, then close it (closesAt passes) mid-study -> clear closed message, no crash.
         repo.completeError = null;
-        final existing = repo.groups['pilot-1']!;
+        repo.groups['pilot-1'] = existing;
+        await tester.runAsync(() => progress.loadForUser('uid-midstudy'));
+        await tester.pumpAndSettle();
         repo.groups['pilot-1'] = GroupMetadata(
           id: existing.id,
           name: existing.name,
@@ -752,6 +797,22 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        expect(
+          find.text(
+            'This study group has closed. Your progress so far is still here.',
+          ),
+          findsOneWidget,
+        );
+        expect(progress.isCompleted(3), isFalse);
+
+        // 4. Non-closed generic error while group is open still shows the generic message.
+        repo.groups['pilot-1'] = existing;
+        await tester.runAsync(() => progress.loadForUser('uid-midstudy'));
+        await tester.pumpAndSettle();
+        repo.completeError = StateError('unexpected-server-error');
+        await tester.tap(find.byKey(const Key('mark_as_done_button')));
+        await tester.pumpAndSettle();
+
         expect(
           find.text(
             "Couldn't save this study. Please try again later, or send feedback from Settings.",
@@ -963,4 +1024,151 @@ void main() {
       );
     },
   );
+
+  group('QA Fixes: contention retry/fallback, RepaintBoundary, and themeAnimationDuration', () {
+    test('runWithContentionRetry retries up to 4 times with 100-800ms jitter and succeeds when contention clears', () async {
+      final delays = <int>[];
+      final flags = <bool>[];
+      var calls = 0;
+
+      final result = await FirestoreMembershipRepository.runWithContentionRetry(
+        incrementDailyCount: true,
+        random: math.Random(42),
+        delay: (d) async => delays.add(d.inMilliseconds),
+        attempt: ({required bool incrementDailyCount}) async {
+          flags.add(incrementDailyCount);
+          calls++;
+          if (calls == 1) {
+            throw FirebaseException(plugin: 'cloud_firestore', code: 'aborted');
+          }
+          if (calls == 2) {
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'failed-precondition',
+            );
+          }
+          return CompleteStudyResult.completed;
+        },
+      );
+
+      expect(result, CompleteStudyResult.completed);
+      expect(flags, [true, true, true]);
+      expect(delays.length, 2);
+      for (final ms in delays) {
+        expect(ms, inInclusiveRange(100, 800));
+      }
+    });
+
+    test('runWithContentionRetry falls back to member-only completion (incrementDailyCount: false) after 4 outer retries still contend', () async {
+      final delays = <int>[];
+      final flags = <bool>[];
+
+      final result = await FirestoreMembershipRepository.runWithContentionRetry(
+        incrementDailyCount: true,
+        random: math.Random(7),
+        delay: (d) async => delays.add(d.inMilliseconds),
+        attempt: ({required bool incrementDailyCount}) async {
+          flags.add(incrementDailyCount);
+          if (incrementDailyCount) {
+            throw FirebaseException(plugin: 'cloud_firestore', code: 'aborted');
+          }
+          return CompleteStudyResult.completed;
+        },
+      );
+
+      expect(result, CompleteStudyResult.completed);
+      // 1 initial + 4 retries with counter, then 1 member-only fallback.
+      expect(flags, [true, true, true, true, true, false]);
+      expect(delays.length, 4);
+      for (final ms in delays) {
+        expect(ms, inInclusiveRange(100, 800));
+      }
+    });
+
+    test('runWithContentionRetry rethrows non-contention errors immediately without retrying', () async {
+      var calls = 0;
+      await expectLater(
+        () => FirestoreMembershipRepository.runWithContentionRetry(
+          incrementDailyCount: true,
+          delay: (_) async {},
+          attempt: ({required bool incrementDailyCount}) async {
+            calls++;
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          },
+        ),
+        throwsA(isA<FirebaseException>()),
+      );
+      expect(calls, 1);
+    });
+
+    testWidgets(
+      'MaterialApp uses 150ms themeAnimationDuration and TodayHeaderArt is wrapped in RepaintBoundary',
+      (WidgetTester tester) async {
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-theme-perf',
+          clock: clock,
+        );
+        final connectivity = FakeConnectivityMonitor(initialOnline: true);
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          connectivityMonitor: connectivity,
+          scheduleMidnightTimer: false,
+          scheduleSyncTimer: false,
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        addTearDown(() {
+          repo.dispose();
+          connectivity.dispose();
+          progress.dispose();
+          settings.dispose();
+        });
+
+        await tester.pumpWidget(
+          BibleStudyApp(
+            studyRepository: studyRepo,
+            progressController: progress,
+            settingsController: settings,
+            authService: FakeAuthService(
+              user: const AuthUser(
+                uid: 'uid-theme-perf',
+                displayName: 'Perf Tester',
+                email: 'perf@example.com',
+              ),
+            ),
+            consentRepository: FakeConsentRepository(
+              policyVersion: '1.0',
+              initialRecords: {
+                'uid-theme-perf': UserConsentRecord(
+                  policyVersion: '1.0',
+                  acceptedAt: DateTime.utc(2026, 6, 1),
+                ),
+              },
+            ),
+            passageReaderAdapter: EsvPassageReaderAdapter(
+              launcher: (_) async => true,
+            ),
+            onRemoveNativeSplash: () {},
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+        expect(app.themeAnimationDuration, const Duration(milliseconds: 150));
+
+        final artFinder = find.byKey(const Key('today_header_art'));
+        expect(artFinder, findsOneWidget);
+        expect(
+          find.ancestor(of: artFinder, matching: find.byType(RepaintBoundary)),
+          findsWidgets,
+        );
+      },
+    );
+  });
 }

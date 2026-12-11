@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
@@ -53,8 +55,17 @@ abstract interface class MembershipRepository {
 
 /// Firestore implementation of [MembershipRepository].
 class FirestoreMembershipRepository implements MembershipRepository {
-  FirestoreMembershipRepository({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirestoreMembershipRepository({
+    FirebaseFirestore? firestore,
+    math.Random? random,
+    Future<void> Function(Duration)? delay,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _random = random ?? math.Random(),
+       _delay = delay ?? Future<void>.delayed;
+
+  static const int maxContentionRetries = 4;
+  static const int minContentionJitterMs = 100;
+  static const int maxContentionJitterMs = 800;
 
   static const String membersCollection = 'members';
   static const String groupsCollection = 'groups';
@@ -74,6 +85,8 @@ class FirestoreMembershipRepository implements MembershipRepository {
   static const String countField = 'count';
 
   final FirebaseFirestore _firestore;
+  final math.Random _random;
+  final Future<void> Function(Duration) _delay;
 
   @override
   Future<MemberProgressRecord?> fetchMember(String uid) async {
@@ -204,6 +217,60 @@ class FirestoreMembershipRepository implements MembershipRepository {
     await _firestore.collection(membersCollection).doc(uid).delete();
   }
 
+  static bool isContentionFirebaseError(FirebaseException error) {
+    final code = error.code.toLowerCase();
+    return code == 'aborted' || code == 'failed-precondition';
+  }
+
+  /// Runs [attempt] with bounded jittered retries on Firestore transaction
+  /// contention (`aborted` or `failed-precondition`).
+  ///
+  /// When [incrementDailyCount] is `true` and all [maxRetries] outer retries
+  /// still fail with contention on the hot daily counter document, falls back
+  /// once to `attempt(incrementDailyCount: false)` so the member's completion
+  /// is still saved cleanly without error.
+  static Future<CompleteStudyResult> runWithContentionRetry({
+    required bool incrementDailyCount,
+    required Future<CompleteStudyResult> Function({
+      required bool incrementDailyCount,
+    })
+    attempt,
+    int maxRetries = maxContentionRetries,
+    math.Random? random,
+    Future<void> Function(Duration)? delay,
+  }) async {
+    final rng = random ?? math.Random();
+    final wait = delay ?? Future<void>.delayed;
+    final spanMs = maxContentionJitterMs - minContentionJitterMs + 1;
+
+    for (var retry = 0; retry <= maxRetries; retry++) {
+      try {
+        return await attempt(incrementDailyCount: incrementDailyCount);
+      } on FirebaseException catch (e) {
+        if (!isContentionFirebaseError(e)) {
+          rethrow;
+        }
+        if (retry < maxRetries) {
+          final jitterMs = minContentionJitterMs + rng.nextInt(spanMs);
+          debugPrint(
+            '[completeStudy] contention_retry=${retry + 1}/$maxRetries '
+            'code=${e.code} waitMs=$jitterMs',
+          );
+          await wait(Duration(milliseconds: jitterMs));
+          continue;
+        }
+        if (incrementDailyCount) {
+          debugPrint(
+            '[completeStudy] contention_fallback=member_only code=${e.code}',
+          );
+          return await attempt(incrementDailyCount: false);
+        }
+        rethrow;
+      }
+    }
+    throw StateError('Unreachable');
+  }
+
   @override
   Future<CompleteStudyResult> completeStudy({
     required String uid,
@@ -211,94 +278,19 @@ class FirestoreMembershipRepository implements MembershipRepository {
     required String capeTownDayKey,
     bool incrementDailyCount = true,
   }) async {
-    final memberRef = _firestore.collection(membersCollection).doc(uid);
     try {
-      final result = await _firestore.runTransaction<CompleteStudyResult>((
-        transaction,
-      ) async {
-        final snapshot = await transaction.get(memberRef);
-        if (!snapshot.exists) {
-          throw StateError('Member document does not exist.');
-        }
-
-        final data = snapshot.data();
-        if (data == null) {
-          throw StateError('Member document is empty.');
-        }
-
-        final groupId = data[groupIdField]?.toString().trim();
-        if (groupId == null || groupId.isEmpty) {
-          throw StateError('Member document is missing groupId.');
-        }
-
-        final rawPrior = data[priorDoneAtField];
-        final priorTimestamps = <Timestamp>[
-          if (rawPrior is List)
-            for (final item in rawPrior)
-              if (item is Timestamp) item,
-        ];
-        final lastTimestamp = data[lastDoneAtField] is Timestamp
-            ? data[lastDoneAtField] as Timestamp
-            : null;
-
-        final currentCompleted =
-            priorTimestamps.length + (lastTimestamp == null ? 0 : 1);
-
-        if (currentCompleted >= studyNumber) {
-          return CompleteStudyResult.alreadyCompleted;
-        }
-        if (currentCompleted != studyNumber - 1) {
-          throw StateError(
-            'Expected study ${currentCompleted + 1}, received $studyNumber.',
-          );
-        }
-
-        final isFirstCompletionToday =
-            lastTimestamp == null ||
-            formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
-                capeTownDayKey;
-        final shouldIncrementDaily =
-            incrementDailyCount && isFirstCompletionToday;
-
-        DocumentReference<Map<String, dynamic>>? dailyRef;
-        DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
-        if (shouldIncrementDaily) {
-          dailyRef = _firestore
-              .collection(groupsCollection)
-              .doc(groupId)
-              .collection(dailySubcollection)
-              .doc(capeTownDayKey);
-          // Firestore requires all transaction reads before any writes.
-          dailySnapshot = await transaction.get(dailyRef);
-        }
-
-        final nextPrior = <Timestamp>[...priorTimestamps, ?lastTimestamp];
-
-        final updatePayload = <String, Object?>{
-          groupIdField: data[groupIdField],
-          joinCodeField: data[joinCodeField],
-          priorDoneAtField: nextPrior,
-          lastDoneAtField: FieldValue.serverTimestamp(),
-          if (data.containsKey(joinedAtField) &&
-              data[joinedAtField] is Timestamp)
-            joinedAtField: data[joinedAtField],
-        };
-        transaction.update(memberRef, updatePayload);
-
-        if (shouldIncrementDaily && dailyRef != null && dailySnapshot != null) {
-          if (!dailySnapshot.exists) {
-            transaction.set(dailyRef, {countField: 1});
-          } else {
-            final rawCount = dailySnapshot.data()?[countField];
-            if (rawCount is! int || rawCount < 0) {
-              throw StateError('Daily counter document has an invalid count.');
-            }
-            transaction.update(dailyRef, {countField: rawCount + 1});
-          }
-        }
-
-        return CompleteStudyResult.completed;
-      });
+      final result = await runWithContentionRetry(
+        incrementDailyCount: incrementDailyCount,
+        random: _random,
+        delay: _delay,
+        attempt: ({required bool incrementDailyCount}) =>
+            _runCompletionTransaction(
+              uid: uid,
+              studyNumber: studyNumber,
+              capeTownDayKey: capeTownDayKey,
+              incrementDailyCount: incrementDailyCount,
+            ),
+      );
       debugPrint(
         '[completeStudy] study=$studyNumber dayKey=$capeTownDayKey '
         'result=${result.name}',
@@ -318,6 +310,98 @@ class FirestoreMembershipRepository implements MembershipRepository {
       );
       rethrow;
     }
+  }
+
+  Future<CompleteStudyResult> _runCompletionTransaction({
+    required String uid,
+    required int studyNumber,
+    required String capeTownDayKey,
+    required bool incrementDailyCount,
+  }) async {
+    final memberRef = _firestore.collection(membersCollection).doc(uid);
+    return _firestore.runTransaction<CompleteStudyResult>((transaction) async {
+      final snapshot = await transaction.get(memberRef);
+      if (!snapshot.exists) {
+        throw StateError('Member document does not exist.');
+      }
+
+      final data = snapshot.data();
+      if (data == null) {
+        throw StateError('Member document is empty.');
+      }
+
+      final groupId = data[groupIdField]?.toString().trim();
+      if (groupId == null || groupId.isEmpty) {
+        throw StateError('Member document is missing groupId.');
+      }
+
+      final rawPrior = data[priorDoneAtField];
+      final priorTimestamps = <Timestamp>[
+        if (rawPrior is List)
+          for (final item in rawPrior)
+            if (item is Timestamp) item,
+      ];
+      final lastTimestamp = data[lastDoneAtField] is Timestamp
+          ? data[lastDoneAtField] as Timestamp
+          : null;
+
+      final currentCompleted =
+          priorTimestamps.length + (lastTimestamp == null ? 0 : 1);
+
+      if (currentCompleted >= studyNumber) {
+        return CompleteStudyResult.alreadyCompleted;
+      }
+      if (currentCompleted != studyNumber - 1) {
+        throw StateError(
+          'Expected study ${currentCompleted + 1}, received $studyNumber.',
+        );
+      }
+
+      final isFirstCompletionToday =
+          lastTimestamp == null ||
+          formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
+              capeTownDayKey;
+      final shouldIncrementDaily =
+          incrementDailyCount && isFirstCompletionToday;
+
+      DocumentReference<Map<String, dynamic>>? dailyRef;
+      DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
+      if (shouldIncrementDaily) {
+        dailyRef = _firestore
+            .collection(groupsCollection)
+            .doc(groupId)
+            .collection(dailySubcollection)
+            .doc(capeTownDayKey);
+        // Firestore requires all transaction reads before any writes.
+        dailySnapshot = await transaction.get(dailyRef);
+      }
+
+      final nextPrior = <Timestamp>[...priorTimestamps, ?lastTimestamp];
+
+      final updatePayload = <String, Object?>{
+        groupIdField: data[groupIdField],
+        joinCodeField: data[joinCodeField],
+        priorDoneAtField: nextPrior,
+        lastDoneAtField: FieldValue.serverTimestamp(),
+        if (data.containsKey(joinedAtField) && data[joinedAtField] is Timestamp)
+          joinedAtField: data[joinedAtField],
+      };
+      transaction.update(memberRef, updatePayload);
+
+      if (shouldIncrementDaily && dailyRef != null && dailySnapshot != null) {
+        if (!dailySnapshot.exists) {
+          transaction.set(dailyRef, {countField: 1});
+        } else {
+          final rawCount = dailySnapshot.data()?[countField];
+          if (rawCount is! int || rawCount < 0) {
+            throw StateError('Daily counter document has an invalid count.');
+          }
+          transaction.update(dailyRef, {countField: rawCount + 1});
+        }
+      }
+
+      return CompleteStudyResult.completed;
+    });
   }
 
   static MemberProgressRecord? _parseMember(

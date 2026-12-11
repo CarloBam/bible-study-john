@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/local_settings_controller.dart';
@@ -75,8 +77,11 @@ class _StudyScreenState extends State<StudyScreen> {
   late final List<GlobalKey> _sectionKeys;
   late final AppLifecycleListener _lifecycleListener;
 
+  static const Duration _continueCooldown = Duration(milliseconds: 250);
+
   bool _submitting = false;
   bool _awaitingEsvResume = false;
+  Timer? _continueCooldownTimer;
 
   // Ephemeral guided-pace state for unfinished studies. Always starts at step 1
   // (Pray) whenever an unfinished study is opened.
@@ -98,9 +103,19 @@ class _StudyScreenState extends State<StudyScreen> {
 
   @override
   void dispose() {
+    _continueCooldownTimer?.cancel();
     _lifecycleListener.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  bool get _isContinueCoolingDown => _continueCooldownTimer?.isActive ?? false;
+
+  void _startContinueCooldown() {
+    _continueCooldownTimer?.cancel();
+    _continueCooldownTimer = Timer(_continueCooldown, () {
+      _continueCooldownTimer = null;
+    });
   }
 
   void _handlePassageOpened() {
@@ -142,9 +157,10 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _handleRevealSecondSoWhat() {
-    if (_soWhatSecondRevealed) {
+    if (_soWhatSecondRevealed || _isContinueCoolingDown) {
       return;
     }
+    _startContinueCooldown();
     setState(() {
       _soWhatSecondRevealed = true;
     });
@@ -169,9 +185,11 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _handleContinue() {
-    if (_revealedSteps >= StudyScreen.totalGuidedSteps) {
+    if (_revealedSteps >= StudyScreen.totalGuidedSteps ||
+        _isContinueCoolingDown) {
       return;
     }
+    _startContinueCooldown();
     setState(() {
       _revealedSteps++;
     });
@@ -278,6 +296,17 @@ class _StudyScreenState extends State<StudyScreen> {
             const SnackBar(
               content: Text(
                 'Could not save right now. Check your connection and try again.',
+              ),
+            ),
+          );
+      case MarkStudyDoneResult.groupClosed:
+        setState(() => _submitting = false);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'This study group has closed. Your progress so far is still here.',
               ),
             ),
           );

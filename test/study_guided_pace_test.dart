@@ -322,6 +322,7 @@ void main() {
         findsNothing,
       );
 
+      await tester.pump(const Duration(milliseconds: 260));
       await tester.ensureVisible(continueFinder);
       await tester.tap(continueFinder);
       await tester.pump();

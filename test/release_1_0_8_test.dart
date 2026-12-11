@@ -214,7 +214,7 @@ void main() {
         await tester.pump();
         for (var i = 0; i < 5; i++) {
           await tester.tap(find.byKey(const Key('study_continue_button')));
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 260));
         }
         expect(
           find.descendant(of: barFinder, matching: soWhatContinue),

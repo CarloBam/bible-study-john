@@ -519,6 +519,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           title: 'Bible Study: John',
           debugShowCheckedModeBanner: false,
           themeMode: ThemeMode.light,
+          themeAnimationDuration: const Duration(milliseconds: 150),
           theme: AppTheme.light(
             textSize: _settingsController.textSize,
             colorTheme: _settingsController.colorTheme,

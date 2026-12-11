@@ -35,18 +35,20 @@ class TodayHeaderArt extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return ExcludeSemantics(
-      child: SizedBox(
-        key: const Key('today_header_art'),
-        width: width,
-        height: height,
-        child: CustomPaint(
-          painter: _TodayHeaderArtPainter(
-            kind: kind,
-            primary: palette.primary,
-            accent: palette.artAccent,
-            fillPrimary: palette.artFillPrimary,
-            fillSecondary: palette.artFillSecondary,
-            entranceProgress: entranceProgress.clamp(0.0, 1.0),
+      child: RepaintBoundary(
+        child: SizedBox(
+          key: const Key('today_header_art'),
+          width: width,
+          height: height,
+          child: CustomPaint(
+            painter: _TodayHeaderArtPainter(
+              kind: kind,
+              primary: palette.primary,
+              accent: palette.artAccent,
+              fillPrimary: palette.artFillPrimary,
+              fillSecondary: palette.artFillSecondary,
+              entranceProgress: entranceProgress.clamp(0.0, 1.0),
+            ),
           ),
         ),
       ),
