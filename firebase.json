@@ -102,15 +102,28 @@
             {
               "key": "Strict-Transport-Security",
               "value": "max-age=31536000; includeSubDomains"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
             }
           ]
         },
         {
-          "source": "/@(index.html|flutter_bootstrap.js|manifest.json)",
+          "source": "/assets/**",
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache"
+              "value": "public, max-age=86400"
+            }
+          ]
+        },
+        {
+          "source": "/canvaskit/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400"
             }
           ]
         }

@@ -1139,7 +1139,7 @@ void main() {
           ),
         );
 
-        // Pump just enough frames for async bootstrap to mount Today without finishing the 2.4s animation.
+        // Pump just enough frames for async bootstrap to mount Today without finishing the 5s animation.
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
@@ -1150,15 +1150,19 @@ void main() {
           find.byKey(const Key('today_greeting_ink_mask')),
           findsOneWidget,
         );
+        // Study card and primary button are immediately visible and tappable while writing.
+        final startBtn = find.byKey(const Key('start_today_study_button'));
+        expect(startBtn, findsOneWidget);
+        expect(tester.widget<FilledButton>(startBtn).onPressed, isNotNull);
 
-        // Still animating past the old 1.4s duration (now 2.4s).
-        await tester.pump(const Duration(milliseconds: 1500));
+        // Still animating well past the old 2.4s duration (now 5.0s).
+        await tester.pump(const Duration(milliseconds: 3000));
         expect(
           find.byKey(const Key('today_greeting_ink_mask')),
           findsOneWidget,
         );
 
-        // Complete the 2.4s ink-writing animation.
+        // Complete the 5.0s ink-writing animation.
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('today_greeting_ink_mask')), findsNothing);
         expect(find.text('Good morning, Grace'), findsOneWidget);
@@ -1206,7 +1210,7 @@ void main() {
     );
 
     testWidgets(
-      'Simple and strong theme plays 1000ms fade+rise on cold launch with alwaysIncludeSemantics, and reduce motion skips animation on both Soft and Strong themes',
+      'Simple and strong theme plays 1500ms fade+rise on cold launch with alwaysIncludeSemantics, and reduce motion skips animation on both Soft and Strong themes',
       (WidgetTester tester) async {
         final studies = await testRepository.loadStudies();
         final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
@@ -1223,7 +1227,7 @@ void main() {
         addTearDown(progress.dispose);
         await progress.loadForUser('uid-anim-strong');
 
-        // 1. Neutral Blush & Butter (and Simple and strong) play 1000ms serif fade+rise on cold launch.
+        // 1. Neutral Blush & Butter (and Simple and strong) play 1500ms serif fade+rise on cold launch.
         for (final colorTheme in [
           AppColorTheme.blush,
           AppColorTheme.shepherdsNavy,
@@ -1243,7 +1247,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump(const Duration(milliseconds: 700));
+          await tester.pump(const Duration(milliseconds: 1100));
 
           expect(
             find.byKey(const Key('today_greeting_rise')),
