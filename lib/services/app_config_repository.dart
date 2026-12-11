@@ -2,8 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Build number matching `pubspec.yaml` (`1.0.7+8`).
-const int currentAppBuildNumber = 8;
+/// Build number matching `pubspec.yaml` (`1.0.8+9`).
+const int currentAppBuildNumber = 9;
+
+/// Default link included when sharing the app if `config/app.shareUrl` is absent.
+const String defaultAppShareUrl = 'https://bible-study-john.web.app/join';
 
 /// Google Play Store listing URL for Android update prompts.
 final Uri playStoreListingUri = Uri.parse(
@@ -22,6 +25,7 @@ class RemoteAppConfig {
     this.noticeTitle,
     this.noticeMessage,
     this.noticeBlocking = false,
+    this.shareUrl,
   });
 
   static const RemoteAppConfig empty = RemoteAppConfig();
@@ -31,6 +35,11 @@ class RemoteAppConfig {
   final String? noticeTitle;
   final String? noticeMessage;
   final bool noticeBlocking;
+  final String? shareUrl;
+
+  /// Effective share link: uses `config/app.shareUrl` when present, otherwise
+  /// falls back to [defaultAppShareUrl].
+  String get effectiveShareUrl => shareUrl ?? defaultAppShareUrl;
 
   /// True when [buildNumber] is strictly below [minVersionCode].
   bool requiresUpdate(int buildNumber) {
@@ -66,8 +75,10 @@ class RemoteAppConfig {
     final noticeBlocking = data['noticeBlocking'] == true;
     final rawTitle = data['noticeTitle'];
     final rawMessage = data['noticeMessage'];
+    final rawShareUrl = data['shareUrl'];
     final title = rawTitle is String ? rawTitle.trim() : null;
     final message = rawMessage is String ? rawMessage.trim() : null;
+    final shareUrl = _sanitizeShareUrl(rawShareUrl);
 
     return RemoteAppConfig(
       minVersionCode: minVersionCode,
@@ -75,7 +86,26 @@ class RemoteAppConfig {
       noticeTitle: (title != null && title.isNotEmpty) ? title : null,
       noticeMessage: (message != null && message.isNotEmpty) ? message : null,
       noticeBlocking: noticeBlocking,
+      shareUrl: shareUrl,
     );
+  }
+
+  static String? _sanitizeShareUrl(Object? raw) {
+    if (raw is! String) {
+      return null;
+    }
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null || !parsed.hasScheme || parsed.host.isEmpty) {
+      return null;
+    }
+    if (parsed.scheme != 'https' && parsed.scheme != 'http') {
+      return null;
+    }
+    return trimmed;
   }
 }
 

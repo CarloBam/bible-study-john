@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/app_settings.dart';
 import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study_progress.dart';
+import '../services/app_config_repository.dart';
 import '../services/feedback_repository.dart';
 import '../widgets/soft_card.dart';
 import '../theme/app_theme.dart';
@@ -24,6 +27,8 @@ class SettingsScreen extends StatefulWidget {
     this.legalLinkLauncher,
     this.timePickerBuilder,
     this.focusThemesSignal,
+    this.shareUrl,
+    this.appSharer,
   });
 
   final StudyProgressController progressController;
@@ -40,6 +45,20 @@ class SettingsScreen extends StatefulWidget {
   /// Incremented when the user taps "See themes" on Today so Settings scrolls
   /// directly to the colour theme picker.
   final ValueListenable<int>? focusThemesSignal;
+
+  /// Optional share URL read from `config/app.shareUrl`; defaults to
+  /// [defaultAppShareUrl].
+  final String? shareUrl;
+
+  /// Optional share hook for tests; defaults to the platform share sheet.
+  final Future<void> Function(String text)? appSharer;
+
+  static String shareAppMessage(String? shareUrl) {
+    final link = (shareUrl != null && shareUrl.trim().isNotEmpty)
+        ? shareUrl.trim()
+        : defaultAppShareUrl;
+    return "I've been doing a 25-day Bible study on the Gospel of John. You can join here: $link";
+  }
 
   static const String sourceCredit =
       'Study questions provided for your church group, used with permission.';
@@ -266,6 +285,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _handleShareApp() async {
+    final message = SettingsScreen.shareAppMessage(widget.shareUrl);
+    try {
+      final sharer = widget.appSharer;
+      if (sharer != null) {
+        await sharer(message);
+      } else {
+        await SharePlus.instance.share(ShareParams(text: message));
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: message));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Share link copied.')));
+    }
   }
 
   Future<void> _handleDeleteAccount() async {
@@ -733,6 +772,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         policyVersion: auth.currentPolicyVersion,
                         launcher: widget.legalLinkLauncher,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              const _SectionLabel('More'),
+              SoftCard(
+                key: const Key('more_section'),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _RowTile(
+                      key: const Key('settings_share_app_button'),
+                      title: 'Share the app',
+                      trailingIcon: Icons.ios_share_rounded,
+                      onTap: _handleShareApp,
                     ),
                   ],
                 ),

@@ -41,6 +41,9 @@ class HomeShell extends StatefulWidget {
     this.verseSharer = const SystemVerseSharer(),
     this.playLaunchGreetingAnimation = true,
     this.onLaunchGreetingPlayed,
+    this.shareUrl,
+    this.appSharer,
+    this.mailtoLauncher,
   });
 
   final List<Study> studies;
@@ -63,6 +66,9 @@ class HomeShell extends StatefulWidget {
   final VerseSharer verseSharer;
   final bool playLaunchGreetingAnimation;
   final VoidCallback? onLaunchGreetingPlayed;
+  final String? shareUrl;
+  final Future<void> Function(String text)? appSharer;
+  final Future<bool> Function(Uri uri)? mailtoLauncher;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -169,6 +175,8 @@ class _HomeShellState extends State<HomeShell> {
           settingsController: widget.settingsController,
           timePickerBuilder: widget.timePickerBuilder,
           verseSharer: widget.verseSharer,
+          onOpenStudy: _openStudy,
+          mailtoLauncher: widget.mailtoLauncher,
         ),
       ),
     );
@@ -182,6 +190,10 @@ class _HomeShellState extends State<HomeShell> {
           studies: widget.studies,
           passageReaderAdapter: widget.passageReaderAdapter,
           sharer: widget.verseSharer,
+          settingsController: widget.settingsController,
+          feedbackRepository: widget.feedbackRepository,
+          onOpenStudy: _openStudy,
+          mailtoLauncher: widget.mailtoLauncher,
         ),
       ),
     );
@@ -296,6 +308,7 @@ class _HomeShellState extends State<HomeShell> {
                   progressController: widget.progressController,
                   onOpenStudy: _openStudy,
                   onOpenJourneyComplete: _openJourneyComplete,
+                  settingsController: widget.settingsController,
                 ),
               ),
               NotificationListener<ScrollNotification>(
@@ -308,6 +321,8 @@ class _HomeShellState extends State<HomeShell> {
                   legalLinkLauncher: widget.legalLinkLauncher,
                   timePickerBuilder: widget.timePickerBuilder,
                   focusThemesSignal: _focusThemesSignal,
+                  shareUrl: widget.shareUrl,
+                  appSharer: widget.appSharer,
                 ),
               ),
             ],

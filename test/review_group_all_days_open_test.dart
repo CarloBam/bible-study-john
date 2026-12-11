@@ -160,9 +160,11 @@ void main() {
     }
 
     Future<void> revealAllGuidedSteps(WidgetTester tester) async {
-      for (var step = 0; step < 6; step++) {
-        final continueBtn = find.byKey(const Key('study_continue_button'));
-        await tester.scrollUntilVisible(continueBtn, 300);
+      for (var step = 0; step < 7; step++) {
+        final soWhatBtn = find.byKey(const Key('so_what_continue_button'));
+        final continueBtn = soWhatBtn.evaluate().isNotEmpty
+            ? soWhatBtn
+            : find.byKey(const Key('study_continue_button'));
         await tester.ensureVisible(continueBtn);
         await tester.tap(continueBtn);
         await tester.pumpAndSettle();

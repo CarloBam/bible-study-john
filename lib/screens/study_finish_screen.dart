@@ -7,6 +7,7 @@ import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
+import '../widgets/favourite_button.dart';
 import '../widgets/lesson_header.dart';
 import '../widgets/soft_card.dart';
 import '../widgets/verse_share.dart';
@@ -212,10 +213,26 @@ class _StudyFinishScreenState extends State<StudyFinishScreen> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 40, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            widget.settingsController != null ? 12 : 40,
+            20,
+            24,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.settingsController != null) ...[
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FavouriteStudyButton(
+                    key: const Key('finish_favourite_button'),
+                    studyNumber: widget.study.study,
+                    settingsController: widget.settingsController,
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
               Center(
                 child: ExcludeSemantics(
                   child: Container(

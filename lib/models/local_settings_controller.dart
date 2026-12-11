@@ -25,6 +25,7 @@ class LocalSettingsController extends ChangeNotifier {
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
   static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
   static const String themeTipSeenKey = 'theme_tip_seen';
+  static const String favouriteStudiesKey = 'favourite_studies';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -45,6 +46,7 @@ class LocalSettingsController extends ChangeNotifier {
   bool _firstLaunchWelcomeSeen = false;
   bool _finishReminderOfferSeen = false;
   bool _themeTipSeen = false;
+  Set<int> _favouriteStudies = <int>{};
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -71,6 +73,11 @@ class LocalSettingsController extends ChangeNotifier {
   bool get finishReminderOfferSeen => _finishReminderOfferSeen;
 
   bool get themeTipSeen => _themeTipSeen;
+
+  /// Sorted list of favourited study day numbers stored locally on this device.
+  List<int> get favouriteStudies => _favouriteStudies.toList()..sort();
+
+  bool isFavourite(int studyNumber) => _favouriteStudies.contains(studyNumber);
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -117,6 +124,11 @@ class LocalSettingsController extends ChangeNotifier {
     _finishReminderOfferSeen =
         prefs.getBool(finishReminderOfferSeenKey) ?? false;
     _themeTipSeen = prefs.getBool(themeTipSeenKey) ?? false;
+    final savedFavs = prefs.getStringList(favouriteStudiesKey) ?? const [];
+    _favouriteStudies = {
+      for (final raw in savedFavs)
+        if (int.tryParse(raw) case final n? when n >= 1 && n <= 25) n,
+    };
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -244,6 +256,25 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(themeTipSeenKey, true);
+  }
+
+  /// Toggles whether [studyNumber] is saved as a favourite on this device.
+  /// Stored in [SharedPreferences] only and never synced to Firestore.
+  Future<void> toggleFavourite(int studyNumber) async {
+    if (studyNumber < 1 || studyNumber > 25) {
+      return;
+    }
+    final next = Set<int>.of(_favouriteStudies);
+    if (!next.remove(studyNumber)) {
+      next.add(studyNumber);
+    }
+    _favouriteStudies = next;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    final sorted = next.toList()..sort();
+    await prefs.setStringList(favouriteStudiesKey, [
+      for (final n in sorted) '$n',
+    ]);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(

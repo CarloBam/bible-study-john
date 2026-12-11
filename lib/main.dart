@@ -79,6 +79,8 @@ class BibleStudyApp extends StatefulWidget {
     this.timePickerBuilder,
     this.onRemoveNativeSplash,
     this.verseSharer = const SystemVerseSharer(),
+    this.appSharer,
+    this.mailtoLauncher,
   });
 
   final StudyRepository studyRepository;
@@ -100,6 +102,8 @@ class BibleStudyApp extends StatefulWidget {
   timePickerBuilder;
   final VoidCallback? onRemoveNativeSplash;
   final VerseSharer verseSharer;
+  final Future<void> Function(String text)? appSharer;
+  final Future<bool> Function(Uri uri)? mailtoLauncher;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -385,6 +389,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                   onLaunchGreetingPlayed: () {
                     _launchGreetingPlayed = true;
                   },
+                  shareUrl: _remoteAppConfig?.effectiveShareUrl,
+                  appSharer: widget.appSharer,
+                  mailtoLauncher: widget.mailtoLauncher,
                 );
               }
 

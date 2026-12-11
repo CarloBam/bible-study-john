@@ -162,12 +162,14 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.byType(EditableText), findsNothing);
 
-      // Walk through the 6 guided-pace Continue steps so all sections and
-      // Mark as done are revealed in order.
+      // Walk through the guided-pace Continue steps (including the in-card
+      // So what? Continue) so all sections and Mark as done are revealed.
       Future<void> revealAllGuidedSteps() async {
-        for (var step = 0; step < 6; step++) {
-          final continueBtn = find.byKey(const Key('study_continue_button'));
-          await tester.scrollUntilVisible(continueBtn, 300);
+        for (var step = 0; step < 7; step++) {
+          final soWhatBtn = find.byKey(const Key('so_what_continue_button'));
+          final continueBtn = soWhatBtn.evaluate().isNotEmpty
+              ? soWhatBtn
+              : find.byKey(const Key('study_continue_button'));
           await tester.ensureVisible(continueBtn);
           await tester.pump();
           await tester.tap(continueBtn);

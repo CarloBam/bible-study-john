@@ -460,9 +460,8 @@ class _TodayHeaderState extends State<_TodayHeader>
           final compactArt = constraints.maxWidth < 300;
           final titleFontSize =
               theme.appBarTheme.titleTextStyle?.fontSize ?? 22.0;
-          final scaledTitle = MediaQuery.textScalerOf(
-            context,
-          ).scale(titleFontSize);
+          final scaledTitle = MediaQuery.textScalerOf(context)
+              .scale(titleFontSize);
           final liftArtIntoAppBar =
               widget.canLiftArtIntoAppBar &&
               constraints.maxWidth >= 340 &&
