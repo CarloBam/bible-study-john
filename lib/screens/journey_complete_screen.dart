@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../content/purpose_verse.dart';
 import '../models/local_settings_controller.dart';
 import '../models/study.dart';
+import '../models/study_notes.dart';
 import '../models/study_progress.dart';
 import '../services/feedback_repository.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +30,7 @@ class JourneyCompleteScreen extends StatefulWidget {
     this.feedbackRepository,
     this.onOpenStudy,
     this.mailtoLauncher,
+    this.notesSharer,
   });
 
   static const String defaultJohn20Text =
@@ -76,6 +79,7 @@ class JourneyCompleteScreen extends StatefulWidget {
   final FeedbackRepository? feedbackRepository;
   final ValueChanged<Study>? onOpenStudy;
   final Future<bool> Function(Uri uri)? mailtoLauncher;
+  final Future<void> Function(String text)? notesSharer;
 
   @override
   State<JourneyCompleteScreen> createState() => _JourneyCompleteScreenState();
@@ -191,6 +195,40 @@ class _JourneyCompleteScreenState extends State<JourneyCompleteScreen> {
       setState(() {
         _showEmailFallback = true;
       });
+    }
+  }
+
+  Future<void> _handleCopyMyNotes() async {
+    final settings = widget.settingsController;
+    final exported = settings == null
+        ? ''
+        : formatStudyNotesExport(
+            studies: widget.studies,
+            noteLookup: settings.noteFor,
+          );
+    if (exported.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("You haven't written any notes yet.")),
+        );
+      return;
+    }
+    try {
+      final sharer = widget.notesSharer;
+      if (sharer != null) {
+        await sharer(exported);
+      } else {
+        await SharePlus.instance.share(ShareParams(text: exported));
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: exported));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Notes copied.')));
     }
   }
 
@@ -636,6 +674,15 @@ class _JourneyCompleteScreenState extends State<JourneyCompleteScreen> {
                   ],
                 ),
               ),
+              if (widget.settingsController != null) ...[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  key: const Key('journey_copy_notes_button'),
+                  onPressed: _handleCopyMyNotes,
+                  icon: const Icon(Icons.ios_share_rounded),
+                  label: const Text('Copy my notes'),
+                ),
+              ],
               const SizedBox(height: 24),
               FilledButton(
                 key: const Key('journey_done_button'),

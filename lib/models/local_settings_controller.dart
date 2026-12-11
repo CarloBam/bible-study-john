@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/reminder_service.dart';
 import 'app_settings.dart';
+import 'study_notes.dart';
 
 /// Persists device-local settings (app-wide text size and daily reminder
 /// preferences) via [SharedPreferences] and coordinates Android local reminder
@@ -26,6 +27,8 @@ class LocalSettingsController extends ChangeNotifier {
   static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
   static const String themeTipSeenKey = 'theme_tip_seen';
   static const String favouriteStudiesKey = 'favourite_studies';
+  static const String studyNoteKeyPrefix = 'study_note_';
+  static const String lastShareQuestionStyleKey = 'last_share_question_style';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -47,6 +50,8 @@ class LocalSettingsController extends ChangeNotifier {
   bool _finishReminderOfferSeen = false;
   bool _themeTipSeen = false;
   Set<int> _favouriteStudies = <int>{};
+  Map<String, String> _notes = <String, String>{};
+  QuestionShareStyle? _lastShareQuestionStyle;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -78,6 +83,23 @@ class LocalSettingsController extends ChangeNotifier {
   List<int> get favouriteStudies => _favouriteStudies.toList()..sort();
 
   bool isFavourite(int studyNumber) => _favouriteStudies.contains(studyNumber);
+
+  /// True when the reader has saved at least one non-empty private note on this
+  /// phone.
+  bool get hasAnyNotes => _notes.isNotEmpty;
+
+  /// Returns the saved private note for [studyNumber] and [question], or an
+  /// empty string if none is saved.
+  String noteFor(int studyNumber, StudyQuestionKey question) {
+    return _notes[_noteStorageKey(studyNumber, question)] ?? '';
+  }
+
+  /// Last question-sharing template chosen on this device, if any.
+  QuestionShareStyle? get lastShareQuestionStyle => _lastShareQuestionStyle;
+
+  static String _noteStorageKey(int studyNumber, StudyQuestionKey question) {
+    return '$studyNoteKeyPrefix${studyNumber}_${question.storageKey}';
+  }
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -129,6 +151,22 @@ class LocalSettingsController extends ChangeNotifier {
       for (final raw in savedFavs)
         if (int.tryParse(raw) case final n? when n >= 1 && n <= 25) n,
     };
+    final loadedNotes = <String, String>{};
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(studyNoteKeyPrefix)) {
+        continue;
+      }
+      final raw = prefs.getString(key);
+      if (raw != null && raw.trim().isNotEmpty) {
+        loadedNotes[key] = raw.length > maxStudyNoteLength
+            ? raw.substring(0, maxStudyNoteLength)
+            : raw;
+      }
+    }
+    _notes = loadedNotes;
+    _lastShareQuestionStyle = QuestionShareStyle.fromStorageKey(
+      prefs.getString(lastShareQuestionStyleKey),
+    );
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -275,6 +313,69 @@ class LocalSettingsController extends ChangeNotifier {
     await prefs.setStringList(favouriteStudiesKey, [
       for (final n in sorted) '$n',
     ]);
+  }
+
+  /// Saves an optional private note on this device only (never in Firestore).
+  ///
+  /// Blank or empty text removes any stored entry so empty notes are never
+  /// persisted. Text longer than [maxStudyNoteLength] is truncated cleanly.
+  Future<void> saveNote(
+    int studyNumber,
+    StudyQuestionKey question,
+    String rawText,
+  ) async {
+    if (studyNumber < 1 || studyNumber > 25) {
+      return;
+    }
+    final key = _noteStorageKey(studyNumber, question);
+    final prefs = await _getPrefs();
+    if (rawText.trim().isEmpty) {
+      final removed = _notes.remove(key) != null;
+      await prefs.remove(key);
+      if (removed) {
+        notifyListeners();
+      }
+      return;
+    }
+    final bounded = rawText.length > maxStudyNoteLength
+        ? rawText.substring(0, maxStudyNoteLength)
+        : rawText;
+    if (_notes[key] == bounded) {
+      return;
+    }
+    _notes = Map<String, String>.of(_notes)..[key] = bounded;
+    notifyListeners();
+    await prefs.setString(key, bounded);
+  }
+
+  /// Removes every private study note stored on this phone. Called only when
+  /// the person deletes their account in the app (never when changing group or
+  /// signing out).
+  Future<void> clearAllNotes() async {
+    final hadNotes = _notes.isNotEmpty;
+    _notes = <String, String>{};
+    if (hadNotes) {
+      notifyListeners();
+    }
+    final prefs = await _getPrefs();
+    final keysToRemove = prefs
+        .getKeys()
+        .where((key) => key.startsWith(studyNoteKeyPrefix))
+        .toList();
+    for (final key in keysToRemove) {
+      await prefs.remove(key);
+    }
+  }
+
+  /// Remembers the reader's last chosen question-sharing template on device.
+  Future<void> setLastShareQuestionStyle(QuestionShareStyle style) async {
+    if (_lastShareQuestionStyle == style) {
+      return;
+    }
+    _lastShareQuestionStyle = style;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setString(lastShareQuestionStyleKey, style.storageKey);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(

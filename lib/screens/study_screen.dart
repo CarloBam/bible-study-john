@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/local_settings_controller.dart';
 import '../models/study.dart';
+import '../models/study_notes.dart';
 import '../models/study_progress.dart';
 import '../services/feedback_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/favourite_button.dart';
 import '../widgets/lesson_header.dart';
 import '../widgets/passage_reader.dart';
+import '../widgets/share_question_sheet.dart';
+import '../widgets/study_note_field.dart';
 import '../widgets/verse_share.dart';
 import 'feedback_screen.dart';
 import 'journey_complete_screen.dart';
@@ -34,6 +37,7 @@ class StudyScreen extends StatefulWidget {
     this.verseSharer = const SystemVerseSharer(),
     this.onOpenStudy,
     this.mailtoLauncher,
+    this.textSharer,
   });
 
   /// Total steps in a guided unfinished study:
@@ -59,6 +63,7 @@ class StudyScreen extends StatefulWidget {
   final VerseSharer verseSharer;
   final ValueChanged<Study>? onOpenStudy;
   final Future<bool> Function(Uri uri)? mailtoLauncher;
+  final Future<void> Function(String text)? textSharer;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -194,6 +199,7 @@ class _StudyScreenState extends State<StudyScreen> {
                 feedbackRepository: widget.feedbackRepository,
                 onOpenStudy: widget.onOpenStudy,
                 mailtoLauncher: widget.mailtoLauncher,
+                notesSharer: widget.textSharer,
               )
             : StudyFinishScreen(
                 study: widget.study,
@@ -239,6 +245,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     feedbackRepository: widget.feedbackRepository,
                     onOpenStudy: widget.onOpenStudy,
                     mailtoLauncher: widget.mailtoLauncher,
+                    notesSharer: widget.textSharer,
                   )
                 : StudyFinishScreen(
                     study: widget.study,
@@ -464,9 +471,29 @@ class _StudyScreenState extends State<StudyScreen> {
                         child: _StudySectionCard(
                           heading: 'What does it say?',
                           icon: Icons.menu_book_outlined,
-                          body: Text(
-                            widget.study.whatDoesItSay,
-                            style: readingStyle,
+                          trailing: ShareQuestionButton(
+                            key: const Key('share_question_say'),
+                            question: widget.study.whatDoesItSay,
+                            passage: widget.study.passage,
+                            settingsController: widget.settingsController,
+                            questionSharer: widget.textSharer,
+                          ),
+                          body: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                widget.study.whatDoesItSay,
+                                style: readingStyle,
+                              ),
+                              if (widget.settingsController != null) ...[
+                                const SizedBox(height: 10),
+                                StudyNoteField(
+                                  studyNumber: widget.study.study,
+                                  question: StudyQuestionKey.say,
+                                  settingsController: widget.settingsController,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -484,9 +511,29 @@ class _StudyScreenState extends State<StudyScreen> {
                         child: _StudySectionCard(
                           heading: 'What does it mean?',
                           icon: Icons.psychology_alt_outlined,
-                          body: Text(
-                            widget.study.whatDoesItMean,
-                            style: readingStyle,
+                          trailing: ShareQuestionButton(
+                            key: const Key('share_question_mean'),
+                            question: widget.study.whatDoesItMean,
+                            passage: widget.study.passage,
+                            settingsController: widget.settingsController,
+                            questionSharer: widget.textSharer,
+                          ),
+                          body: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                widget.study.whatDoesItMean,
+                                style: readingStyle,
+                              ),
+                              if (widget.settingsController != null) ...[
+                                const SizedBox(height: 10),
+                                StudyNoteField(
+                                  studyNumber: widget.study.study,
+                                  question: StudyQuestionKey.mean,
+                                  settingsController: widget.settingsController,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -508,7 +555,7 @@ class _StudyScreenState extends State<StudyScreen> {
                           body: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (widget.study.soWhat.isNotEmpty)
+                              if (widget.study.soWhat.isNotEmpty) ...[
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -525,8 +572,28 @@ class _StudyScreenState extends State<StudyScreen> {
                                         style: readingStyle,
                                       ),
                                     ),
+                                    ShareQuestionButton(
+                                      key: const Key(
+                                        'share_question_so_what_1',
+                                      ),
+                                      question: widget.study.soWhat.first,
+                                      passage: widget.study.passage,
+                                      settingsController:
+                                          widget.settingsController,
+                                      questionSharer: widget.textSharer,
+                                    ),
                                   ],
                                 ),
+                                if (widget.settingsController != null) ...[
+                                  const SizedBox(height: 8),
+                                  StudyNoteField(
+                                    studyNumber: widget.study.study,
+                                    question: StudyQuestionKey.soWhat1,
+                                    settingsController:
+                                        widget.settingsController,
+                                  ),
+                                ],
+                              ],
                               if (soWhatHasSecond && !showSecondSoWhat) ...[
                                 const SizedBox(height: 16),
                                 Align(
@@ -552,23 +619,53 @@ class _StudyScreenState extends State<StudyScreen> {
                                         'study_so_what_question_${i + 1}',
                                       ),
                                       animate: animateSections,
-                                      child: Row(
+                                      child: Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                            CrossAxisAlignment.stretch,
                                         children: [
-                                          Text(
-                                            '${i + 1}. ',
-                                            style: readingStyle.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                              color: palette.primary,
-                                            ),
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${i + 1}. ',
+                                                style: readingStyle.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: palette.primary,
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  widget.study.soWhat[i],
+                                                  style: readingStyle,
+                                                ),
+                                              ),
+                                              ShareQuestionButton(
+                                                key: Key(
+                                                  'share_question_so_what_${i + 1}',
+                                                ),
+                                                question:
+                                                    widget.study.soWhat[i],
+                                                passage: widget.study.passage,
+                                                settingsController:
+                                                    widget.settingsController,
+                                                questionSharer:
+                                                    widget.textSharer,
+                                              ),
+                                            ],
                                           ),
-                                          Expanded(
-                                            child: Text(
-                                              widget.study.soWhat[i],
-                                              style: readingStyle,
+                                          if (i == 1 &&
+                                              widget.settingsController !=
+                                                  null) ...[
+                                            const SizedBox(height: 8),
+                                            StudyNoteField(
+                                              studyNumber: widget.study.study,
+                                              question:
+                                                  StudyQuestionKey.soWhat2,
+                                              settingsController:
+                                                  widget.settingsController,
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -732,11 +829,13 @@ class _StudySectionCard extends StatelessWidget {
     required this.heading,
     required this.icon,
     required this.body,
+    this.trailing,
   });
 
   final String heading;
   final IconData icon;
   final Widget body;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -766,6 +865,7 @@ class _StudySectionCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                ?trailing,
               ],
             ),
             const SizedBox(height: 12),

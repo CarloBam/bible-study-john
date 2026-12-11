@@ -166,7 +166,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
               widget.consentRepository ?? FirestoreConsentRepository(),
           connectivityMonitor: _progressController.connectivityMonitor,
           onAccountCleared: _clearAccountState,
-          onAccountDeleted: _progressController.clearPendingCompletionsForUser,
+          onAccountDeleted: (uid) async {
+            await _progressController.clearPendingCompletionsForUser(uid);
+            await _settingsController.clearAllNotes();
+          },
         );
     _lastAuthStatus = _authConsentController.status;
     _authConsentController.addListener(_handleAuthStatusChanged);

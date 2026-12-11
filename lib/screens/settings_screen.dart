@@ -6,6 +6,8 @@ import 'package:share_plus/share_plus.dart';
 import '../models/app_settings.dart';
 import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
+import '../models/study.dart';
+import '../models/study_notes.dart';
 import '../models/study_progress.dart';
 import '../services/app_config_repository.dart';
 import '../services/feedback_repository.dart';
@@ -29,6 +31,7 @@ class SettingsScreen extends StatefulWidget {
     this.focusThemesSignal,
     this.shareUrl,
     this.appSharer,
+    this.studies = const [],
   });
 
   final StudyProgressController progressController;
@@ -52,6 +55,13 @@ class SettingsScreen extends StatefulWidget {
 
   /// Optional share hook for tests; defaults to the platform share sheet.
   final Future<void> Function(String text)? appSharer;
+
+  /// All 25 studies in order, used when exporting private notes via "Copy my notes".
+  final List<Study> studies;
+
+  static const String noNotesMessage = "You haven't written any notes yet.";
+  static const String notesBackupNotice =
+      'Your notes are saved on this phone. Uninstalling the app or clearing its storage removes them, so use Copy my notes to keep a copy.';
 
   static String shareAppMessage(String? shareUrl) {
     final link = (shareUrl != null && shareUrl.trim().isNotEmpty)
@@ -285,6 +295,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _handleCopyMyNotes() async {
+    final exported = formatStudyNotesExport(
+      studies: widget.studies,
+      noteLookup: widget.settingsController.noteFor,
+    );
+    if (exported.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text(SettingsScreen.noNotesMessage)),
+        );
+      return;
+    }
+    try {
+      final sharer = widget.appSharer;
+      if (sharer != null) {
+        await sharer(exported);
+      } else {
+        await SharePlus.instance.share(ShareParams(text: exported));
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: exported));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Notes copied.')));
+    }
   }
 
   Future<void> _handleShareApp() async {
@@ -783,6 +824,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    _RowTile(
+                      key: const Key('settings_copy_notes_button'),
+                      title: 'Copy my notes',
+                      subtitle: SettingsScreen.notesBackupNotice,
+                      trailingIcon: Icons.ios_share_rounded,
+                      onTap: _handleCopyMyNotes,
+                    ),
+                    const _RowDivider(),
                     _RowTile(
                       key: const Key('settings_share_app_button'),
                       title: 'Share the app',

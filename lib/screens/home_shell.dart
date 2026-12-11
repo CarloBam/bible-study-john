@@ -177,6 +177,7 @@ class _HomeShellState extends State<HomeShell> {
           verseSharer: widget.verseSharer,
           onOpenStudy: _openStudy,
           mailtoLauncher: widget.mailtoLauncher,
+          textSharer: widget.appSharer,
         ),
       ),
     );
@@ -194,6 +195,7 @@ class _HomeShellState extends State<HomeShell> {
           feedbackRepository: widget.feedbackRepository,
           onOpenStudy: _openStudy,
           mailtoLauncher: widget.mailtoLauncher,
+          notesSharer: widget.appSharer,
         ),
       ),
     );
@@ -323,6 +325,7 @@ class _HomeShellState extends State<HomeShell> {
                   focusThemesSignal: _focusThemesSignal,
                   shareUrl: widget.shareUrl,
                   appSharer: widget.appSharer,
+                  studies: widget.studies,
                 ),
               ),
             ],
