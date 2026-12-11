@@ -162,6 +162,55 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Day 13 finish screen celebrates halfway through John, except in review preview mode',
+    (tester) async {
+      final studies = _studies();
+
+      // Real Day 13 completion -> halfway title & line, rest of screen unchanged.
+      await tester.pumpWidget(
+        _app(
+          StudyFinishScreen(
+            key: UniqueKey(),
+            study: studies[12],
+            nextStudy: studies[13],
+            completedCount: 13,
+          ),
+        ),
+      );
+      expect(find.text('Halfway through John'), findsOneWidget);
+      expect(
+        find.text("13 of 25 done. You're more than halfway there."),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('finish_progress_bar')), findsOneWidget);
+      expect(find.byKey(const Key('carry_verse_card')), findsOneWidget);
+      expect(find.byKey(const Key('finish_up_next')), findsOneWidget);
+      expect(find.byKey(const Key('finish_share_button')), findsOneWidget);
+      expect(find.byKey(const Key('finish_done_button')), findsOneWidget);
+
+      // Review preview mode on Day 13 -> stays "Day 13 done" with preview note only.
+      await tester.pumpWidget(
+        _app(
+          StudyFinishScreen(
+            key: UniqueKey(),
+            study: studies[12],
+            nextStudy: studies[13],
+            completedCount: 13,
+            isPreview: true,
+          ),
+        ),
+      );
+      expect(find.text('Day 13 done'), findsOneWidget);
+      expect(find.text('Halfway through John'), findsNothing);
+      expect(
+        find.text("13 of 25 done. You're more than halfway there."),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('finish_preview_note')), findsOneWidget);
+    },
+  );
+
   testWidgets('offline finish says it is saved on this phone', (tester) async {
     final studies = _studies();
     await tester.pumpWidget(

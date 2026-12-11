@@ -214,11 +214,7 @@ service cloud.firestore {
         && request.time >= memberEffectiveStart(
              resource.data,
              get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.startsAt
-           ) + duration.value(request.resource.data.priorDoneAt.size(), 'd')
-        && (
-          !isFirstCompletionToday(resource.data)
-          || dailyCounterIncrementedToday(resource.data.groupId)
-        );
+           ) + duration.value(request.resource.data.priorDoneAt.size(), 'd');
 
       allow delete: if isOwner(uid);
       allow list: if false;

@@ -39,13 +39,15 @@ abstract interface class MembershipRepository {
 
   /// Saves completion of [studyNumber] (1..25) once inside a transaction,
   /// appending the previous trusted `lastDoneAt` to `priorDoneAt`, writing
-  /// `FieldValue.serverTimestamp()` to `lastDoneAt`, and incrementing
+  /// `FieldValue.serverTimestamp()` to `lastDoneAt`, and (when
+  /// [incrementDailyCount] is `true`) incrementing
   /// `groups/{gid}/daily/{capeTownDayKey}` by 1 only on the member's first
   /// confirmed completion on [capeTownDayKey].
   Future<CompleteStudyResult> completeStudy({
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
+    bool incrementDailyCount = true,
   });
 }
 
@@ -207,6 +209,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
+    bool incrementDailyCount = true,
   }) async {
     final memberRef = _firestore.collection(membersCollection).doc(uid);
     try {
@@ -254,10 +257,12 @@ class FirestoreMembershipRepository implements MembershipRepository {
             lastTimestamp == null ||
             formatCapeTownDayKey(toCapeTownDate(lastTimestamp.toDate())) !=
                 capeTownDayKey;
+        final shouldIncrementDaily =
+            incrementDailyCount && isFirstCompletionToday;
 
         DocumentReference<Map<String, dynamic>>? dailyRef;
         DocumentSnapshot<Map<String, dynamic>>? dailySnapshot;
-        if (isFirstCompletionToday) {
+        if (shouldIncrementDaily) {
           dailyRef = _firestore
               .collection(groupsCollection)
               .doc(groupId)
@@ -280,9 +285,7 @@ class FirestoreMembershipRepository implements MembershipRepository {
         };
         transaction.update(memberRef, updatePayload);
 
-        if (isFirstCompletionToday &&
-            dailyRef != null &&
-            dailySnapshot != null) {
+        if (shouldIncrementDaily && dailyRef != null && dailySnapshot != null) {
           if (!dailySnapshot.exists) {
             transaction.set(dailyRef, {countField: 1});
           } else {

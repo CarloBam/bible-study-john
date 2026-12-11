@@ -671,6 +671,24 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'Journey $label');
+          expect(
+            find.byKey(const Key('journey_closing_verse_card')),
+            findsOneWidget,
+          );
+          expect(
+            find.text(JourneyCompleteScreen.closingVerseText),
+            findsOneWidget,
+          );
+          expect(find.text('John 21:25 · ESV'), findsOneWidget);
+          expect(
+            find.byKey(const Key('journey_thank_you_card')),
+            findsOneWidget,
+          );
+          expect(find.text('Thank you'), findsOneWidget);
+          expect(
+            find.text(JourneyCompleteScreen.thankYouMessage),
+            findsOneWidget,
+          );
         }
       },
     );

@@ -191,6 +191,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     _progressController.setWatchDailyCountEnabled(
       _settingsController.showGroupActivity,
     );
+    _progressController.setIncludeInGroupCount(
+      _settingsController.includeInGroupCount,
+    );
     await _authConsentController.initialize();
     await configFuture;
     if (launchedFromReminder && mounted) {
@@ -215,6 +218,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   void _handleSettingsChanged() {
     _progressController.setWatchDailyCountEnabled(
       _settingsController.showGroupActivity,
+    );
+    _progressController.setIncludeInGroupCount(
+      _settingsController.includeInGroupCount,
     );
   }
 

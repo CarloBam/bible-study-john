@@ -198,13 +198,15 @@ class _StudyFinishScreenState extends State<StudyFinishScreen> {
     final done = TileStatusStyle.forStatus(context, StudyTileStatus.done);
     final hasVerse =
         widget.study.verseText != null && widget.study.verseRef != null;
+    final isHalfway = !widget.isPreview && widget.study.study == 13;
+    final effectiveCompleted = widget.completedCount ?? (isHalfway ? 13 : null);
     final showProgress =
         !widget.isPreview &&
-        widget.completedCount != null &&
-        widget.completedCount! > 0 &&
+        effectiveCompleted != null &&
+        effectiveCompleted > 0 &&
         widget.totalStudies > 0;
     final progressValue = showProgress
-        ? (widget.completedCount! / widget.totalStudies).clamp(0.0, 1.0)
+        ? (effectiveCompleted / widget.totalStudies).clamp(0.0, 1.0)
         : 0.0;
 
     return Scaffold(
@@ -236,7 +238,9 @@ class _StudyFinishScreenState extends State<StudyFinishScreen> {
               Semantics(
                 header: true,
                 child: Text(
-                  'Day ${widget.study.study} done',
+                  isHalfway
+                      ? 'Halfway through John'
+                      : 'Day ${widget.study.study} done',
                   key: const Key('finish_title'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineMedium,
@@ -262,10 +266,12 @@ class _StudyFinishScreenState extends State<StudyFinishScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  StudyFinishScreen.progressLine(
-                    completedCount: widget.completedCount!,
-                    totalStudies: widget.totalStudies,
-                  ),
+                  isHalfway
+                      ? "13 of 25 done. You're more than halfway there."
+                      : StudyFinishScreen.progressLine(
+                          completedCount: effectiveCompleted,
+                          totalStudies: widget.totalStudies,
+                        ),
                   key: const Key('finish_progress_text'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(

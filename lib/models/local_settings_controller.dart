@@ -21,6 +21,7 @@ class LocalSettingsController extends ChangeNotifier {
   static const String colorThemeKey = 'app_color_theme';
   static const String warmCreamKey = 'app_warm_cream_background';
   static const String showGroupActivityKey = 'app_show_group_activity';
+  static const String includeInGroupCountKey = 'app_include_in_group_count';
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
   static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
   static const String themeTipSeenKey = 'theme_tip_seen';
@@ -40,6 +41,7 @@ class LocalSettingsController extends ChangeNotifier {
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
   bool _warmCreamBackground = true;
   bool _showGroupActivity = true;
+  bool _includeInGroupCount = true;
   bool _firstLaunchWelcomeSeen = false;
   bool _finishReminderOfferSeen = false;
   bool _themeTipSeen = false;
@@ -61,6 +63,8 @@ class LocalSettingsController extends ChangeNotifier {
   bool get warmCreamBackground => _warmCreamBackground;
 
   bool get showGroupActivity => _showGroupActivity;
+
+  bool get includeInGroupCount => _includeInGroupCount;
 
   bool get firstLaunchWelcomeSeen => _firstLaunchWelcomeSeen;
 
@@ -108,6 +112,7 @@ class LocalSettingsController extends ChangeNotifier {
     }
     _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
     _showGroupActivity = prefs.getBool(showGroupActivityKey) ?? true;
+    _includeInGroupCount = prefs.getBool(includeInGroupCountKey) ?? true;
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
     _finishReminderOfferSeen =
         prefs.getBool(finishReminderOfferSeenKey) ?? false;
@@ -199,6 +204,16 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(showGroupActivityKey, value);
+  }
+
+  Future<void> setIncludeInGroupCount(bool value) async {
+    if (_includeInGroupCount == value) {
+      return;
+    }
+    _includeInGroupCount = value;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(includeInGroupCountKey, value);
   }
 
   Future<void> markFirstLaunchWelcomeSeen() async {

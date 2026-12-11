@@ -113,6 +113,22 @@ class TodayScreen extends StatelessWidget {
                 firstName: firstName,
                 progressController: progressController,
               ),
+              if (progressController.showWelcomeBackCard &&
+                  progressController.nextStudyNumber != null) ...[
+                const SizedBox(height: 16),
+                _WelcomeBackCard(
+                  nextStudyNumber: progressController.nextStudyNumber!,
+                  onContinue: () {
+                    final nextDay = progressController.nextStudyNumber;
+                    progressController.dismissWelcomeBack();
+                    if (nextDay != null &&
+                        nextDay >= 1 &&
+                        nextDay <= studies.length) {
+                      onOpenStudy(studies[nextDay - 1]);
+                    }
+                  },
+                ),
+              ],
               if (remoteNotice != null && remoteNotice!.hasBannerNotice) ...[
                 const SizedBox(height: 14),
                 RemoteNoticeBanner(
@@ -888,6 +904,56 @@ class _ThemeTipCard extends StatelessWidget {
             key: const Key('today_theme_tip_dismiss_button'),
             onPressed: onNotNow,
             child: const Text('Not now'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WelcomeBackCard extends StatelessWidget {
+  const _WelcomeBackCard({
+    required this.nextStudyNumber,
+    required this.onContinue,
+  });
+
+  final int nextStudyNumber;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    return SoftCard(
+      key: const Key('today_welcome_back_card'),
+      color: palette.isDark
+          ? theme.colorScheme.surfaceContainerHigh
+          : palette.primaryContainer.withValues(alpha: 0.45),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Welcome back',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: palette.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Grace covers the days you missed. Pick up where you left off.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: palette.onSurface,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.tonal(
+            key: const Key('today_welcome_back_button'),
+            onPressed: onContinue,
+            child: Text('Continue with Day $nextStudyNumber'),
           ),
         ],
       ),

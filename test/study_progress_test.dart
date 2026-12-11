@@ -41,11 +41,13 @@ class CompleteStudyCall {
     required this.uid,
     required this.studyNumber,
     required this.capeTownDayKey,
+    this.incrementDailyCount = true,
   });
 
   final String uid;
   final int studyNumber;
   final String capeTownDayKey;
+  final bool incrementDailyCount;
 }
 
 class FakeInvite {
@@ -302,12 +304,14 @@ class FakeMembershipRepository implements MembershipRepository {
     required String uid,
     required int studyNumber,
     required String capeTownDayKey,
+    bool incrementDailyCount = true,
   }) async {
     completeStudyCalls.add(
       CompleteStudyCall(
         uid: uid,
         studyNumber: studyNumber,
         capeTownDayKey: capeTownDayKey,
+        incrementDailyCount: incrementDailyCount,
       ),
     );
     _inFlightCompletes++;
@@ -374,7 +378,7 @@ class FakeMembershipRepository implements MembershipRepository {
       members[uid] = updated;
       _controllers[uid]?.add(updated);
 
-      if (isFirstCompletionToday) {
+      if (incrementDailyCount && isFirstCompletionToday) {
         final key = _dailyKey(existing.groupId, capeTownDayKey);
         final nextCount = (dailyCounts[key] ?? 0) + 1;
         dailyCounts[key] = nextCount;

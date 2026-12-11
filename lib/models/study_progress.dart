@@ -420,6 +420,7 @@ class StudyProgressController extends ChangeNotifier {
   String? _activeDailyCountKey;
   DailyGroupCountState _dailyGroupCount = const DailyGroupCountState.loading();
   bool _watchDailyCountEnabled = true;
+  bool _includeInGroupCount = true;
   Timer? _midnightTimer;
   Timer? _syncTimer;
 
@@ -431,6 +432,7 @@ class StudyProgressController extends ChangeNotifier {
   bool _isBusy = false;
   bool _isLeavingGroup = false;
   bool _pendingJoinWelcome = false;
+  bool _welcomeBackDismissed = false;
   String? _errorMessage;
   String? _joinErrorMessage;
 
@@ -446,6 +448,55 @@ class StudyProgressController extends ChangeNotifier {
   DailyGroupCountState get dailyGroupCount => _dailyGroupCount;
   String? get activeDailyCountKey => _activeDailyCountKey;
   bool get watchDailyCountEnabled => _watchDailyCountEnabled;
+  bool get includeInGroupCount => _includeInGroupCount;
+
+  /// Controls whether completing a study increments the group's daily count
+  /// document. When false, completions still update `members/{uid}` normally.
+  void setIncludeInGroupCount(bool enabled) {
+    if (_includeInGroupCount == enabled) {
+      return;
+    }
+    _includeInGroupCount = enabled;
+    notifyListeners();
+  }
+
+  /// Latest completion timestamp across server progress and local offline queue.
+  DateTime? get _latestCompletionInstant {
+    DateTime? latest = _member?.lastDoneAt;
+    for (final item in _effectivePendingCompletions) {
+      if (latest == null || item.completedAtUtc.isAfter(latest)) {
+        latest = item.completedAtUtc;
+      }
+    }
+    return latest;
+  }
+
+  /// True when the member's last completed study was 3 or more Cape Town days
+  /// ago, studies remain to do, and the welcome-back card has not yet been
+  /// dismissed during this return.
+  bool get showWelcomeBackCard {
+    if (_welcomeBackDismissed ||
+        _status != MembershipLoadStatus.ready ||
+        journeyState != StudyJourneyState.active ||
+        nextStudyNumber == null) {
+      return false;
+    }
+    final lastDone = _latestCompletionInstant;
+    if (lastDone == null) {
+      return false;
+    }
+    final daysSince = today.difference(toCapeTownDate(lastDone)).inDays;
+    return daysSince >= 3;
+  }
+
+  /// Dismisses the "Welcome back" card for the current return.
+  void dismissWelcomeBack() {
+    if (_welcomeBackDismissed) {
+      return;
+    }
+    _welcomeBackDismissed = true;
+    notifyListeners();
+  }
 
   /// Controls whether the controller listens to `groups/{gid}/daily/{dayKey}`
   /// for the "studied today" count. Turning this off cancels any active
@@ -657,6 +708,7 @@ class StudyProgressController extends ChangeNotifier {
     await _cancelSubscriptionAndTimer();
     _activeUid = uid;
     _pendingJoinWelcome = false;
+    _welcomeBackDismissed = false;
     _member = null;
     _group = null;
     _schedule = null;
@@ -809,6 +861,7 @@ class StudyProgressController extends ChangeNotifier {
       _joinErrorMessage = null;
       _errorMessage = null;
       _pendingJoinWelcome = false;
+      _welcomeBackDismissed = false;
       _status = MembershipLoadStatus.needsGroup;
       return true;
     } catch (_) {
@@ -909,6 +962,7 @@ class StudyProgressController extends ChangeNotifier {
         uid: uid,
         studyNumber: studyNumber,
         capeTownDayKey: formatCapeTownDayKey(today),
+        incrementDailyCount: _includeInGroupCount,
       );
       if (_activeUid != uid) {
         debugPrint(
@@ -1082,6 +1136,7 @@ class StudyProgressController extends ChangeNotifier {
     _isBusy = false;
     _isSyncing = false;
     _pendingJoinWelcome = false;
+    _welcomeBackDismissed = false;
     _errorMessage = null;
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.signedOut;
@@ -1172,6 +1227,7 @@ class StudyProgressController extends ChangeNotifier {
             uid: uid,
             studyNumber: item.studyNumber,
             capeTownDayKey: dayKey,
+            incrementDailyCount: _includeInGroupCount,
           );
           if (_activeUid != uid) {
             break;

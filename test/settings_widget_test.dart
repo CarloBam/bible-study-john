@@ -704,4 +704,95 @@ void main() {
       expect(progress.completedCount, 0);
     },
   );
+
+  testWidgets(
+    'Count my studies in the group total defaults on, skips daily counter write when off, persists across restart, and still shows group total when Show group activity is on',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
+
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'test-uid',
+        completedCount: 1,
+        clock: clock,
+      )..dailyCounts['pilot-1/2026-06-03'] = 4;
+      final connectivity = FakeConnectivityMonitor(initialOnline: true);
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        connectivityMonitor: connectivity,
+        scheduleMidnightTimer: false,
+      );
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(repo.dispose);
+      addTearDown(connectivity.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: makeSignedInAuth(),
+          consentRepository: makeAcceptedConsentRepo(),
+          passageReaderAdapter: EsvPassageReaderAdapter(
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default ON.
+      expect(settings.includeInGroupCount, isTrue);
+      expect(progress.includeInGroupCount, isTrue);
+
+      // Open Settings -> verify label, subtitle, and toggle OFF.
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      final includeSwitch = find.byKey(
+        const Key('include_in_group_count_switch'),
+      );
+      await tester.scrollUntilVisible(includeSwitch, 250);
+      await tester.ensureVisible(includeSwitch);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Count my studies in the group total'), findsOneWidget);
+      expect(
+        find.text(
+          "Turn off to study privately. You'll still see the group total if Show group activity is on.",
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(includeSwitch).value, isTrue);
+
+      await tester.tap(includeSwitch);
+      await tester.pumpAndSettle();
+      expect(settings.includeInGroupCount, isFalse);
+      expect(progress.includeInGroupCount, isFalse);
+
+      // Completing Study 2 saves progress but skips incrementing daily count (stays 4).
+      final res = await progress.markStudyDone(2);
+      expect(res, MarkStudyDoneResult.completed);
+      expect(progress.completedCount, 2);
+      expect(repo.completeStudyCalls.last.incrementDailyCount, isFalse);
+      expect(repo.dailyCounts['pilot-1/2026-06-03'], 4);
+
+      // Today still shows the group total (4) because Show group activity is ON.
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today_group_count_card')), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+
+      // Restarting app persists OFF state.
+      final settings2 = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      addTearDown(settings2.dispose);
+      await settings2.initialize(onReminderTap: () {}, remainingActiveDays: 10);
+      expect(settings2.includeInGroupCount, isFalse);
+    },
+  );
 }

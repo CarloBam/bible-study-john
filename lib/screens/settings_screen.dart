@@ -587,6 +587,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: settings.setShowGroupActivity,
                     ),
                     const _RowDivider(),
+                    SwitchListTile(
+                      key: const Key('include_in_group_count_switch'),
+                      contentPadding: const EdgeInsets.fromLTRB(20, 4, 14, 4),
+                      title: Text(
+                        'Count my studies in the group total',
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      subtitle: Text(
+                        "Turn off to study privately. You'll still see the group total if Show group activity is on.",
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.secondaryInk,
+                        ),
+                      ),
+                      value: settings.includeInGroupCount,
+                      onChanged: settings.setIncludeInGroupCount,
+                    ),
+                    const _RowDivider(),
                     _RowTile(
                       key: const Key('settings_change_group_button'),
                       title: 'Change group',
