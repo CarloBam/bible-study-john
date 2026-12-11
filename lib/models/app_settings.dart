@@ -134,36 +134,8 @@ class ReminderTime {
   String toString() => 'ReminderTime(${format24Hour()})';
 }
 
-/// Night mode preference persisted on device (`Light` by default).
-enum AppThemeMode {
-  system(storageKey: 'system', label: 'System'),
-  light(storageKey: 'light', label: 'Light'),
-  dark(storageKey: 'dark', label: 'Dark');
-
-  const AppThemeMode({required this.storageKey, required this.label});
-
-  static const AppThemeMode defaultMode = AppThemeMode.light;
-
-  final String storageKey;
-  final String label;
-
-  ThemeMode toFlutterThemeMode() => switch (this) {
-    AppThemeMode.system => ThemeMode.system,
-    AppThemeMode.light => ThemeMode.light,
-    AppThemeMode.dark => ThemeMode.dark,
-  };
-
-  static AppThemeMode fromStorageKey(String? key) {
-    for (final value in AppThemeMode.values) {
-      if (value.storageKey == key) {
-        return value;
-      }
-    }
-    return defaultMode;
-  }
-}
-
-/// Visual group used to organise themes in Settings.
+/// Visual group used to organise themes in Settings below the standalone
+/// Default theme (`Blush & Butter`).
 enum AppThemeGroup {
   softAndFloral(label: 'Soft and floral'),
   simpleAndStrong(label: 'Simple and strong');
@@ -176,7 +148,12 @@ enum AppThemeGroup {
 /// Decorative top-right header artwork drawn on the Today screen.
 enum TodayHeaderArtKind {
   none,
-  floralSprig,
+  wheatSprig,
+  lavenderSprigs,
+  rosebuds,
+  forgetMeNots,
+  daisies,
+  wisteriaCluster,
   mountainCross,
   shepherdStar,
   cedarSun,
@@ -184,25 +161,27 @@ enum TodayHeaderArtKind {
   desertRoad,
 }
 
-/// Thirteen accessible colour themes persisted on device (`Blush & Butter` by
-/// default). Removed legacy keys (`lavender`, `sage`, `sky`) migrate cleanly to
-/// [AppColorTheme.blush].
+/// Thirteen accessible light colour themes persisted on device (`Blush & Butter`
+/// by default). Removed legacy keys (`lavender`, `sage`, `sky`) migrate cleanly
+/// to [AppColorTheme.blush].
 enum AppColorTheme {
-  // Soft and floral (Blush & Butter first as Default)
+  // Neutral default shown standalone at the top of the theme picker.
   blush(
     storageKey: 'blush',
     label: 'Blush & Butter',
     description: 'Rose with warm butter and gold',
-    group: AppThemeGroup.softAndFloral,
-    headerArt: TodayHeaderArtKind.floralSprig,
-    usesScriptGreeting: true,
+    group: null,
+    headerArt: TodayHeaderArtKind.wheatSprig,
+    usesScriptGreeting: false,
   ),
+
+  // Soft and floral (script greeting + distinct flower artwork per theme).
   lilacLinen(
     storageKey: 'lilac_linen',
     label: 'Lilac & Linen',
     description: 'Soft lilac on warm linen with gold',
     group: AppThemeGroup.softAndFloral,
-    headerArt: TodayHeaderArtKind.floralSprig,
+    headerArt: TodayHeaderArtKind.lavenderSprigs,
     usesScriptGreeting: true,
   ),
   roseGarden(
@@ -210,7 +189,7 @@ enum AppColorTheme {
     label: 'Rose Garden',
     description: 'Dusty rose with blush petals and gold',
     group: AppThemeGroup.softAndFloral,
-    headerArt: TodayHeaderArtKind.floralSprig,
+    headerArt: TodayHeaderArtKind.rosebuds,
     usesScriptGreeting: true,
   ),
   morningDove(
@@ -218,7 +197,7 @@ enum AppColorTheme {
     label: 'Morning Dove',
     description: 'Soft dove blue with mist and gold',
     group: AppThemeGroup.softAndFloral,
-    headerArt: TodayHeaderArtKind.floralSprig,
+    headerArt: TodayHeaderArtKind.forgetMeNots,
     usesScriptGreeting: true,
   ),
   honeyCream(
@@ -226,7 +205,7 @@ enum AppColorTheme {
     label: 'Honey & Cream',
     description: 'Warm honey gold on soft cream',
     group: AppThemeGroup.softAndFloral,
-    headerArt: TodayHeaderArtKind.floralSprig,
+    headerArt: TodayHeaderArtKind.daisies,
     usesScriptGreeting: true,
   ),
   wisteria(
@@ -234,7 +213,7 @@ enum AppColorTheme {
     label: 'Wisteria',
     description: 'Gentle periwinkle with soft petals and gold',
     group: AppThemeGroup.softAndFloral,
-    headerArt: TodayHeaderArtKind.floralSprig,
+    headerArt: TodayHeaderArtKind.wisteriaCluster,
     usesScriptGreeting: true,
   ),
 
@@ -310,7 +289,7 @@ enum AppColorTheme {
   final String storageKey;
   final String label;
   final String description;
-  final AppThemeGroup group;
+  final AppThemeGroup? group;
   final TodayHeaderArtKind headerArt;
   final bool usesScriptGreeting;
 

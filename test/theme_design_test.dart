@@ -50,249 +50,151 @@ class _LocalFileAssetBundle extends CachingAssetBundle {
 }
 
 void main() {
-  group('WCAG AA contrast verification across all 52 theme variants', () {
-    test('every theme × light/dark × warm-cream variant meets WCAG AA (>= 4.5:1) and body AAA (>= 7:1)', () {
+  group('WCAG AA contrast verification across all 13 light warm-cream themes', () {
+    test('every light warm-cream theme (normal and high contrast) meets WCAG AA (>= 4.5:1) and body AAA (>= 7:1)', () {
       expect(AppColorTheme.values.length, 13);
       for (final colorTheme in AppColorTheme.values) {
-        for (final brightness in Brightness.values) {
-          for (final warmCream in [false, true]) {
-            final p = AppTheme.paletteFor(
-              colorTheme: colorTheme,
-              brightness: brightness,
-              warmCream: warmCream,
-            );
-            final label =
-                '${colorTheme.label}/${brightness.name}/cream=$warmCream';
+        for (final highContrast in [false, true]) {
+          final theme = AppTheme.light(
+            colorTheme: colorTheme,
+            highContrast: highContrast,
+          );
+          final cs = theme.colorScheme;
+          final p = AppTheme.paletteFor(
+            colorTheme: colorTheme,
+            highContrast: highContrast,
+          );
+          final label = '${colorTheme.label}/hc=$highContrast';
 
-            // Body ink must exceed WCAG AAA (>= 7.0:1) on both surface and card.
-            expect(
-              _contrastRatio(p.onSurface, p.surface),
-              greaterThanOrEqualTo(7.0),
-              reason: '$label onSurface on surface',
-            );
-            expect(
-              _contrastRatio(p.onSurface, p.cardSurface),
-              greaterThanOrEqualTo(7.0),
-              reason: '$label onSurface on cardSurface',
-            );
+          // Always light + warm cream surfaces.
+          expect(p.brightness, Brightness.light, reason: label);
+          expect(p.surface, const Color(0xFFF7EFE1), reason: label);
+          expect(p.cardSurface, const Color(0xFFFFFDF8), reason: label);
 
-            // Secondary ink, primary accents, containers, and errors must meet WCAG AA (>= 4.5:1).
-            expect(
-              _contrastRatio(p.secondaryInk, p.surface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label secondaryInk on surface',
-            );
-            expect(
-              _contrastRatio(p.secondaryInk, p.cardSurface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label secondaryInk on cardSurface',
-            );
-            expect(
-              _contrastRatio(p.primary, p.surface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label primary on surface',
-            );
-            expect(
-              _contrastRatio(p.primary, p.cardSurface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label primary on cardSurface',
-            );
-            expect(
-              _contrastRatio(p.onPrimary, p.primary),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onPrimary on primary',
-            );
-            expect(
-              _contrastRatio(p.onPrimaryContainer, p.primaryContainer),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onPrimaryContainer on primaryContainer',
-            );
-            expect(
-              _contrastRatio(p.onPrimaryContainer, p.surface),
-              greaterThanOrEqualTo(4.5),
-              reason:
-                  '$label onPrimaryContainer on surface (selected nav label)',
-            );
-            expect(
-              _contrastRatio(p.onSecondaryContainer, p.secondaryContainer),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onSecondaryContainer on secondaryContainer',
-            );
-            expect(
-              _contrastRatio(p.error, p.cardSurface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label error on cardSurface',
-            );
-            expect(
-              _contrastRatio(p.onError, p.error),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onError on error',
-            );
-            expect(
-              _contrastRatio(p.onErrorContainer, p.errorContainer),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onErrorContainer on errorContainer',
-            );
+          // Body ink must exceed WCAG AAA (>= 7.0:1) on both surface and card.
+          expect(
+            _contrastRatio(p.onSurface, p.surface),
+            greaterThanOrEqualTo(7.0),
+            reason: '$label onSurface on surface',
+          );
+          expect(
+            _contrastRatio(p.onSurface, p.cardSurface),
+            greaterThanOrEqualTo(7.0),
+            reason: '$label onSurface on cardSurface',
+          );
 
-            // All 4 Progress tile statuses must meet WCAG AA (>= 4.5:1).
-            for (final status in StudyTileStatus.values) {
-              final tile = TileStatusStyle.forPalette(p, status);
-              expect(
-                _contrastRatio(tile.foreground, tile.background),
-                greaterThanOrEqualTo(4.5),
-                reason: '$label tile ${status.name}',
-              );
-            }
+          // Secondary ink, primary accents, containers, and errors must meet WCAG AA (>= 4.5:1).
+          expect(
+            _contrastRatio(p.secondaryInk, p.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label secondaryInk on surface',
+          );
+          expect(
+            _contrastRatio(p.secondaryInk, p.cardSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label secondaryInk on cardSurface',
+          );
+          expect(
+            _contrastRatio(p.primary, p.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label primary on surface',
+          );
+          expect(
+            _contrastRatio(p.primary, p.cardSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label primary on cardSurface',
+          );
+          expect(
+            _contrastRatio(p.onPrimary, p.primary),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onPrimary on primary',
+          );
+          expect(
+            _contrastRatio(p.onPrimaryContainer, p.primaryContainer),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onPrimaryContainer on primaryContainer',
+          );
+          expect(
+            _contrastRatio(p.onPrimaryContainer, p.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onPrimaryContainer on surface (selected nav label)',
+          );
+          expect(
+            _contrastRatio(p.onSecondaryContainer, p.secondaryContainer),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onSecondaryContainer on secondaryContainer',
+          );
+          expect(
+            _contrastRatio(p.error, p.cardSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label error on cardSurface',
+          );
+          expect(
+            _contrastRatio(p.onError, p.error),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onError on error',
+          );
+          expect(
+            _contrastRatio(p.onErrorContainer, p.errorContainer),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onErrorContainer on errorContainer',
+          );
+          expect(
+            _contrastRatio(cs.onInverseSurface, cs.inverseSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label snackbar text',
+          );
+          expect(
+            _contrastRatio(cs.inversePrimary, cs.inverseSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label snackbar action',
+          );
+
+          // All 4 Gospel part colours must meet >= 4.5:1 on surface and cardSurface.
+          for (final part in StudyPart.values) {
+            final accent = AppTheme.partAccentForPalette(p, part);
+            expect(
+              _contrastRatio(accent, cs.surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label part ${part.name} on surface',
+            );
+            expect(
+              _contrastRatio(accent, cs.surfaceContainer),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label part ${part.name} on cardSurface',
+            );
           }
-        }
-      }
-    });
 
-    test('dark mode overhaul: every theme has non-black surfaces, strictly rising tonal steps, and >= 4.5:1 contrast for all text and part colour pairs', () {
-      for (final colorTheme in AppColorTheme.values) {
-        for (final warmCream in [false, true]) {
-          for (final highContrast in [false, true]) {
-            final theme = AppTheme.dark(
-              colorTheme: colorTheme,
-              warmCream: warmCream,
-              highContrast: highContrast,
-            );
-            final cs = theme.colorScheme;
-            final p = AppTheme.paletteFor(
-              colorTheme: colorTheme,
-              brightness: Brightness.dark,
-              warmCream: warmCream,
-              highContrast: highContrast,
-            );
-            final label =
-                'dark/${colorTheme.label}/cream=$warmCream/hc=$highContrast';
-
-            // No pure black; clear tonal ladder from lowest -> highest.
-            expect(cs.surface, isNot(const Color(0xFF000000)), reason: label);
+          // All 4 Progress tile statuses must meet WCAG AA (>= 4.5:1), and Done
+          // uses the theme's primary colour with white numbers (no green).
+          final doneTile = TileStatusStyle.forPalette(p, StudyTileStatus.done);
+          expect(doneTile.border, p.primary, reason: '$label done fill');
+          expect(
+            doneTile.filledForeground,
+            const Color(0xFFFFFFFF),
+            reason: '$label done white text',
+          );
+          expect(
+            doneTile.background,
+            p.primaryContainer,
+            reason: '$label done check circle bg',
+          );
+          expect(
+            doneTile.foreground,
+            p.onPrimaryContainer,
+            reason: '$label done check circle icon',
+          );
+          expect(
+            _contrastRatio(doneTile.filledForeground, doneTile.border),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label done filled circle contrast',
+          );
+          for (final status in StudyTileStatus.values) {
+            final tile = TileStatusStyle.forPalette(p, status);
             expect(
-              cs.surfaceContainerLowest.computeLuminance(),
-              lessThan(cs.surface.computeLuminance()),
-              reason: '$label lowest < surface',
-            );
-            expect(
-              cs.surface.computeLuminance(),
-              lessThan(cs.surfaceContainerLow.computeLuminance()),
-              reason: '$label surface < low',
-            );
-            expect(
-              cs.surfaceContainerLow.computeLuminance(),
-              lessThan(cs.surfaceContainer.computeLuminance()),
-              reason: '$label low < container (cards)',
-            );
-            expect(
-              cs.surfaceContainer.computeLuminance(),
-              lessThan(cs.surfaceContainerHigh.computeLuminance()),
-              reason: '$label container < high (sheets/dialogs)',
-            );
-            expect(
-              cs.surfaceContainerHigh.computeLuminance(),
-              lessThan(cs.surfaceContainerHighest.computeLuminance()),
-              reason: '$label high < highest',
-            );
-
-            // Main ColorScheme text pairs (>= 4.5:1).
-            expect(
-              _contrastRatio(cs.onSurface, cs.surface),
+              _contrastRatio(tile.foreground, tile.background),
               greaterThanOrEqualTo(4.5),
-              reason: '$label onSurface on surface',
-            );
-            expect(
-              _contrastRatio(cs.onSurface, cs.surfaceContainer),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onSurface on surfaceContainer',
-            );
-            expect(
-              _contrastRatio(cs.onSurface, cs.surfaceContainerHigh),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onSurface on surfaceContainerHigh',
-            );
-            expect(
-              _contrastRatio(cs.onPrimary, cs.primary),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onPrimary on primary',
-            );
-            expect(
-              _contrastRatio(cs.onPrimaryContainer, cs.primaryContainer),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onPrimaryContainer on primaryContainer',
-            );
-            expect(
-              _contrastRatio(cs.onPrimaryContainer, cs.surface),
-              greaterThanOrEqualTo(4.5),
-              reason:
-                  '$label onPrimaryContainer on surface (selected nav label)',
-            );
-            expect(
-              _contrastRatio(cs.primary, cs.surface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label primary on surface (AppBar title)',
-            );
-            expect(
-              _contrastRatio(p.secondaryInk, cs.surface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label secondaryInk on surface (unselected nav tab)',
-            );
-            expect(
-              _contrastRatio(cs.onSecondary, cs.secondary),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onSecondary on secondary',
-            );
-            expect(
-              _contrastRatio(cs.onSecondaryContainer, cs.secondaryContainer),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label onSecondaryContainer on secondaryContainer',
-            );
-            expect(
-              _contrastRatio(cs.primary, cs.surfaceContainerHighest),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label primary on surfaceContainerHighest (segmented)',
-            );
-            expect(
-              _contrastRatio(cs.onInverseSurface, cs.inverseSurface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label snackbar text',
-            );
-            expect(
-              _contrastRatio(cs.inversePrimary, cs.inverseSurface),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label snackbar action',
-            );
-
-            // All 4 Gospel part colours must meet >= 4.5:1 on dark surface,
-            // cards, and elevated chip containers.
-            for (final part in StudyPart.values) {
-              final accent = AppTheme.partAccentForPalette(p, part);
-              expect(
-                _contrastRatio(accent, cs.surface),
-                greaterThanOrEqualTo(4.5),
-                reason: '$label part ${part.name} on surface',
-              );
-              expect(
-                _contrastRatio(accent, cs.surfaceContainer),
-                greaterThanOrEqualTo(4.5),
-                reason: '$label part ${part.name} on cardSurface',
-              );
-              expect(
-                _contrastRatio(accent, cs.surfaceContainerHigh),
-                greaterThanOrEqualTo(4.5),
-                reason: '$label part ${part.name} on surfaceContainerHigh',
-              );
-            }
-
-            // Done solid circle ink on border fill must meet >= 4.5:1.
-            final doneTile = TileStatusStyle.forPalette(
-              p,
-              StudyTileStatus.done,
-            );
-            expect(
-              _contrastRatio(doneTile.filledForeground, doneTile.border),
-              greaterThanOrEqualTo(4.5),
-              reason: '$label done filled circle contrast',
+              reason: '$label tile ${status.name}',
             );
           }
         }
@@ -305,7 +207,11 @@ void main() {
       SharedPreferences.setMockInitialValues({'welcome_purpose_seen': true});
     });
 
-    test('defaults to Light night mode, Blush & Butter theme, warmCream on, and persists across restarts', () async {
+    test('defaults to Blush & Butter theme, persists across restarts, and ignores legacy dark/background preferences', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalSettingsController.themeModeKey: 'dark',
+        LocalSettingsController.warmCreamKey: false,
+      });
       final controller = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
       );
@@ -315,13 +221,9 @@ void main() {
         onReminderTap: () {},
         remainingActiveDays: 10,
       );
-      expect(controller.themeMode, AppThemeMode.light);
       expect(controller.colorTheme, AppColorTheme.blush);
-      expect(controller.warmCreamBackground, isTrue);
 
-      await controller.setThemeMode(AppThemeMode.dark);
       await controller.setColorTheme(AppColorTheme.lilacLinen);
-      await controller.setWarmCreamBackground(false);
 
       // Clearing account reminders on sign-out must NOT reset device appearance.
       await controller.cancelAllReminders();
@@ -332,9 +234,7 @@ void main() {
       addTearDown(restarted.dispose);
       await restarted.initialize(onReminderTap: () {}, remainingActiveDays: 10);
 
-      expect(restarted.themeMode, AppThemeMode.dark);
       expect(restarted.colorTheme, AppColorTheme.lilacLinen);
-      expect(restarted.warmCreamBackground, isFalse);
     });
 
     test('migrates removed legacy themes (lavender, sage, sky) to Blush & Butter and persists', () async {
@@ -369,12 +269,17 @@ void main() {
       }
     });
 
-    test('organises all 13 themes into Soft and floral (Blush & Butter first) and Simple and strong (Classic included)', () {
+    test('makes Blush & Butter standalone neutral Default with wheat art, and gives each of the 5 Soft and floral themes its own flower art', () {
       final soft = AppColorTheme.valuesInGroup(AppThemeGroup.softAndFloral);
       final strong = AppColorTheme.valuesInGroup(AppThemeGroup.simpleAndStrong);
 
+      // Blush & Butter is standalone neutral Default above the two groups.
+      expect(AppColorTheme.defaultTheme, AppColorTheme.blush);
+      expect(AppColorTheme.blush.group, isNull);
+      expect(AppColorTheme.blush.usesScriptGreeting, isFalse);
+      expect(AppColorTheme.blush.headerArt, TodayHeaderArtKind.wheatSprig);
+
       expect(soft, [
-        AppColorTheme.blush,
         AppColorTheme.lilacLinen,
         AppColorTheme.roseGarden,
         AppColorTheme.morningDove,
@@ -390,10 +295,25 @@ void main() {
         AppColorTheme.desertRoad,
         AppColorTheme.classic,
       ]);
-      expect(AppColorTheme.defaultTheme, AppColorTheme.blush);
+
+      // Every Soft and floral theme uses script greeting and has its own unique flower.
+      expect(
+        AppColorTheme.lilacLinen.headerArt,
+        TodayHeaderArtKind.lavenderSprigs,
+      );
+      expect(AppColorTheme.roseGarden.headerArt, TodayHeaderArtKind.rosebuds);
+      expect(
+        AppColorTheme.morningDove.headerArt,
+        TodayHeaderArtKind.forgetMeNots,
+      );
+      expect(AppColorTheme.honeyCream.headerArt, TodayHeaderArtKind.daisies);
+      expect(
+        AppColorTheme.wisteria.headerArt,
+        TodayHeaderArtKind.wisteriaCluster,
+      );
+      expect(soft.map((t) => t.headerArt).toSet().length, soft.length);
       for (final theme in soft) {
         expect(theme.usesScriptGreeting, isTrue);
-        expect(theme.headerArt, TodayHeaderArtKind.floralSprig);
       }
       for (final theme in strong) {
         expect(theme.usesScriptGreeting, isFalse);
@@ -401,9 +321,9 @@ void main() {
       expect(AppColorTheme.classic.headerArt, TodayHeaderArtKind.none);
     });
 
-    test('preserves previously saved theme, night mode, and warm cream choice for existing users', () async {
+    test('preserves previously saved colour theme for existing users while ignoring saved dark/background prefs', () async {
       SharedPreferences.setMockInitialValues({
-        LocalSettingsController.themeModeKey: AppThemeMode.system.storageKey,
+        LocalSettingsController.themeModeKey: 'dark',
         LocalSettingsController.colorThemeKey: AppColorTheme.classic.storageKey,
         LocalSettingsController.warmCreamKey: false,
       });
@@ -417,9 +337,7 @@ void main() {
         onReminderTap: () {},
         remainingActiveDays: 10,
       );
-      expect(controller.themeMode, AppThemeMode.system);
       expect(controller.colorTheme, AppColorTheme.classic);
-      expect(controller.warmCreamBackground, isFalse);
     });
 
     test('greetingForInstant returns morning, afternoon, and evening in Cape Town time', () {
@@ -532,6 +450,18 @@ void main() {
         expect(find.byKey(const Key('default_theme_badge')), findsOneWidget);
         expect(find.text('Default'), findsOneWidget);
 
+        // Blush & Butter appears standalone above both groups; Night mode and
+        // Warm cream background controls are removed from Settings.
+        expect(find.text('Night mode'), findsNothing);
+        expect(find.byKey(const Key('theme_mode_dark')), findsNothing);
+        expect(find.text('Warm cream background'), findsNothing);
+        expect(find.byKey(const Key('warm_cream_switch')), findsNothing);
+        final blushY = tester
+            .getTopLeft(find.byKey(const Key('color_theme_blush')))
+            .dy;
+        final softGroupY = tester.getTopLeft(softGroupFinder).dy;
+        expect(blushY, lessThan(softGroupY));
+
         final strongGroupFinder = find.byKey(
           const Key('theme_group_simpleAndStrong'),
         );
@@ -553,52 +483,20 @@ void main() {
         await tester.tap(tiberiasTile);
         await tester.pumpAndSettle();
 
-        final darkChip = find.byKey(const Key('theme_mode_dark'));
-        await tester.scrollUntilVisible(
-          darkChip,
-          250,
-          scrollable: settingsScroll,
-        );
-        await tester.ensureVisible(darkChip);
-        await tester.pumpAndSettle();
-        await tester.tap(darkChip);
-        await tester.pumpAndSettle();
-
-        final warmCreamSwitch = find.byKey(const Key('warm_cream_switch'));
-        await tester.scrollUntilVisible(
-          warmCreamSwitch,
-          250,
-          scrollable: settingsScroll,
-        );
-        await tester.pumpAndSettle();
-        final switchControl = find.descendant(
-          of: warmCreamSwitch,
-          matching: find.byType(Switch),
-        );
-        await tester.ensureVisible(switchControl);
-        await tester.pumpAndSettle();
-        await tester.tap(switchControl);
-        await tester.pumpAndSettle();
-
-        expect(settings.themeMode, AppThemeMode.dark);
         expect(settings.colorTheme, AppColorTheme.tiberiasBlue);
-        expect(settings.warmCreamBackground, isFalse);
 
         final materialApp = tester.widget<MaterialApp>(
           find.byType(MaterialApp),
         );
-        expect(materialApp.themeMode, ThemeMode.dark);
+        expect(materialApp.themeMode, ThemeMode.light);
+        expect(materialApp.darkTheme, isNull);
         expect(
-          materialApp.darkTheme?.scaffoldBackgroundColor,
-          AppTheme.paletteFor(
-            colorTheme: AppColorTheme.tiberiasBlue,
-            brightness: Brightness.dark,
-            warmCream: false,
-          ).surface,
+          materialApp.theme?.scaffoldBackgroundColor,
+          const Color(0xFFF7EFE1),
         );
         expect(tester.takeException(), isNull);
 
-        // Switch back to Today in Dark + Tiberias Blue (warm cream off) at 200% -> zero overflow!
+        // Switch back to Today in Tiberias Blue at 200% -> zero overflow!
         await tester.tap(find.text('Today'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -606,7 +504,7 @@ void main() {
     );
 
     testWidgets(
-      'Today, Lesson, Finish, JourneyComplete, Progress, and VerseShare render cleanly in dark mode with Large text and 200% scale (including Blush, Sky, and high contrast)',
+      'Today, Lesson, Finish, JourneyComplete, Progress, and VerseShare render cleanly in light warm-cream mode with Large text and 200% scale (including high contrast)',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(320, 568);
         tester.view.devicePixelRatio = 1.0;
@@ -616,7 +514,7 @@ void main() {
         final studies = await testRepository.loadStudies();
         final clock = FixedStudyClock(DateTime.utc(2026, 6, 25));
         final repo = FakeMembershipRepository.day3Sample(
-          uid: 'uid-dark-screens',
+          uid: 'uid-light-screens',
           completedCount: 1,
           clock: clock,
         );
@@ -630,7 +528,7 @@ void main() {
         addTearDown(repo.dispose);
         addTearDown(connectivity.dispose);
         addTearDown(progress.dispose);
-        await progress.loadForUser('uid-dark-screens');
+        await progress.loadForUser('uid-light-screens');
 
         final adapter = EsvPassageReaderAdapter(launcher: (_) async => true);
 
@@ -642,7 +540,7 @@ void main() {
         }) {
           return MaterialApp(
             key: ValueKey<String>(tag),
-            theme: AppTheme.dark(
+            theme: AppTheme.light(
               textSize: AppTextSize.large,
               colorTheme: colorTheme,
               highContrast: highContrast,
@@ -1090,6 +988,8 @@ void main() {
         SharedPreferences.setMockInitialValues({
           'welcome_purpose_seen': true,
           LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+          LocalSettingsController.colorThemeKey:
+              AppColorTheme.lilacLinen.storageKey,
         });
 
         final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
@@ -1215,37 +1115,52 @@ void main() {
         addTearDown(progress.dispose);
         await progress.loadForUser('uid-anim-strong');
 
-        // 1. Simple and strong theme without reduce motion -> plays fade+rise over 600ms.
-        await tester.pumpWidget(
-          MaterialApp(
-            key: UniqueKey(),
-            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
-            home: Scaffold(
-              body: TodayScreen(
-                studies: studies,
-                progressController: progress,
-                onOpenStudy: (_) {},
-                onOpenProgress: () {},
-                firstName: 'David',
+        // 1. Neutral Blush & Butter (and Simple and strong) play 600ms serif fade+rise on cold launch.
+        for (final colorTheme in [
+          AppColorTheme.blush,
+          AppColorTheme.shepherdsNavy,
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey<String>('rise_${colorTheme.storageKey}'),
+              theme: AppTheme.light(colorTheme: colorTheme),
+              home: Scaffold(
+                body: TodayScreen(
+                  studies: studies,
+                  progressController: progress,
+                  onOpenStudy: (_) {},
+                  onOpenProgress: () {},
+                  firstName: 'David',
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 150));
+          );
+          await tester.pump(const Duration(milliseconds: 150));
 
-        expect(find.byKey(const Key('today_greeting_rise')), findsOneWidget);
-        final fadeWidget = tester.widget<Opacity>(
-          find.byKey(const Key('today_greeting_fade')),
-        );
-        expect(fadeWidget.alwaysIncludeSemantics, isTrue);
-        expect(find.text('Good morning, David'), findsOneWidget);
+          expect(
+            find.byKey(const Key('today_greeting_rise')),
+            findsOneWidget,
+            reason: colorTheme.label,
+          );
+          expect(
+            find.byKey(const Key('today_greeting_ink_mask')),
+            findsNothing,
+            reason: colorTheme.label,
+          );
+          final fadeWidget = tester.widget<Opacity>(
+            find.byKey(const Key('today_greeting_fade')),
+          );
+          expect(fadeWidget.alwaysIncludeSemantics, isTrue);
+          expect(find.text('Good morning, David'), findsOneWidget);
 
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
-        expect(find.byKey(const Key('today_greeting_fade')), findsNothing);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('today_greeting_rise')), findsNothing);
+          expect(find.byKey(const Key('today_greeting_fade')), findsNothing);
+        }
 
-        // 2. Reduce motion ON -> skips animation immediately on BOTH Soft and Simple & strong themes.
+        // 2. Reduce motion ON -> skips animation immediately on BOTH Soft floral and neutral/strong themes.
         for (final colorTheme in [
+          AppColorTheme.lilacLinen,
           AppColorTheme.blush,
           AppColorTheme.shepherdsNavy,
         ]) {
@@ -1293,87 +1208,61 @@ void main() {
   group('Themed top bar and bottom navigation bar', () {
     final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
 
-    test('AppBarTheme and NavigationBarTheme match palette and status bar rules across all themes in light and dark', () {
+    test('AppBarTheme and NavigationBarTheme match light warm-cream palette and status bar rules across all themes', () {
       for (final colorTheme in AppColorTheme.values) {
-        for (final brightness in Brightness.values) {
-          for (final textSize in AppTextSize.values) {
-            final theme = brightness == Brightness.dark
-                ? AppTheme.dark(colorTheme: colorTheme, textSize: textSize)
-                : AppTheme.light(colorTheme: colorTheme, textSize: textSize);
-            final palette = AppTheme.paletteFor(
-              colorTheme: colorTheme,
-              brightness: brightness,
-            );
-            final label =
-                '${colorTheme.label}/${brightness.name}/${textSize.label}';
+        for (final textSize in AppTextSize.values) {
+          final theme = AppTheme.light(
+            colorTheme: colorTheme,
+            textSize: textSize,
+          );
+          final palette = AppTheme.paletteFor(colorTheme: colorTheme);
+          final label = '${colorTheme.label}/${textSize.label}';
 
-            final appBar = theme.appBarTheme;
-            expect(appBar.backgroundColor, palette.surface, reason: label);
-            expect(appBar.elevation, 0, reason: label);
-            expect(appBar.scrolledUnderElevation, 0, reason: label);
-            expect(appBar.titleTextStyle?.fontFamily, 'serif', reason: label);
-            expect(
-              appBar.titleTextStyle?.fontSize,
-              inInclusiveRange(20.0, 24.0),
-              reason: label,
-            );
-            expect(
-              appBar.titleTextStyle?.color,
-              palette.primary,
-              reason: label,
-            );
+          final appBar = theme.appBarTheme;
+          expect(appBar.backgroundColor, palette.surface, reason: label);
+          expect(appBar.elevation, 0, reason: label);
+          expect(appBar.scrolledUnderElevation, 0, reason: label);
+          expect(appBar.titleTextStyle?.fontFamily, 'serif', reason: label);
+          expect(
+            appBar.titleTextStyle?.fontSize,
+            inInclusiveRange(20.0, 24.0),
+            reason: label,
+          );
+          expect(appBar.titleTextStyle?.color, palette.primary, reason: label);
 
-            final overlay = appBar.systemOverlayStyle;
-            expect(overlay, isNotNull, reason: label);
-            if (brightness == Brightness.dark) {
-              expect(
-                overlay!.statusBarIconBrightness,
-                Brightness.light,
-                reason: label,
-              );
-              expect(
-                overlay.statusBarBrightness,
-                Brightness.dark,
-                reason: label,
-              );
-            } else {
-              expect(
-                overlay!.statusBarIconBrightness,
-                Brightness.dark,
-                reason: label,
-              );
-              expect(
-                overlay.statusBarBrightness,
-                Brightness.light,
-                reason: label,
-              );
-            }
+          final overlay = appBar.systemOverlayStyle;
+          expect(overlay, isNotNull, reason: label);
+          expect(
+            overlay!.statusBarIconBrightness,
+            Brightness.dark,
+            reason: label,
+          );
+          expect(overlay.statusBarBrightness, Brightness.light, reason: label);
 
-            final nav = theme.navigationBarTheme;
-            expect(nav.backgroundColor, palette.surface, reason: label);
-            expect(nav.indicatorColor, palette.primaryContainer, reason: label);
-            expect(nav.elevation, 0, reason: label);
-            expect(
-              nav.labelTextStyle?.resolve({WidgetState.selected})?.color,
-              palette.onPrimaryContainer,
-              reason: '$label selected nav label',
-            );
-            expect(
-              nav.labelTextStyle?.resolve(<WidgetState>{})?.color,
-              palette.secondaryInk,
-              reason: '$label unselected nav label',
-            );
-            expect(
-              nav.iconTheme?.resolve({WidgetState.selected})?.color,
-              palette.onPrimaryContainer,
-              reason: '$label selected nav icon',
-            );
-            expect(
-              nav.iconTheme?.resolve(<WidgetState>{})?.color,
-              palette.secondaryInk,
-              reason: '$label unselected nav icon',
-            );
-          }
+          final nav = theme.navigationBarTheme;
+          expect(nav.backgroundColor, palette.surface, reason: label);
+          expect(nav.indicatorColor, palette.primaryContainer, reason: label);
+          expect(nav.elevation, 0, reason: label);
+          expect(
+            nav.labelTextStyle?.resolve({WidgetState.selected})?.color,
+            palette.onPrimaryContainer,
+            reason: '$label selected nav label',
+          );
+          expect(
+            nav.labelTextStyle?.resolve(<WidgetState>{})?.color,
+            palette.secondaryInk,
+            reason: '$label unselected nav label',
+          );
+          expect(
+            nav.iconTheme?.resolve({WidgetState.selected})?.color,
+            palette.onPrimaryContainer,
+            reason: '$label selected nav icon',
+          );
+          expect(
+            nav.iconTheme?.resolve(<WidgetState>{})?.color,
+            palette.secondaryInk,
+            reason: '$label unselected nav icon',
+          );
         }
       }
     });
@@ -1391,6 +1280,8 @@ void main() {
         SharedPreferences.setMockInitialValues({
           'welcome_purpose_seen': true,
           LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+          LocalSettingsController.colorThemeKey:
+              AppColorTheme.lilacLinen.storageKey,
         });
 
         final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
@@ -1552,9 +1443,8 @@ void main() {
           palette.subtleBorder,
         );
 
-        // Dark mode + Large text + 200% scale: zero overflow on all three tabs,
+        // Large text + 200% scale: zero overflow on all three tabs,
         // and header art still never overlaps the Today title.
-        await settings.setThemeMode(AppThemeMode.dark);
         await settings.setTextSize(AppTextSize.large);
         await tester.pumpAndSettle();
         tester.platformDispatcher.textScaleFactorTestValue = 2.0;
@@ -1570,7 +1460,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: '200% dark $tabLabel');
+          expect(tester.takeException(), isNull, reason: '200% $tabLabel');
         }
         // Scroll Today back to top before verifying large-scale art clearance.
         await tester.drag(
@@ -1585,6 +1475,172 @@ void main() {
           find.byKey(const Key('today_app_bar_title')),
         );
         expect(largeArtRect.overlaps(largeTitleRect), isFalse);
+      },
+    );
+  });
+
+  group('Theme-coloured Done states and system-dark override', () {
+    final testRepository = StudyRepository(bundle: _LocalFileAssetBundle());
+
+    testWidgets(
+      'Progress tiles, legend, Today Done/group count, and Finish check circle use theme primary/onPrimaryContainer (not green), and system dark mode stays light warm cream',
+      (WidgetTester tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+        SharedPreferences.setMockInitialValues({
+          'welcome_purpose_seen': true,
+          LocalSettingsController.firstLaunchWelcomeSeenKey: true,
+          LocalSettingsController.themeModeKey: 'dark',
+          LocalSettingsController.warmCreamKey: false,
+          LocalSettingsController.colorThemeKey:
+              AppColorTheme.tiberiasBlue.storageKey,
+        });
+
+        final studies = await testRepository.loadStudies();
+        final clock = FixedStudyClock(DateTime.utc(2026, 6, 3)); // Day 3
+        final repo = FakeMembershipRepository.day3Sample(
+          uid: 'uid-theme-done',
+          completedCount:
+              1, // Day 1 done, Day 2 missed, Day 3 today, Day 4 locked
+          clock: clock,
+        );
+        final progress = StudyProgressController(
+          repository: repo,
+          clock: clock,
+          connectivityMonitor: FakeConnectivityMonitor(initialOnline: true),
+          scheduleMidnightTimer: false,
+        );
+        final settings = LocalSettingsController(
+          reminderService: FakeReminderService(supported: false),
+        );
+        addTearDown(() {
+          repo.dispose();
+          progress.dispose();
+          settings.dispose();
+        });
+        await progress.loadForUser('uid-theme-done');
+        await settings.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 10,
+        );
+
+        final palette = AppTheme.paletteFor(
+          colorTheme: AppColorTheme.tiberiasBlue,
+        );
+
+        // 1. Progress: Done = solid primary fill + white text, Today = solid primary outline,
+        // Missed = dashed accent outline, Locked = muted grey, legend matches.
+        await tester.pumpWidget(
+          MaterialApp(
+            themeMode: ThemeMode.light,
+            theme: AppTheme.light(colorTheme: AppColorTheme.tiberiasBlue),
+            home: Scaffold(
+              body: ProgressScreen(
+                studies: studies,
+                progressController: progress,
+                settingsController: settings,
+                onOpenStudy: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final doneMaterial = tester.widget<Material>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('study_tile_1')),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(doneMaterial.color, palette.primary);
+        final doneText = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('study_tile_1')),
+            matching: find.text('1'),
+          ),
+        );
+        expect(doneText.style?.color, const Color(0xFFFFFFFF));
+
+        final todayMaterial = tester.widget<Material>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('study_tile_3')),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(
+          (todayMaterial.shape! as CircleBorder).side.color,
+          palette.primary,
+        );
+
+        // Missed day 2 has a CustomPaint dashed ring around it.
+        expect(
+          find.ancestor(
+            of: find.byKey(const Key('study_tile_2')),
+            matching: find.byType(CustomPaint),
+          ),
+          findsWidgets,
+        );
+        expect(find.byKey(const Key('legend_swatch_done')), findsOneWidget);
+        expect(find.byKey(const Key('legend_swatch_today')), findsOneWidget);
+        expect(find.byKey(const Key('legend_swatch_missed')), findsOneWidget);
+        expect(find.byKey(const Key('legend_swatch_locked')), findsOneWidget);
+
+        // 2. Today caught-up state: "Done for today" check & label + group count icon use theme primary.
+        await progress.markStudyDone(2);
+        await progress.markStudyDone(3);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            themeMode: ThemeMode.light,
+            theme: AppTheme.light(colorTheme: AppColorTheme.tiberiasBlue),
+            home: Scaffold(
+              body: TodayScreen(
+                studies: studies,
+                progressController: progress,
+                settingsController: settings,
+                onOpenStudy: (_) {},
+                onOpenProgress: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final checkIcon = tester.widget<Icon>(
+          find.byIcon(Icons.check_circle_outline),
+        );
+        expect(checkIcon.color, palette.primary);
+        final groupIcon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(const Key('today_group_count_card')),
+            matching: find.byIcon(Icons.groups_outlined),
+          ),
+        );
+        expect(groupIcon.color, palette.primary);
+
+        // 3. Finish screen check circle uses theme primaryContainer / onPrimaryContainer.
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            themeMode: ThemeMode.light,
+            theme: AppTheme.light(colorTheme: AppColorTheme.tiberiasBlue),
+            home: StudyFinishScreen(
+              study: studies[2],
+              completedCount: 3,
+              settingsController: settings,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final finishCheck = tester.widget<Icon>(
+          find.byIcon(Icons.check_rounded),
+        );
+        expect(finishCheck.color, palette.onPrimaryContainer);
       },
     );
   });

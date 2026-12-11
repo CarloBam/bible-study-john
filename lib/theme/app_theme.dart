@@ -32,8 +32,8 @@ class AppTextMetrics extends ThemeExtension<AppTextMetrics> {
   }
 }
 
-/// Semantic colour palette for each colour theme × light/dark × warm-cream
-/// combination. Pastels are reserved for surfaces, badges, and soft containers;
+/// Semantic colour palette for each light warm-cream colour theme.
+/// Pastels are reserved for surfaces, badges, and soft containers;
 /// body text and interactive labels always maintain WCAG AA+ contrast.
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -296,30 +296,22 @@ class AppTheme {
     if (ext != null) {
       return ext;
     }
-    final brightness = Theme.of(context).brightness;
-    return paletteFor(
-      colorTheme: AppColorTheme.defaultTheme,
-      brightness: brightness,
-    );
+    return paletteFor(colorTheme: AppColorTheme.defaultTheme);
   }
 
-  /// System status bar and navigation bar overlay styling keeping status bar
-  /// icons legible on every theme in both light and dark modes.
+  /// System status bar and navigation bar overlay styling keeping dark icons
+  /// legible on the light warm-cream surfaces across every theme.
   static SystemUiOverlayStyle systemOverlayStyleFor(AppPalette palette) {
     return SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: palette.isDark
-          ? Brightness.light
-          : Brightness.dark,
-      statusBarBrightness: palette.isDark ? Brightness.dark : Brightness.light,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
       systemNavigationBarColor: palette.surface,
-      systemNavigationBarIconBrightness: palette.isDark
-          ? Brightness.light
-          : Brightness.dark,
+      systemNavigationBarIconBrightness: Brightness.dark,
     );
   }
 
-  /// Dark-safe and light-safe accent colour for each movement of John's Gospel.
+  /// Light-safe accent colour for each movement of John's Gospel.
   /// The main central section follows the active theme's primary colour.
   static Color partAccentColor(BuildContext context, StudyPart part) {
     return partAccentForPalette(paletteOf(context), part);
@@ -327,14 +319,6 @@ class AppTheme {
 
   /// Palette-only overload for deterministic contrast tests.
   static Color partAccentForPalette(AppPalette palette, StudyPart part) {
-    if (palette.isDark) {
-      return switch (part) {
-        StudyPart.prologue => const Color(0xFFE9C87B),
-        StudyPart.signs => palette.primary,
-        StudyPart.glory => const Color(0xFFCBBDF2),
-        StudyPart.epilogue => const Color(0xFF8FD3D8),
-      };
-    }
     return switch (part) {
       StudyPart.prologue => const Color(0xFF8A5E10),
       StudyPart.signs => palette.primary,
@@ -364,51 +348,23 @@ class AppTheme {
     );
   }
 
-  /// Resolves the WCAG AA-verified [AppPalette] for any combination of
-  /// [colorTheme], [brightness], [warmCream], and [highContrast].
+  /// Resolves the WCAG AA-verified light warm-cream [AppPalette] for
+  /// [colorTheme]. The app always uses light mode with warm cream surfaces.
   static AppPalette paletteFor({
     required AppColorTheme colorTheme,
-    required Brightness brightness,
-    bool warmCream = false,
     bool highContrast = false,
   }) {
-    var palette = brightness == Brightness.dark
-        ? _darkBasePalette(colorTheme)
-        : _lightBasePalette(colorTheme);
-    if (warmCream) {
-      if (brightness == Brightness.dark) {
-        palette = palette.copyWith(
-          surface: const Color(0xFF191612),
-          surfaceContainerLowest: const Color(0xFF13110E),
-          surfaceContainerLow: const Color(0xFF201C17),
-          cardSurface: const Color(0xFF27221C),
-          surfaceContainerHigh: const Color(0xFF312B24),
-          surfaceContainerHighest: const Color(0xFF3C352C),
-          subtleBorder: const Color(0xFF484035),
-          outline: const Color(0xFFA39785),
-        );
-      } else {
-        palette = palette.copyWith(
-          surface: const Color(0xFFF7EFE1),
-          surfaceContainerLowest: const Color(0xFFFFFDF8),
-          surfaceContainerLow: const Color(0xFFFCF6EB),
-          cardSurface: const Color(0xFFFFFDF8),
-          surfaceContainerHigh: const Color(0xFFF0E5D3),
-          surfaceContainerHighest: const Color(0xFFE7D9C3),
-          subtleBorder: const Color(0xFFDDD1BC),
-          outline: const Color(0xFF6C604E),
-        );
-      }
-    }
-    if (highContrast && brightness == Brightness.dark) {
-      palette = palette.copyWith(
-        onSurface: const Color(0xFFFFFFFF),
-        secondaryInk: const Color(0xFFE4E6EC),
-        outline: const Color(0xFFC5CCD9),
-        subtleBorder: const Color(0xFF7B8599),
-      );
-    }
-    return palette;
+    final base = _lightBasePalette(colorTheme);
+    return base.copyWith(
+      surface: const Color(0xFFF7EFE1),
+      surfaceContainerLowest: const Color(0xFFFFFDF8),
+      surfaceContainerLow: const Color(0xFFFCF6EB),
+      cardSurface: const Color(0xFFFFFDF8),
+      surfaceContainerHigh: const Color(0xFFF0E5D3),
+      surfaceContainerHighest: const Color(0xFFE7D9C3),
+      subtleBorder: const Color(0xFFDDD1BC),
+      outline: highContrast ? const Color(0xFF4A4032) : const Color(0xFF6C604E),
+    );
   }
 
   static AppPalette _lightBasePalette(AppColorTheme colorTheme) {
@@ -868,506 +824,15 @@ class AppTheme {
     };
   }
 
-  /// Evening-toned dark palettes: soft deep charcoals and deep navies (no pure
-  /// black), clear tonal separation across surface containers, and lightened,
-  /// slightly desaturated pastel accents verified >= 4.5:1 (body >= 7:1).
-  static AppPalette _darkBasePalette(AppColorTheme colorTheme) {
-    const error = Color(0xFFF4ACA6);
-    const onError = Color(0xFF450E0B);
-    const errorContainer = Color(0xFF4B2120);
-    const onErrorContainer = Color(0xFFFFE0DD);
-    const inverseSurface = Color(0xFFEAE6DF);
-    const onInverseSurface = Color(0xFF1A1C22);
-
-    return switch (colorTheme) {
-      AppColorTheme.blush => const AppPalette(
-        colorTheme: AppColorTheme.blush,
-        brightness: Brightness.dark,
-        primary: Color(0xFFEEB2C4),
-        onPrimary: Color(0xFF3F1524),
-        primaryContainer: Color(0xFF442633),
-        onPrimaryContainer: Color(0xFFFCE6ED),
-        secondary: Color(0xFFEBD39A),
-        onSecondary: Color(0xFF33270B),
-        secondaryContainer: Color(0xFF3C3321),
-        onSecondaryContainer: Color(0xFFFAF0D2),
-        surface: Color(0xFF1B161A),
-        surfaceContainerLowest: Color(0xFF151114),
-        surfaceContainerLow: Color(0xFF211B20),
-        cardSurface: Color(0xFF292228),
-        surfaceContainerHigh: Color(0xFF332A31),
-        surfaceContainerHighest: Color(0xFF3E343C),
-        onSurface: Color(0xFFF5F0EC),
-        secondaryInk: Color(0xFFCFC3C7),
-        outline: Color(0xFFA7929B),
-        subtleBorder: Color(0xFF483942),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF83354E),
-        swatchPrimary: Color(0xFFEEB2C4),
-        swatchPastel: Color(0xFF442633),
-        artAccent: Color(0xFFDDBB7D),
-        artFillPrimary: Color(0xFF6B3C4E),
-        artFillSecondary: Color(0xFF5D4D2E),
-      ),
-      AppColorTheme.lilacLinen => const AppPalette(
-        colorTheme: AppColorTheme.lilacLinen,
-        brightness: Brightness.dark,
-        primary: Color(0xFFCFC0EB),
-        onPrimary: Color(0xFF291E42),
-        primaryContainer: Color(0xFF372D4D),
-        onPrimaryContainer: Color(0xFFF2ECFA),
-        secondary: Color(0xFFE2C99A),
-        onSecondary: Color(0xFF342710),
-        secondaryContainer: Color(0xFF3C3322),
-        onSecondaryContainer: Color(0xFFF7ECDA),
-        surface: Color(0xFF191722),
-        surfaceContainerLowest: Color(0xFF13111A),
-        surfaceContainerLow: Color(0xFF1F1D2B),
-        cardSurface: Color(0xFF262334),
-        surfaceContainerHigh: Color(0xFF2F2C40),
-        surfaceContainerHighest: Color(0xFF39354D),
-        onSurface: Color(0xFFF3F0F7),
-        secondaryInk: Color(0xFFC9C2D6),
-        outline: Color(0xFF9C93B0),
-        subtleBorder: Color(0xFF423C55),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF4E3F6B),
-        swatchPrimary: Color(0xFFCFC0EB),
-        swatchPastel: Color(0xFF372D4D),
-        artAccent: Color(0xFFD8B881),
-        artFillPrimary: Color(0xFF564873),
-        artFillSecondary: Color(0xFF644755),
-      ),
-      AppColorTheme.roseGarden => const AppPalette(
-        colorTheme: AppColorTheme.roseGarden,
-        brightness: Brightness.dark,
-        primary: Color(0xFFEEB4C8),
-        onPrimary: Color(0xFF421628),
-        primaryContainer: Color(0xFF472734),
-        onPrimaryContainer: Color(0xFFFCE8EF),
-        secondary: Color(0xFFE6CC96),
-        onSecondary: Color(0xFF33260E),
-        secondaryContainer: Color(0xFF3E3422),
-        onSecondaryContainer: Color(0xFFF8EED8),
-        surface: Color(0xFF1C161A),
-        surfaceContainerLowest: Color(0xFF161114),
-        surfaceContainerLow: Color(0xFF221B20),
-        cardSurface: Color(0xFF2A2228),
-        surfaceContainerHigh: Color(0xFF342A31),
-        surfaceContainerHighest: Color(0xFF3F343C),
-        onSurface: Color(0xFFF6F0F2),
-        secondaryInk: Color(0xFFD0C2C8),
-        outline: Color(0xFFA8929C),
-        subtleBorder: Color(0xFF4A3A43),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF6E3049),
-        swatchPrimary: Color(0xFFEEB4C8),
-        swatchPastel: Color(0xFF472734),
-        artAccent: Color(0xFFDDBB7D),
-        artFillPrimary: Color(0xFF6B3E50),
-        artFillSecondary: Color(0xFF5F4C30),
-      ),
-      AppColorTheme.morningDove => const AppPalette(
-        colorTheme: AppColorTheme.morningDove,
-        brightness: Brightness.dark,
-        primary: Color(0xFFAEC9E6),
-        onPrimary: Color(0xFF14283D),
-        primaryContainer: Color(0xFF24364A),
-        onPrimaryContainer: Color(0xFFE3EEF9),
-        secondary: Color(0xFFE0CCA0),
-        onSecondary: Color(0xFF332812),
-        secondaryContainer: Color(0xFF3A3325),
-        onSecondaryContainer: Color(0xFFF5ECDA),
-        surface: Color(0xFF151B23),
-        surfaceContainerLowest: Color(0xFF10151C),
-        surfaceContainerLow: Color(0xFF1B222C),
-        cardSurface: Color(0xFF222A36),
-        surfaceContainerHigh: Color(0xFF2B3544),
-        surfaceContainerHighest: Color(0xFF344052),
-        onSurface: Color(0xFFF0F3F7),
-        secondaryInk: Color(0xFFC2CCD8),
-        outline: Color(0xFF8E9DB0),
-        subtleBorder: Color(0xFF394657),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF34506E),
-        swatchPrimary: Color(0xFFAEC9E6),
-        swatchPastel: Color(0xFF24364A),
-        artAccent: Color(0xFFD6BC88),
-        artFillPrimary: Color(0xFF3B536D),
-        artFillSecondary: Color(0xFF614751),
-      ),
-      AppColorTheme.honeyCream => const AppPalette(
-        colorTheme: AppColorTheme.honeyCream,
-        brightness: Brightness.dark,
-        primary: Color(0xFFECCB8D),
-        onPrimary: Color(0xFF35230A),
-        primaryContainer: Color(0xFF41331C),
-        onPrimaryContainer: Color(0xFFFAF0D7),
-        secondary: Color(0xFFE6BCC4),
-        onSecondary: Color(0xFF3D1B22),
-        secondaryContainer: Color(0xFF422A2F),
-        onSecondaryContainer: Color(0xFFFBE8EC),
-        surface: Color(0xFF1B1813),
-        surfaceContainerLowest: Color(0xFF15120E),
-        surfaceContainerLow: Color(0xFF221E18),
-        cardSurface: Color(0xFF2A251E),
-        surfaceContainerHigh: Color(0xFF342E25),
-        surfaceContainerHighest: Color(0xFF3F382E),
-        onSurface: Color(0xFFF6F2EB),
-        secondaryInk: Color(0xFFCFC6B8),
-        outline: Color(0xFFA69986),
-        subtleBorder: Color(0xFF494134),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF80551C),
-        swatchPrimary: Color(0xFFECCB8D),
-        swatchPastel: Color(0xFF41331C),
-        artAccent: Color(0xFFDDBB7D),
-        artFillPrimary: Color(0xFF634F29),
-        artFillSecondary: Color(0xFF63444A),
-      ),
-      AppColorTheme.wisteria => const AppPalette(
-        colorTheme: AppColorTheme.wisteria,
-        brightness: Brightness.dark,
-        primary: Color(0xFFC2C6F2),
-        onPrimary: Color(0xFF1E214A),
-        primaryContainer: Color(0xFF2E3156),
-        onPrimaryContainer: Color(0xFFECEEFF),
-        secondary: Color(0xFFDFC99D),
-        onSecondary: Color(0xFF332812),
-        secondaryContainer: Color(0xFF3A3324),
-        onSecondaryContainer: Color(0xFFF5ECDA),
-        surface: Color(0xFF171824),
-        surfaceContainerLowest: Color(0xFF12131C),
-        surfaceContainerLow: Color(0xFF1D1F2D),
-        cardSurface: Color(0xFF242738),
-        surfaceContainerHigh: Color(0xFF2D3045),
-        surfaceContainerHighest: Color(0xFF373B53),
-        onSurface: Color(0xFFF1F2F8),
-        secondaryInk: Color(0xFFC4C6D8),
-        outline: Color(0xFF9396B2),
-        subtleBorder: Color(0xFF3E425D),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF40447A),
-        swatchPrimary: Color(0xFFC2C6F2),
-        swatchPastel: Color(0xFF2E3156),
-        artAccent: Color(0xFFD6BC88),
-        artFillPrimary: Color(0xFF474A77),
-        artFillSecondary: Color(0xFF634754),
-      ),
-      AppColorTheme.leatherParchment => const AppPalette(
-        colorTheme: AppColorTheme.leatherParchment,
-        brightness: Brightness.dark,
-        primary: Color(0xFFE4BA94),
-        onPrimary: Color(0xFF38200D),
-        primaryContainer: Color(0xFF422E1E),
-        onPrimaryContainer: Color(0xFFF8EBDD),
-        secondary: Color(0xFFDFC592),
-        onSecondary: Color(0xFF32250F),
-        secondaryContainer: Color(0xFF3A3122),
-        onSecondaryContainer: Color(0xFFF5EBDA),
-        surface: Color(0xFF1B1714),
-        surfaceContainerLowest: Color(0xFF15120F),
-        surfaceContainerLow: Color(0xFF221D19),
-        cardSurface: Color(0xFF2A241F),
-        surfaceContainerHigh: Color(0xFF342D27),
-        surfaceContainerHighest: Color(0xFF3F3730),
-        onSurface: Color(0xFFF5EFE8),
-        secondaryInk: Color(0xFFCEC4B8),
-        outline: Color(0xFFA39585),
-        subtleBorder: Color(0xFF483F36),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF7A4B2A),
-        swatchPrimary: Color(0xFFE4BA94),
-        swatchPastel: Color(0xFF422E1E),
-        artAccent: Color(0xFFD1AE72),
-        artFillPrimary: Color(0xFF56412E),
-        artFillSecondary: Color(0xFF422E1E),
-      ),
-      AppColorTheme.slateStone => const AppPalette(
-        colorTheme: AppColorTheme.slateStone,
-        brightness: Brightness.dark,
-        primary: Color(0xFFB8C6D4),
-        onPrimary: Color(0xFF18222C),
-        primaryContainer: Color(0xFF28333E),
-        onPrimaryContainer: Color(0xFFE6EDF3),
-        secondary: Color(0xFFE2C68C),
-        onSecondary: Color(0xFF33250C),
-        secondaryContainer: Color(0xFF3B3221),
-        onSecondaryContainer: Color(0xFFF6ECD7),
-        surface: Color(0xFF161A1F),
-        surfaceContainerLowest: Color(0xFF111418),
-        surfaceContainerLow: Color(0xFF1C2127),
-        cardSurface: Color(0xFF232931),
-        surfaceContainerHigh: Color(0xFF2C333D),
-        surfaceContainerHighest: Color(0xFF353E4A),
-        onSurface: Color(0xFFF0F2F4),
-        secondaryInk: Color(0xFFC3CAD2),
-        outline: Color(0xFF909AA6),
-        subtleBorder: Color(0xFF3B4450),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF3D4B5A),
-        swatchPrimary: Color(0xFFB8C6D4),
-        swatchPastel: Color(0xFF28333E),
-        artAccent: Color(0xFFD6B26B),
-        artFillPrimary: Color(0xFF3B4754),
-        artFillSecondary: Color(0xFF28333E),
-      ),
-      AppColorTheme.shepherdsNavy => const AppPalette(
-        colorTheme: AppColorTheme.shepherdsNavy,
-        brightness: Brightness.dark,
-        primary: Color(0xFFADC5E6),
-        onPrimary: Color(0xFF10223C),
-        primaryContainer: Color(0xFF21334E),
-        onPrimaryContainer: Color(0xFFE1ECFA),
-        secondary: Color(0xFFDFC595),
-        onSecondary: Color(0xFF332610),
-        secondaryContainer: Color(0xFF3A3122),
-        onSecondaryContainer: Color(0xFFF5ECDA),
-        surface: Color(0xFF151923),
-        surfaceContainerLowest: Color(0xFF10131B),
-        surfaceContainerLow: Color(0xFF1B202C),
-        cardSurface: Color(0xFF222837),
-        surfaceContainerHigh: Color(0xFF2B3244),
-        surfaceContainerHighest: Color(0xFF343D52),
-        onSurface: Color(0xFFF1F3F7),
-        secondaryInk: Color(0xFFC2C9D6),
-        outline: Color(0xFF8E98AD),
-        subtleBorder: Color(0xFF394358),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF1F3557),
-        swatchPrimary: Color(0xFFADC5E6),
-        swatchPastel: Color(0xFF21334E),
-        artAccent: Color(0xFFD4B67D),
-        artFillPrimary: Color(0xFF354968),
-        artFillSecondary: Color(0xFF21334E),
-      ),
-      AppColorTheme.cedarEmber => const AppPalette(
-        colorTheme: AppColorTheme.cedarEmber,
-        brightness: Brightness.dark,
-        primary: Color(0xFFE5B5A6),
-        onPrimary: Color(0xFF3C1A12),
-        primaryContainer: Color(0xFF452820),
-        onPrimaryContainer: Color(0xFFFAE9E3),
-        secondary: Color(0xFFE8C188),
-        onSecondary: Color(0xFF35210A),
-        secondaryContainer: Color(0xFF3F301D),
-        onSecondaryContainer: Color(0xFFF9ECD8),
-        surface: Color(0xFF1C1715),
-        surfaceContainerLowest: Color(0xFF161211),
-        surfaceContainerLow: Color(0xFF231D1B),
-        cardSurface: Color(0xFF2B2421),
-        surfaceContainerHigh: Color(0xFF352D29),
-        surfaceContainerHighest: Color(0xFF403733),
-        onSurface: Color(0xFFF5F0EC),
-        secondaryInk: Color(0xFFCFC5BE),
-        outline: Color(0xFFA6968D),
-        subtleBorder: Color(0xFF493E39),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF6E3B2E),
-        swatchPrimary: Color(0xFFE5B5A6),
-        swatchPastel: Color(0xFF452820),
-        artAccent: Color(0xFFE0A75A),
-        artFillPrimary: Color(0xFF5D3D31),
-        artFillSecondary: Color(0xFF452820),
-      ),
-      AppColorTheme.tiberiasBlue => const AppPalette(
-        colorTheme: AppColorTheme.tiberiasBlue,
-        brightness: Brightness.dark,
-        primary: Color(0xFFA5CEE6),
-        onPrimary: Color(0xFF0E2738),
-        primaryContainer: Color(0xFF1F3748),
-        onPrimaryContainer: Color(0xFFDFF0FA),
-        secondary: Color(0xFFE0C99F),
-        onSecondary: Color(0xFF332712),
-        secondaryContainer: Color(0xFF3A3224),
-        onSecondaryContainer: Color(0xFFF5ECDB),
-        surface: Color(0xFF141B21),
-        surfaceContainerLowest: Color(0xFF0F151A),
-        surfaceContainerLow: Color(0xFF1A222A),
-        cardSurface: Color(0xFF212B34),
-        surfaceContainerHigh: Color(0xFF2A3642),
-        surfaceContainerHighest: Color(0xFF334150),
-        onSurface: Color(0xFFEFF3F6),
-        secondaryInk: Color(0xFFC0CCD6),
-        outline: Color(0xFF8B9DAD),
-        subtleBorder: Color(0xFF374756),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF24506B),
-        swatchPrimary: Color(0xFFA5CEE6),
-        swatchPastel: Color(0xFF1F3748),
-        artAccent: Color(0xFFD7BC8E),
-        artFillPrimary: Color(0xFF325166),
-        artFillSecondary: Color(0xFF1F3748),
-      ),
-      AppColorTheme.desertRoad => const AppPalette(
-        colorTheme: AppColorTheme.desertRoad,
-        brightness: Brightness.dark,
-        primary: Color(0xFFC9CFD6),
-        onPrimary: Color(0xFF1B1F23),
-        primaryContainer: Color(0xFF31353A),
-        onPrimaryContainer: Color(0xFFECEFF2),
-        secondary: Color(0xFFE0C4A0),
-        onSecondary: Color(0xFF332412),
-        secondaryContainer: Color(0xFF3D3226),
-        onSecondaryContainer: Color(0xFFF6ECDF),
-        surface: Color(0xFF191816),
-        surfaceContainerLowest: Color(0xFF131211),
-        surfaceContainerLow: Color(0xFF201E1C),
-        cardSurface: Color(0xFF272522),
-        surfaceContainerHigh: Color(0xFF312E2A),
-        surfaceContainerHighest: Color(0xFF3B3833),
-        onSurface: Color(0xFFF3F1EE),
-        secondaryInk: Color(0xFFCBC6BF),
-        outline: Color(0xFF9E988E),
-        subtleBorder: Color(0xFF45413B),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF2F3338),
-        swatchPrimary: Color(0xFFC9CFD6),
-        swatchPastel: Color(0xFF31353A),
-        artAccent: Color(0xFFD5B083),
-        artFillPrimary: Color(0xFF564736),
-        artFillSecondary: Color(0xFF31353A),
-      ),
-      AppColorTheme.classic => const AppPalette(
-        colorTheme: AppColorTheme.classic,
-        brightness: Brightness.dark,
-        primary: Color(0xFF9AC8F0),
-        onPrimary: Color(0xFF0E2338),
-        primaryContainer: Color(0xFF233B54),
-        onPrimaryContainer: Color(0xFFDCEEFF),
-        secondary: Color(0xFF9AD2B7),
-        onSecondary: Color(0xFF102B1E),
-        secondaryContainer: Color(0xFF21392E),
-        onSecondaryContainer: Color(0xFFD4F0E2),
-        surface: Color(0xFF161922),
-        surfaceContainerLowest: Color(0xFF11141B),
-        surfaceContainerLow: Color(0xFF1B1F2A),
-        cardSurface: Color(0xFF212633),
-        surfaceContainerHigh: Color(0xFF292F3F),
-        surfaceContainerHighest: Color(0xFF32394C),
-        onSurface: Color(0xFFF2F1ED),
-        secondaryInk: Color(0xFFC4C8D4),
-        outline: Color(0xFF8E99AD),
-        subtleBorder: Color(0xFF384154),
-        error: error,
-        onError: onError,
-        errorContainer: errorContainer,
-        onErrorContainer: onErrorContainer,
-        inverseSurface: inverseSurface,
-        onInverseSurface: onInverseSurface,
-        inversePrimary: Color(0xFF143A5F),
-        swatchPrimary: Color(0xFF9AC8F0),
-        swatchPastel: Color(0xFF233B54),
-        artAccent: Color(0xFF9AC8F0),
-        artFillPrimary: Color(0xFF233B54),
-        artFillSecondary: Color(0xFF21392E),
-      ),
-    };
-  }
-
   static ThemeData light({
     AppTextSize textSize = AppTextSize.defaultSize,
     AppColorTheme colorTheme = AppColorTheme.defaultTheme,
-    bool warmCream = false,
-  }) {
-    return _buildTheme(
-      textSize: textSize,
-      palette: paletteFor(
-        colorTheme: colorTheme,
-        brightness: Brightness.light,
-        warmCream: warmCream,
-      ),
-    );
-  }
-
-  static ThemeData dark({
-    AppTextSize textSize = AppTextSize.defaultSize,
-    AppColorTheme colorTheme = AppColorTheme.defaultTheme,
-    bool warmCream = false,
     bool highContrast = false,
   }) {
     return _buildTheme(
       textSize: textSize,
-      palette: paletteFor(
-        colorTheme: colorTheme,
-        brightness: Brightness.dark,
-        warmCream: warmCream,
-        highContrast: highContrast,
-      ),
+      palette: paletteFor(colorTheme: colorTheme, highContrast: highContrast),
       highContrast: highContrast,
-    );
-  }
-
-  static ThemeData highContrastDark({
-    AppTextSize textSize = AppTextSize.defaultSize,
-    AppColorTheme colorTheme = AppColorTheme.defaultTheme,
-    bool warmCream = false,
-  }) {
-    return dark(
-      textSize: textSize,
-      colorTheme: colorTheme,
-      warmCream: warmCream,
-      highContrast: true,
     );
   }
 
@@ -1764,55 +1229,14 @@ class TileStatusStyle {
     AppPalette palette,
     StudyTileStatus status,
   ) {
-    if (palette.isDark) {
-      return switch (status) {
-        StudyTileStatus.done => const TileStatusStyle(
-          label: 'Done',
-          icon: Icons.check_circle,
-          background: Color(0xFF1D3729),
-          foreground: Color(0xFFC8F2D9),
-          border: Color(0xFF67B887),
-          filledForeground: Color(0xFF0D2015),
-          borderWidth: 1.5,
-        ),
-        StudyTileStatus.today => TileStatusStyle(
-          label: 'Today',
-          icon: Icons.today,
-          background: palette.primaryContainer,
-          foreground: palette.onPrimaryContainer,
-          border: palette.primary,
-          filledForeground: palette.onPrimary,
-          borderWidth: 2.5,
-        ),
-        StudyTileStatus.missed => const TileStatusStyle(
-          label: 'Missed',
-          icon: Icons.history,
-          background: Color(0xFF3E2D18),
-          foreground: Color(0xFFFDE0B6),
-          border: Color(0xFFE0A458),
-          filledForeground: Color(0xFF281A07),
-          borderWidth: 2.0,
-        ),
-        StudyTileStatus.locked => TileStatusStyle(
-          label: 'Locked',
-          icon: Icons.lock_outline,
-          background: palette.surfaceContainerHigh,
-          foreground: palette.secondaryInk,
-          border: palette.subtleBorder,
-          filledForeground: palette.onSurface,
-          borderWidth: 1.5,
-        ),
-      };
-    }
-
     return switch (status) {
-      StudyTileStatus.done => const TileStatusStyle(
+      StudyTileStatus.done => TileStatusStyle(
         label: 'Done',
         icon: Icons.check_circle,
-        background: Color(0xFFE6F4EA),
-        foreground: Color(0xFF144D29),
-        border: Color(0xFF1B6B3A),
-        filledForeground: Color(0xFFFFFFFF),
+        background: palette.primaryContainer,
+        foreground: palette.onPrimaryContainer,
+        border: palette.primary,
+        filledForeground: palette.onPrimary,
         borderWidth: 1.5,
       ),
       StudyTileStatus.today => TileStatusStyle(
@@ -1824,14 +1248,14 @@ class TileStatusStyle {
         filledForeground: palette.onPrimary,
         borderWidth: 2.5,
       ),
-      StudyTileStatus.missed => const TileStatusStyle(
+      StudyTileStatus.missed => TileStatusStyle(
         label: 'Missed',
         icon: Icons.history,
-        background: Color(0xFFFFF4DC),
-        foreground: Color(0xFF6B2D0B),
-        border: Color(0xFF9A4612),
-        filledForeground: Color(0xFFFFFFFF),
-        borderWidth: 2.0,
+        background: palette.secondaryContainer,
+        foreground: palette.onSecondaryContainer,
+        border: palette.secondary,
+        filledForeground: palette.onSecondary,
+        borderWidth: 2.5,
       ),
       StudyTileStatus.locked => const TileStatusStyle(
         label: 'Locked',

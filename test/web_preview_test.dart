@@ -137,19 +137,19 @@ void main() {
     );
 
     testWidgets(
-      'adapts backdrop tint and border to dark mode on wide viewports',
+      'adapts backdrop tint and border to alternate themes on wide viewports',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(1280, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        final darkTheme = AppTheme.dark(colorTheme: AppColorTheme.blush);
+        final altTheme = AppTheme.light(colorTheme: AppColorTheme.tiberiasBlue);
         await tester.pumpWidget(
           MaterialApp(
-            theme: darkTheme,
+            theme: altTheme,
             home: const WebPhoneFrame(
-              child: Scaffold(body: Center(child: Text('Dark laptop'))),
+              child: Scaffold(body: Center(child: Text('Themed laptop'))),
             ),
           ),
         );
@@ -158,7 +158,7 @@ void main() {
         final backdrop = tester.widget<ColoredBox>(
           find.byKey(const Key('web_phone_frame_backdrop')),
         );
-        expect(backdrop.color, darkTheme.colorScheme.surfaceContainerHigh);
+        expect(backdrop.color, altTheme.colorScheme.surfaceContainerHigh);
 
         final frameContainer = tester.widget<Container>(
           find.byKey(const Key('web_phone_frame_box')),
@@ -167,7 +167,7 @@ void main() {
             frameContainer.foregroundDecoration! as BoxDecoration;
         expect(
           foreground.border,
-          Border.all(color: darkTheme.colorScheme.outlineVariant, width: 1),
+          Border.all(color: altTheme.colorScheme.outlineVariant, width: 1),
         );
       },
     );
@@ -229,16 +229,16 @@ void main() {
 
   group('Web PWA manifest and index.html', () {
     test(
-      'manifest.json and index.html match Classic light theme and iOS PWA tags',
+      'manifest.json and index.html match butter cream #FBF1D3 colours and iOS PWA tags',
       () {
-        final manifest = jsonDecode(
-          File('web/manifest.json').readAsStringSync(),
-        ) as Map<String, dynamic>;
+        final manifest =
+            jsonDecode(File('web/manifest.json').readAsStringSync())
+                as Map<String, dynamic>;
         expect(manifest['name'], 'Bible Study: John');
         expect(manifest['short_name'], 'John Study');
         expect(manifest['display'], 'standalone');
-        expect(manifest['background_color'], '#FAF9F5');
-        expect(manifest['theme_color'], '#143A5F');
+        expect(manifest['background_color'], '#FBF1D3');
+        expect(manifest['theme_color'], '#FBF1D3');
         expect((manifest['icons'] as List).length, greaterThanOrEqualTo(4));
 
         final html = File('web/index.html').readAsStringSync();
@@ -253,7 +253,8 @@ void main() {
             '<meta name="apple-mobile-web-app-title" content="John Study">',
           ),
         );
-        expect(html, contains('<meta name="theme-color" content="#143A5F">'));
+        expect(html, contains('<meta name="theme-color" content="#FBF1D3">'));
+        expect(html, contains('background-color: #FBF1D3;'));
         expect(html, contains('apple-touch-icon'));
         expect(html, contains('viewport-fit=cover'));
         expect(html, isNot(contains('A new Flutter project')));

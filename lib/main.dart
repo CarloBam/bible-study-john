@@ -91,6 +91,8 @@ class BibleStudyApp extends StatefulWidget {
     this.timePickerBuilder,
     this.onRemoveNativeSplash,
     this.verseSharer = const SystemVerseSharer(),
+    this.appSharer,
+    this.mailtoLauncher,
   });
 
   final StudyRepository studyRepository;
@@ -112,6 +114,8 @@ class BibleStudyApp extends StatefulWidget {
   timePickerBuilder;
   final VoidCallback? onRemoveNativeSplash;
   final VerseSharer verseSharer;
+  final Future<void> Function(String text)? appSharer;
+  final Future<bool> Function(Uri uri)? mailtoLauncher;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -174,7 +178,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
               widget.consentRepository ?? FirestoreConsentRepository(),
           connectivityMonitor: _progressController.connectivityMonitor,
           onAccountCleared: _clearAccountState,
-          onAccountDeleted: _progressController.clearPendingCompletionsForUser,
+          onAccountDeleted: (uid) async {
+            await _progressController.clearPendingCompletionsForUser(uid);
+            await _settingsController.clearAllNotes();
+          },
         );
     _lastAuthStatus = _authConsentController.status;
     _authConsentController.addListener(_handleAuthStatusChanged);
@@ -397,6 +404,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                   onLaunchGreetingPlayed: () {
                     _launchGreetingPlayed = true;
                   },
+                  shareUrl: _remoteAppConfig?.effectiveShareUrl,
+                  appSharer: widget.appSharer,
+                  mailtoLauncher: widget.mailtoLauncher,
                 );
               }
 
@@ -520,21 +530,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           scaffoldMessengerKey: _scaffoldMessengerKey,
           title: 'Bible Study: John',
           debugShowCheckedModeBanner: false,
-          themeMode: _settingsController.themeMode.toFlutterThemeMode(),
+          themeMode: ThemeMode.light,
           theme: AppTheme.light(
             textSize: _settingsController.textSize,
             colorTheme: _settingsController.colorTheme,
-            warmCream: _settingsController.warmCreamBackground,
-          ),
-          darkTheme: AppTheme.dark(
-            textSize: _settingsController.textSize,
-            colorTheme: _settingsController.colorTheme,
-            warmCream: _settingsController.warmCreamBackground,
-          ),
-          highContrastDarkTheme: AppTheme.highContrastDark(
-            textSize: _settingsController.textSize,
-            colorTheme: _settingsController.colorTheme,
-            warmCream: _settingsController.warmCreamBackground,
           ),
           builder: (context, child) {
             final palette = AppTheme.paletteOf(context);
@@ -713,10 +712,10 @@ class WebPhoneFrame extends StatelessWidget {
 }
 
 /// Full-screen Flutter splash overlay matching the native launch screen
-/// (`#0C1C38` background with `assets/icon/splash_icon.png` centred at
-/// 288×288 lp). Once painted on the first frame, removes the native splash
-/// and fades out over 500 ms with an ease-out curve (or removes immediately
-/// when reduce-motion / disable-animations is enabled).
+/// (`#FBF1D3` butter cream background with `assets/icon/splash_icon.png`
+/// centred at 288x288 lp). Once painted on the first frame, removes the native
+/// splash and fades out over 500 ms with an ease-out curve (or removes
+/// immediately when reduce-motion / disable-animations is enabled).
 class SplashFadeOverlay extends StatefulWidget {
   const SplashFadeOverlay({
     super.key,
@@ -724,7 +723,7 @@ class SplashFadeOverlay extends StatefulWidget {
     this.onRemoveNativeSplash,
   });
 
-  static const Color backgroundColor = Color(0xFF0C1C38);
+  static const Color backgroundColor = Color(0xFFFBF1D3);
   static const String iconAssetPath = 'assets/icon/splash_icon.png';
   static const double iconSize = 288.0;
   static const Duration fadeDuration = Duration(milliseconds: 500);

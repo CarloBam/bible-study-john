@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
@@ -9,28 +12,38 @@ import '../widgets/soft_card.dart';
 /// Calm Progress tab: a summary card with all 25 studies as a 5 x 5 grid of
 /// numbered day buttons (Done, Today, Missed, Locked, each with a text
 /// legend and full screen reader labels), then Up next and Read again lists.
-class ProgressScreen extends StatelessWidget {
+class ProgressScreen extends StatefulWidget {
   const ProgressScreen({
     super.key,
     required this.studies,
     required this.progressController,
     required this.onOpenStudy,
     this.onOpenJourneyComplete,
+    this.settingsController,
   });
 
   final List<Study> studies;
   final StudyProgressController progressController;
   final ValueChanged<Study> onOpenStudy;
   final VoidCallback? onOpenJourneyComplete;
+  final LocalSettingsController? settingsController;
+
+  @override
+  State<ProgressScreen> createState() => _ProgressScreenState();
+}
+
+class _ProgressScreenState extends State<ProgressScreen> {
+  bool _showFavouritesOnly = false;
 
   void _handleTileTap(BuildContext context, Study study) {
+    final progressController = widget.progressController;
     final status = progressController.statusForStudy(study.study);
     final messenger = ScaffoldMessenger.of(context);
 
     if (progressController.allLessonsOpenForReading ||
         status == StudyTileStatus.done ||
         progressController.canMarkDone(study.study)) {
-      onOpenStudy(study);
+      widget.onOpenStudy(study);
       return;
     }
 
@@ -64,7 +77,8 @@ class ProgressScreen extends StatelessWidget {
             content: Text('Finish Day $nextNumber first to stay in order.'),
             action: SnackBarAction(
               label: 'Open Day $nextNumber',
-              onPressed: () => onOpenStudy(studies[nextNumber - 1]),
+              onPressed: () =>
+                  widget.onOpenStudy(widget.studies[nextNumber - 1]),
             ),
           ),
         );
@@ -73,19 +87,29 @@ class ProgressScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final progressController = widget.progressController;
+    final settingsController = widget.settingsController;
+    final listenable = settingsController != null
+        ? Listenable.merge([progressController, settingsController])
+        : progressController;
+
     return ListenableBuilder(
-      listenable: progressController,
+      listenable: listenable,
       builder: (context, _) {
         if (progressController.status == MembershipLoadStatus.loading ||
             progressController.status == MembershipLoadStatus.signedOut ||
-            studies.isEmpty) {
+            widget.studies.isEmpty) {
           return const ProgressLoadingSkeleton();
         }
         final doneStudies = [
-          for (final study in studies)
+          for (final study in widget.studies)
             if (progressController.statusForStudy(study.study) ==
                 StudyTileStatus.done)
               study,
+        ];
+        final favouriteStudies = [
+          for (final study in widget.studies)
+            if (settingsController?.isFavourite(study.study) ?? false) study,
         ];
 
         return SingleChildScrollView(
@@ -97,29 +121,199 @@ class ProgressScreen extends StatelessWidget {
                 _PreviewBanner(isReviewGroup: progressController.isReviewGroup),
                 const SizedBox(height: 14),
               ],
-              _GridCard(
-                studies: studies,
-                progressController: progressController,
-                onTap: (study) => _handleTileTap(context, study),
-              ),
-              if (progressController.completedCount >=
-                  progressController.totalStudies) ...[
+              if (settingsController != null) ...[
+                _ProgressFilterRow(
+                  showFavouritesOnly: _showFavouritesOnly,
+                  favouriteCount: favouriteStudies.length,
+                  onSelectAll: () {
+                    if (_showFavouritesOnly) {
+                      setState(() => _showFavouritesOnly = false);
+                    }
+                  },
+                  onSelectFavourites: () {
+                    if (!_showFavouritesOnly) {
+                      setState(() => _showFavouritesOnly = true);
+                    }
+                  },
+                ),
                 const SizedBox(height: 14),
-                _JourneyCompleteRowCard(onTap: onOpenJourneyComplete),
               ],
-              const SizedBox(height: 14),
-              _RhythmCard(progressController: progressController),
-              const SizedBox(height: 14),
-              _UpNextCard(
-                studies: studies,
-                progressController: progressController,
-                doneStudies: doneStudies,
-                onOpen: (study) => _handleTileTap(context, study),
-              ),
+              if (_showFavouritesOnly) ...[
+                _FavouritesListCard(
+                  studies: favouriteStudies,
+                  progressController: progressController,
+                  onTap: (study) => _handleTileTap(context, study),
+                ),
+              ] else ...[
+                _GridCard(
+                  studies: widget.studies,
+                  progressController: progressController,
+                  onTap: (study) => _handleTileTap(context, study),
+                ),
+                if (progressController.completedCount >=
+                    progressController.totalStudies) ...[
+                  const SizedBox(height: 14),
+                  _JourneyCompleteRowCard(onTap: widget.onOpenJourneyComplete),
+                ],
+                const SizedBox(height: 14),
+                _RhythmCard(progressController: progressController),
+                const SizedBox(height: 14),
+                _UpNextCard(
+                  studies: widget.studies,
+                  progressController: progressController,
+                  doneStudies: doneStudies,
+                  onOpen: (study) => _handleTileTap(context, study),
+                ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _ProgressFilterRow extends StatelessWidget {
+  const _ProgressFilterRow({
+    required this.showFavouritesOnly,
+    required this.favouriteCount,
+    required this.onSelectAll,
+    required this.onSelectFavourites,
+  });
+
+  final bool showFavouritesOnly;
+  final int favouriteCount;
+  final VoidCallback onSelectAll;
+  final VoidCallback onSelectFavourites;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.paletteOf(context);
+    return Wrap(
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        ChoiceChip(
+          key: const Key('progress_filter_all'),
+          label: const Text('All days'),
+          selected: !showFavouritesOnly,
+          onSelected: (_) => onSelectAll(),
+          showCheckmark: false,
+          selectedColor: palette.primaryContainer,
+          labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: !showFavouritesOnly
+                ? palette.onPrimaryContainer
+                : palette.secondaryInk,
+          ),
+        ),
+        ChoiceChip(
+          key: const Key('progress_filter_favourites'),
+          avatar: Icon(
+            showFavouritesOnly
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            size: 18,
+            color: showFavouritesOnly
+                ? palette.onPrimaryContainer
+                : palette.secondaryInk,
+          ),
+          label: Text(
+            favouriteCount > 0 ? 'Favourites ($favouriteCount)' : 'Favourites',
+          ),
+          selected: showFavouritesOnly,
+          onSelected: (_) => onSelectFavourites(),
+          showCheckmark: false,
+          selectedColor: palette.primaryContainer,
+          labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: showFavouritesOnly
+                ? palette.onPrimaryContainer
+                : palette.secondaryInk,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FavouritesListCard extends StatelessWidget {
+  const _FavouritesListCard({
+    required this.studies,
+    required this.progressController,
+    required this.onTap,
+  });
+
+  final List<Study> studies;
+  final StudyProgressController progressController;
+  final ValueChanged<Study> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+
+    if (studies.isEmpty) {
+      return SoftCard(
+        key: const Key('progress_favourites_empty'),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Favourites', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              'No favourite days yet. Tap the heart on any study to save it here.',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: palette.secondaryInk,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SoftCard(
+      key: const Key('progress_favourites_list'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
+            child: Text('Favourite days', style: theme.textTheme.titleLarge),
+          ),
+          for (var i = 0; i < studies.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 18,
+                endIndent: 18,
+                color: theme.colorScheme.outlineVariant,
+              ),
+            ListTile(
+              key: Key('progress_favourite_item_${studies[i].study}'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 4,
+              ),
+              leading: ExcludeSemantics(
+                child: Icon(Icons.favorite_rounded, color: palette.primary),
+              ),
+              title: Text(
+                'Day ${studies[i].study} · ${studies[i].title}',
+                style: theme.textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                studies[i].passage,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.secondaryInk,
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => onTap(studies[i]),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -241,16 +435,22 @@ class _DayButton extends StatelessWidget {
       StudyTileStatus.locked => 'Locked. Unlocks on day ${study.study}.',
     };
 
+    final isDashedMissed = status == StudyTileStatus.missed;
     final (Color fill, Color ink, BorderSide side) = switch (status) {
       StudyTileStatus.done => (
         style.border,
         style.filledForeground,
         BorderSide.none,
       ),
-      StudyTileStatus.today || StudyTileStatus.missed => (
+      StudyTileStatus.today => (
         style.background,
         style.foreground,
-        BorderSide(color: style.border, width: isNextStudy ? 3 : 2),
+        BorderSide(color: style.border, width: isNextStudy ? 3.0 : 2.5),
+      ),
+      StudyTileStatus.missed => (
+        style.background,
+        style.foreground,
+        BorderSide.none,
       ),
       StudyTileStatus.locked => (
         style.background,
@@ -259,33 +459,23 @@ class _DayButton extends StatelessWidget {
       ),
     };
 
-    return Semantics(
-      button: true,
-      label: 'Day ${study.study}, ${study.title}, $semanticsNote',
-      excludeSemantics: true,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Material(
-            color: fill,
-            shape: CircleBorder(side: side),
-            child: InkWell(
-              key: Key('study_tile_${study.study}'),
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Text(
-                      '${study.study}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+    final tileCircle = Material(
+      color: fill,
+      shape: CircleBorder(side: side),
+      child: InkWell(
+        key: Key('study_tile_${study.study}'),
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                '${study.study}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: ink,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -293,6 +483,69 @@ class _DayButton extends StatelessWidget {
         ),
       ),
     );
+
+    return Semantics(
+      button: true,
+      label: 'Day ${study.study}, ${study.title}, $semanticsNote',
+      excludeSemantics: true,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: isDashedMissed
+              ? CustomPaint(
+                  foregroundPainter: _DashedCirclePainter(
+                    color: style.border,
+                    strokeWidth: isNextStudy ? 2.6 : 2.2,
+                    dashCount: 10,
+                  ),
+                  child: tileCircle,
+                )
+              : tileCircle,
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedCirclePainter extends CustomPainter {
+  const _DashedCirclePainter({
+    required this.color,
+    required this.strokeWidth,
+    this.dashCount = 10,
+  });
+
+  final Color color;
+  final double strokeWidth;
+  final int dashCount;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+    if (radius <= 0) {
+      return;
+    }
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: radius,
+    );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final step = (2 * math.pi) / dashCount;
+    final sweep = step * 0.52;
+    for (var i = 0; i < dashCount; i++) {
+      canvas.drawArc(rect, -math.pi / 2 + i * step, sweep, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedCirclePainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.dashCount != dashCount;
   }
 }
 
@@ -305,25 +558,60 @@ class _Legend extends StatelessWidget {
     final palette = AppTheme.paletteOf(context);
     Widget item(StudyTileStatus status) {
       final style = TileStatusStyle.forStatus(context, status);
-      final filled = status == StudyTileStatus.done;
-      final outlined =
-          status == StudyTileStatus.today || status == StudyTileStatus.missed;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
+      final Widget swatch;
+      if (status == StudyTileStatus.done) {
+        swatch = Container(
+          key: const Key('legend_swatch_done'),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: style.border,
+          ),
+        );
+      } else if (status == StudyTileStatus.today) {
+        swatch = Container(
+          key: const Key('legend_swatch_today'),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: style.background,
+            border: Border.all(color: style.border, width: 2),
+          ),
+        );
+      } else if (status == StudyTileStatus.missed) {
+        swatch = CustomPaint(
+          key: const Key('legend_swatch_missed'),
+          foregroundPainter: _DashedCirclePainter(
+            color: style.border,
+            strokeWidth: 1.8,
+            dashCount: 6,
+          ),
+          child: Container(
             width: 12,
             height: 12,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: filled ? style.border : style.background,
-              border: outlined
-                  ? Border.all(color: style.border, width: 2)
-                  : (status == StudyTileStatus.locked
-                        ? Border.all(color: style.border, width: 1)
-                        : null),
+              color: style.background,
             ),
           ),
+        );
+      } else {
+        swatch = Container(
+          key: const Key('legend_swatch_locked'),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: style.background,
+          ),
+        );
+      }
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          swatch,
           const SizedBox(width: 6),
           Text(
             style.label,

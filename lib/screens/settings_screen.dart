@@ -1,10 +1,15 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/app_settings.dart';
 import '../models/auth_consent_controller.dart';
 import '../models/local_settings_controller.dart';
+import '../models/study.dart';
+import '../models/study_notes.dart';
 import '../models/study_progress.dart';
+import '../services/app_config_repository.dart';
 import '../services/feedback_repository.dart';
 import '../widgets/soft_card.dart';
 import '../theme/app_theme.dart';
@@ -24,6 +29,9 @@ class SettingsScreen extends StatefulWidget {
     this.legalLinkLauncher,
     this.timePickerBuilder,
     this.focusThemesSignal,
+    this.shareUrl,
+    this.appSharer,
+    this.studies = const [],
   });
 
   final StudyProgressController progressController;
@@ -40,6 +48,27 @@ class SettingsScreen extends StatefulWidget {
   /// Incremented when the user taps "See themes" on Today so Settings scrolls
   /// directly to the colour theme picker.
   final ValueListenable<int>? focusThemesSignal;
+
+  /// Optional share URL read from `config/app.shareUrl`; defaults to
+  /// [defaultAppShareUrl].
+  final String? shareUrl;
+
+  /// Optional share hook for tests; defaults to the platform share sheet.
+  final Future<void> Function(String text)? appSharer;
+
+  /// All 25 studies in order, used when exporting private notes via "Copy my notes".
+  final List<Study> studies;
+
+  static const String noNotesMessage = "You haven't written any notes yet.";
+  static const String notesBackupNotice =
+      'Your notes are saved on this phone. Uninstalling the app or clearing its storage removes them, so use Copy my notes to keep a copy.';
+
+  static String shareAppMessage(String? shareUrl) {
+    final link = (shareUrl != null && shareUrl.trim().isNotEmpty)
+        ? shareUrl.trim()
+        : defaultAppShareUrl;
+    return "I've been doing a 25-day Bible study on the Gospel of John. You can join here: $link";
+  }
 
   static const String sourceCredit =
       'Study questions provided for your church group, used with permission.';
@@ -268,6 +297,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _handleCopyMyNotes() async {
+    final exported = formatStudyNotesExport(
+      studies: widget.studies,
+      noteLookup: widget.settingsController.noteFor,
+    );
+    if (exported.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text(SettingsScreen.noNotesMessage)),
+        );
+      return;
+    }
+    try {
+      final sharer = widget.appSharer;
+      if (sharer != null) {
+        await sharer(exported);
+      } else {
+        await SharePlus.instance.share(ShareParams(text: exported));
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: exported));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Notes copied.')));
+    }
+  }
+
+  Future<void> _handleShareApp() async {
+    final message = SettingsScreen.shareAppMessage(widget.shareUrl);
+    try {
+      final sharer = widget.appSharer;
+      if (sharer != null) {
+        await sharer(message);
+      } else {
+        await SharePlus.instance.share(ShareParams(text: message));
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: message));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Share link copied.')));
+    }
+  }
+
   Future<void> _handleDeleteAccount() async {
     final palette = AppTheme.paletteOf(context);
     final confirmed = await showDialog<bool>(
@@ -431,38 +511,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onSelect: settings.setColorTheme,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _FieldLabel('Night mode'),
-                    const SizedBox(height: 8),
-                    _Segmented(
-                      semanticsPrefix: 'Night mode',
-                      options: [
-                        for (final mode in AppThemeMode.values)
-                          _SegmentOption(
-                            key: Key('theme_mode_${mode.storageKey}'),
-                            label: mode.label,
-                            selected: mode == settings.themeMode,
-                            onTap: () => settings.setThemeMode(mode),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    SwitchListTile(
-                      key: const Key('warm_cream_switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        'Warm cream background',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      subtitle: Text(
-                        'A soft paper tint behind your theme.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.secondaryInk,
-                        ),
-                      ),
-                      value: settings.warmCreamBackground,
-                      onChanged: settings.setWarmCreamBackground,
                     ),
                   ],
                 ),
@@ -733,6 +781,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         policyVersion: auth.currentPolicyVersion,
                         launcher: widget.legalLinkLauncher,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              const _SectionLabel('More'),
+              SoftCard(
+                key: const Key('more_section'),
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _RowTile(
+                      key: const Key('settings_copy_notes_button'),
+                      title: 'Copy my notes',
+                      subtitle: SettingsScreen.notesBackupNotice,
+                      trailingIcon: Icons.ios_share_rounded,
+                      onTap: _handleCopyMyNotes,
+                    ),
+                    const _RowDivider(),
+                    _RowTile(
+                      key: const Key('settings_share_app_button'),
+                      title: 'Share the app',
+                      trailingIcon: Icons.ios_share_rounded,
+                      onTap: _handleShareApp,
                     ),
                   ],
                 ),
@@ -1060,8 +1132,16 @@ class _ColourThemePicker extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        // Neutral default theme shown standalone at the top above the two groups.
+        _ThemeOptionTile(
+          option: AppColorTheme.defaultTheme,
+          selected: AppColorTheme.defaultTheme == selected,
+          isDefault: true,
+          onTap: () => onSelect(AppColorTheme.defaultTheme),
+        ),
         for (final group in AppThemeGroup.values) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Semantics(
             header: true,
             child: Text(
@@ -1078,8 +1158,7 @@ class _ColourThemePicker extends StatelessWidget {
             _ThemeOptionTile(
               option: option,
               selected: option == selected,
-              isDefault: option == AppColorTheme.defaultTheme,
-              brightness: palette.brightness,
+              isDefault: false,
               onTap: () => onSelect(option),
             ),
             const SizedBox(height: 6),
@@ -1095,24 +1174,19 @@ class _ThemeOptionTile extends StatelessWidget {
     required this.option,
     required this.selected,
     required this.isDefault,
-    required this.brightness,
     required this.onTap,
   });
 
   final AppColorTheme option;
   final bool selected;
   final bool isDefault;
-  final Brightness brightness;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = AppTheme.paletteOf(context);
-    final preview = AppTheme.paletteFor(
-      colorTheme: option,
-      brightness: brightness,
-    );
+    final preview = AppTheme.paletteFor(colorTheme: option);
     final semanticLabel = StringBuffer('Colour theme ${option.label}');
     if (isDefault) {
       semanticLabel.write(', Default');

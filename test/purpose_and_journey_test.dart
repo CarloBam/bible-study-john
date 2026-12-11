@@ -38,9 +38,11 @@ class _LocalFileAssetBundle extends CachingAssetBundle {
 }
 
 Future<void> _revealAllGuidedSteps(WidgetTester tester) async {
-  for (var step = 0; step < 6; step++) {
-    final continueBtn = find.byKey(const Key('study_continue_button'));
-    await tester.scrollUntilVisible(continueBtn, 300);
+  for (var step = 0; step < 7; step++) {
+    final soWhatBtn = find.byKey(const Key('so_what_continue_button'));
+    final continueBtn = soWhatBtn.evaluate().isNotEmpty
+        ? soWhatBtn
+        : find.byKey(const Key('study_continue_button'));
     await tester.ensureVisible(continueBtn);
     await tester.pump();
     await tester.tap(continueBtn);
@@ -634,8 +636,14 @@ void main() {
         final adapter = EsvPassageReaderAdapter(launcher: (_) async => true);
 
         for (final (label, theme) in [
-          ('light', AppTheme.light(textSize: AppTextSize.large)),
-          ('dark', AppTheme.dark(textSize: AppTextSize.large)),
+          ('blush', AppTheme.light(textSize: AppTextSize.large)),
+          (
+            'shepherds_navy',
+            AppTheme.light(
+              textSize: AppTextSize.large,
+              colorTheme: AppColorTheme.shepherdsNavy,
+            ),
+          ),
         ]) {
           await tester.pumpWidget(
             MaterialApp(

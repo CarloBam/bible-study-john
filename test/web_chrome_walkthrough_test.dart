@@ -174,8 +174,12 @@ void main() {
       await tester.tap(find.byKey(const Key('thread_note_close_button')));
       await tester.pumpAndSettle();
 
-      for (var step = 0; step < 6; step++) {
-        final continueBtn = find.byKey(const Key('study_continue_button'));
+      for (var step = 0; step < 7; step++) {
+        final soWhatBtn = find.byKey(const Key('so_what_continue_button'));
+        final continueBtn = soWhatBtn.evaluate().isNotEmpty
+            ? soWhatBtn
+            : find.byKey(const Key('study_continue_button'));
+        await tester.ensureVisible(continueBtn);
         await tester.tap(continueBtn);
         await tester.pumpAndSettle();
       }
@@ -244,21 +248,16 @@ void main() {
         expect(find.text('Reminders not arriving?'), findsNothing);
       }
 
-      // Verify default theme is Blush & Butter + Light, then switch to Tiberias Blue and Dark mode.
+      // Verify default theme is Blush & Butter, light warm-cream only (no night mode), then switch to Tiberias Blue.
       expect(settings.colorTheme, AppColorTheme.blush);
-      expect(settings.themeMode, AppThemeMode.light);
+      expect(find.text('Night mode'), findsNothing);
+      expect(find.byKey(const Key('theme_mode_dark')), findsNothing);
 
       final tiberiasSwatch = find.byKey(const Key('color_theme_tiberias_blue'));
       await tester.scrollUntilVisible(tiberiasSwatch, 250);
       await tester.tap(tiberiasSwatch);
       await tester.pumpAndSettle();
       expect(settings.colorTheme, AppColorTheme.tiberiasBlue);
-
-      final darkOption = find.byKey(const Key('theme_mode_dark'));
-      await tester.scrollUntilVisible(darkOption, 250);
-      await tester.tap(darkOption);
-      await tester.pumpAndSettle();
-      expect(settings.themeMode, AppThemeMode.dark);
 
       // Open Delete account confirmation dialog and Cancel (do NOT delete).
       final deleteBtn = find.byKey(const Key('settings_delete_account_button'));

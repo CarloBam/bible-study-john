@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/reminder_service.dart';
 import 'app_settings.dart';
+import 'study_notes.dart';
 
 /// Persists device-local settings (app-wide text size and daily reminder
 /// preferences) via [SharedPreferences] and coordinates Android local reminder
@@ -25,6 +26,9 @@ class LocalSettingsController extends ChangeNotifier {
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
   static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
   static const String themeTipSeenKey = 'theme_tip_seen';
+  static const String favouriteStudiesKey = 'favourite_studies';
+  static const String studyNoteKeyPrefix = 'study_note_';
+  static const String lastShareQuestionStyleKey = 'last_share_question_style';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -37,14 +41,15 @@ class LocalSettingsController extends ChangeNotifier {
   bool _initialized = false;
 
   AppTextSize _textSize = AppTextSize.defaultSize;
-  AppThemeMode _themeMode = AppThemeMode.defaultMode;
   AppColorTheme _colorTheme = AppColorTheme.defaultTheme;
-  bool _warmCreamBackground = true;
   bool _showGroupActivity = true;
   bool _includeInGroupCount = true;
   bool _firstLaunchWelcomeSeen = false;
   bool _finishReminderOfferSeen = false;
   bool _themeTipSeen = false;
+  Set<int> _favouriteStudies = <int>{};
+  Map<String, String> _notes = <String, String>{};
+  QuestionShareStyle? _lastShareQuestionStyle;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -56,11 +61,7 @@ class LocalSettingsController extends ChangeNotifier {
 
   AppTextSize get textSize => _textSize;
 
-  AppThemeMode get themeMode => _themeMode;
-
   AppColorTheme get colorTheme => _colorTheme;
-
-  bool get warmCreamBackground => _warmCreamBackground;
 
   bool get showGroupActivity => _showGroupActivity;
 
@@ -71,6 +72,28 @@ class LocalSettingsController extends ChangeNotifier {
   bool get finishReminderOfferSeen => _finishReminderOfferSeen;
 
   bool get themeTipSeen => _themeTipSeen;
+
+  /// Sorted list of favourited study day numbers stored locally on this device.
+  List<int> get favouriteStudies => _favouriteStudies.toList()..sort();
+
+  bool isFavourite(int studyNumber) => _favouriteStudies.contains(studyNumber);
+
+  /// True when the reader has saved at least one non-empty private note on this
+  /// phone.
+  bool get hasAnyNotes => _notes.isNotEmpty;
+
+  /// Returns the saved private note for [studyNumber] and [question], or an
+  /// empty string if none is saved.
+  String noteFor(int studyNumber, StudyQuestionKey question) {
+    return _notes[_noteStorageKey(studyNumber, question)] ?? '';
+  }
+
+  /// Last question-sharing template chosen on this device, if any.
+  QuestionShareStyle? get lastShareQuestionStyle => _lastShareQuestionStyle;
+
+  static String _noteStorageKey(int studyNumber, StudyQuestionKey question) {
+    return '$studyNoteKeyPrefix${studyNumber}_${question.storageKey}';
+  }
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -103,20 +126,42 @@ class LocalSettingsController extends ChangeNotifier {
     } else {
       _textSize = AppTextSize.fromStorageKey(savedTextSizeKey);
     }
-    _themeMode = AppThemeMode.fromStorageKey(prefs.getString(themeModeKey));
+    // Legacy dark-mode and background-colour preferences (themeModeKey,
+    // warmCreamKey) are intentionally ignored: the app always uses the light
+    // warm-cream palette.
     final savedColorThemeKey = prefs.getString(colorThemeKey);
     _colorTheme = AppColorTheme.fromStorageKey(savedColorThemeKey);
     if (savedColorThemeKey != null &&
         savedColorThemeKey != _colorTheme.storageKey) {
       await prefs.setString(colorThemeKey, _colorTheme.storageKey);
     }
-    _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
     _showGroupActivity = prefs.getBool(showGroupActivityKey) ?? true;
     _includeInGroupCount = prefs.getBool(includeInGroupCountKey) ?? true;
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
     _finishReminderOfferSeen =
         prefs.getBool(finishReminderOfferSeenKey) ?? false;
     _themeTipSeen = prefs.getBool(themeTipSeenKey) ?? false;
+    final savedFavs = prefs.getStringList(favouriteStudiesKey) ?? const [];
+    _favouriteStudies = {
+      for (final raw in savedFavs)
+        if (int.tryParse(raw) case final n? when n >= 1 && n <= 25) n,
+    };
+    final loadedNotes = <String, String>{};
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(studyNoteKeyPrefix)) {
+        continue;
+      }
+      final raw = prefs.getString(key);
+      if (raw != null && raw.trim().isNotEmpty) {
+        loadedNotes[key] = raw.length > maxStudyNoteLength
+            ? raw.substring(0, maxStudyNoteLength)
+            : raw;
+      }
+    }
+    _notes = loadedNotes;
+    _lastShareQuestionStyle = QuestionShareStyle.fromStorageKey(
+      prefs.getString(lastShareQuestionStyleKey),
+    );
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -159,16 +204,6 @@ class LocalSettingsController extends ChangeNotifier {
     await prefs.setInt(textSizeSchemaVersionKey, currentTextSizeSchemaVersion);
   }
 
-  Future<void> setThemeMode(AppThemeMode value) async {
-    if (_themeMode == value) {
-      return;
-    }
-    _themeMode = value;
-    notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setString(themeModeKey, value.storageKey);
-  }
-
   Future<void> setColorTheme(AppColorTheme value) async {
     if (_colorTheme == value) {
       return;
@@ -184,16 +219,6 @@ class LocalSettingsController extends ChangeNotifier {
     if (markTipSeen) {
       await prefs.setBool(themeTipSeenKey, true);
     }
-  }
-
-  Future<void> setWarmCreamBackground(bool value) async {
-    if (_warmCreamBackground == value) {
-      return;
-    }
-    _warmCreamBackground = value;
-    notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setBool(warmCreamKey, value);
   }
 
   Future<void> setShowGroupActivity(bool value) async {
@@ -244,6 +269,88 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(themeTipSeenKey, true);
+  }
+
+  /// Toggles whether [studyNumber] is saved as a favourite on this device.
+  /// Stored in [SharedPreferences] only and never synced to Firestore.
+  Future<void> toggleFavourite(int studyNumber) async {
+    if (studyNumber < 1 || studyNumber > 25) {
+      return;
+    }
+    final next = Set<int>.of(_favouriteStudies);
+    if (!next.remove(studyNumber)) {
+      next.add(studyNumber);
+    }
+    _favouriteStudies = next;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    final sorted = next.toList()..sort();
+    await prefs.setStringList(favouriteStudiesKey, [
+      for (final n in sorted) '$n',
+    ]);
+  }
+
+  /// Saves an optional private note on this device only (never in Firestore).
+  ///
+  /// Blank or empty text removes any stored entry so empty notes are never
+  /// persisted. Text longer than [maxStudyNoteLength] is truncated cleanly.
+  Future<void> saveNote(
+    int studyNumber,
+    StudyQuestionKey question,
+    String rawText,
+  ) async {
+    if (studyNumber < 1 || studyNumber > 25) {
+      return;
+    }
+    final key = _noteStorageKey(studyNumber, question);
+    final prefs = await _getPrefs();
+    if (rawText.trim().isEmpty) {
+      final removed = _notes.remove(key) != null;
+      await prefs.remove(key);
+      if (removed) {
+        notifyListeners();
+      }
+      return;
+    }
+    final bounded = rawText.length > maxStudyNoteLength
+        ? rawText.substring(0, maxStudyNoteLength)
+        : rawText;
+    if (_notes[key] == bounded) {
+      return;
+    }
+    _notes = Map<String, String>.of(_notes)..[key] = bounded;
+    notifyListeners();
+    await prefs.setString(key, bounded);
+  }
+
+  /// Removes every private study note stored on this phone. Called only when
+  /// the person deletes their account in the app (never when changing group or
+  /// signing out).
+  Future<void> clearAllNotes() async {
+    final hadNotes = _notes.isNotEmpty;
+    _notes = <String, String>{};
+    if (hadNotes) {
+      notifyListeners();
+    }
+    final prefs = await _getPrefs();
+    final keysToRemove = prefs
+        .getKeys()
+        .where((key) => key.startsWith(studyNoteKeyPrefix))
+        .toList();
+    for (final key in keysToRemove) {
+      await prefs.remove(key);
+    }
+  }
+
+  /// Remembers the reader's last chosen question-sharing template on device.
+  Future<void> setLastShareQuestionStyle(QuestionShareStyle style) async {
+    if (_lastShareQuestionStyle == style) {
+      return;
+    }
+    _lastShareQuestionStyle = style;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setString(lastShareQuestionStyleKey, style.storageKey);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(

@@ -76,8 +76,18 @@ class _TodayHeaderArtPainter extends CustomPainter {
     switch (kind) {
       case TodayHeaderArtKind.none:
         return;
-      case TodayHeaderArtKind.floralSprig:
-        _paintFloralSprig(canvas, size);
+      case TodayHeaderArtKind.wheatSprig:
+        _paintWheatSprig(canvas, size);
+      case TodayHeaderArtKind.lavenderSprigs:
+        _paintLavenderSprigs(canvas, size);
+      case TodayHeaderArtKind.rosebuds:
+        _paintRosebuds(canvas, size);
+      case TodayHeaderArtKind.forgetMeNots:
+        _paintForgetMeNots(canvas, size);
+      case TodayHeaderArtKind.daisies:
+        _paintDaisies(canvas, size);
+      case TodayHeaderArtKind.wisteriaCluster:
+        _paintWisteriaCluster(canvas, size);
       case TodayHeaderArtKind.mountainCross:
         _paintMountainCross(canvas, size);
       case TodayHeaderArtKind.shepherdStar:
@@ -91,75 +101,612 @@ class _TodayHeaderArtPainter extends CustomPainter {
     }
   }
 
-  /// Fine gold line-drawn sprig with two small five-petal flowers in the
-  /// theme's petal colours.
-  void _paintFloralSprig(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final stemPaint = Paint()
+  Paint _goldStemPaint({double width = 1.35}) {
+    return Paint()
       ..color = accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
+      ..strokeWidth = width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
+  }
 
-    // Gentle arching main sprig stem.
-    final stem = Path()
-      ..moveTo(w * 0.14, h * 0.86)
-      ..cubicTo(w * 0.34, h * 0.72, w * 0.56, h * 0.44, w * 0.82, h * 0.18);
-    canvas.drawPath(stem, stemPaint);
+  /// Blush & Butter: fine gold line-drawn sprig of wheat (two ears of wheat
+  /// with paired grains and slender awns) with small butter-coloured accents.
+  void _paintWheatSprig(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final lift = (1.0 - entranceProgress) * 6.0;
+    final stemPaint = _goldStemPaint(width: 1.3);
+    final awnPaint = _goldStemPaint(width: 0.9);
 
-    // Secondary delicate side twig.
-    final twig = Path()
-      ..moveTo(w * 0.44, h * 0.56)
-      ..quadraticBezierTo(w * 0.32, h * 0.40, w * 0.24, h * 0.26);
-    canvas.drawPath(twig, stemPaint);
+    canvas.save();
+    canvas.translate(0, lift);
 
-    // Three delicate leaves along the sprig.
+    // Tall primary arching wheat stalk.
+    final stalk1 = Path()
+      ..moveTo(w * 0.18, h * 0.92)
+      ..quadraticBezierTo(w * 0.42, h * 0.56, w * 0.72, h * 0.16);
+    canvas.drawPath(stalk1, stemPaint);
+
+    // Second shorter arching wheat stalk.
+    final stalk2 = Path()
+      ..moveTo(w * 0.24, h * 0.92)
+      ..quadraticBezierTo(w * 0.54, h * 0.74, w * 0.86, h * 0.42);
+    canvas.drawPath(stalk2, stemPaint);
+
+    // Single slender grass blade near the base.
+    final blade = Path()
+      ..moveTo(w * 0.28, h * 0.82)
+      ..quadraticBezierTo(w * 0.14, h * 0.64, w * 0.12, h * 0.44);
+    canvas.drawPath(blade, stemPaint);
+
+    // Primary ear of wheat (four pairs of grains + crown grain + fine awns).
+    final ear1Points = <Offset>[
+      Offset(w * 0.46, h * 0.50),
+      Offset(w * 0.54, h * 0.39),
+      Offset(w * 0.62, h * 0.29),
+      Offset(w * 0.69, h * 0.20),
+    ];
+    for (var i = 0; i < ear1Points.length; i++) {
+      final p = ear1Points[i];
+      final grainLen = w * (0.12 - i * 0.01);
+      final grainW = h * 0.045;
+      _drawGrain(canvas, p, -1.25, grainLen, grainW, fillSecondary, stemPaint);
+      _drawGrain(canvas, p, -0.35, grainLen, grainW, fillSecondary, stemPaint);
+    }
+    _drawGrain(
+      canvas,
+      Offset(w * 0.71, h * 0.18),
+      -0.80,
+      w * 0.10,
+      h * 0.04,
+      fillSecondary,
+      stemPaint,
+    );
+    // Slender golden awns extending past the ear tip.
+    canvas.drawLine(
+      Offset(w * 0.73, h * 0.16),
+      Offset(w * 0.82, h * 0.05),
+      awnPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.68, h * 0.19),
+      Offset(w * 0.72, h * 0.06),
+      awnPaint,
+    );
+
+    // Second ear of wheat (three pairs of grains + tip + awns).
+    final ear2Points = <Offset>[
+      Offset(w * 0.62, h * 0.65),
+      Offset(w * 0.71, h * 0.57),
+      Offset(w * 0.79, h * 0.49),
+    ];
+    for (var i = 0; i < ear2Points.length; i++) {
+      final p = ear2Points[i];
+      final grainLen = w * (0.105 - i * 0.008);
+      final grainW = h * 0.04;
+      _drawGrain(canvas, p, -1.05, grainLen, grainW, fillSecondary, stemPaint);
+      _drawGrain(canvas, p, -0.10, grainLen, grainW, fillSecondary, stemPaint);
+    }
+    _drawGrain(
+      canvas,
+      Offset(w * 0.83, h * 0.45),
+      -0.55,
+      w * 0.09,
+      h * 0.036,
+      fillSecondary,
+      stemPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.85, h * 0.43),
+      Offset(w * 0.94, h * 0.34),
+      awnPaint,
+    );
+
+    // Subtle butter-coloured accent dots near the wheat tips.
+    final butterDot = Paint()
+      ..color = fillSecondary
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(w * 0.44, h * 0.24), 2.3, butterDot);
+    canvas.drawCircle(Offset(w * 0.90, h * 0.24), 1.9, butterDot);
+    canvas.restore();
+  }
+
+  void _drawGrain(
+    Canvas canvas,
+    Offset base,
+    double angle,
+    double length,
+    double halfWidth,
+    Color fill,
+    Paint outline,
+  ) {
+    canvas.save();
+    canvas.translate(base.dx, base.dy);
+    canvas.rotate(angle);
+    final grain = Path()
+      ..moveTo(0, 0)
+      ..quadraticBezierTo(length * 0.45, -halfWidth, length, 0)
+      ..quadraticBezierTo(length * 0.45, halfWidth, 0, 0);
+    canvas.drawPath(
+      grain,
+      Paint()
+        ..color = fill.withValues(alpha: 0.88)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(grain, outline);
+    canvas.restore();
+  }
+
+  /// Lilac & Linen: two fine gold lavender sprigs with tiered lilac buds.
+  void _paintLavenderSprigs(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stemPaint = _goldStemPaint();
+    final budStroke = _goldStemPaint(width: 1.0);
+
+    // Two slender arching stems.
+    final stem1 = Path()
+      ..moveTo(w * 0.20, h * 0.90)
+      ..quadraticBezierTo(w * 0.36, h * 0.54, w * 0.58, h * 0.14);
+    canvas.drawPath(stem1, stemPaint);
+
+    final stem2 = Path()
+      ..moveTo(w * 0.28, h * 0.90)
+      ..quadraticBezierTo(w * 0.56, h * 0.66, w * 0.84, h * 0.28);
+    canvas.drawPath(stem2, stemPaint);
+
+    void drawSpike(List<Offset> centers, double tilt, Color primaryBud) {
+      for (var i = 0; i < centers.length; i++) {
+        final c = centers[i];
+        final budW = w * (0.068 - i * 0.005);
+        final budH = h * (0.05 - i * 0.003);
+        final color = i.isEven ? primaryBud : fillSecondary;
+        _drawOvalBud(
+          canvas,
+          c.translate(-budW * 0.65, 0),
+          tilt - 0.35,
+          budW,
+          budH,
+          color,
+          budStroke,
+        );
+        _drawOvalBud(
+          canvas,
+          c.translate(budW * 0.65, 0),
+          tilt + 0.35,
+          budW,
+          budH,
+          color,
+          budStroke,
+        );
+      }
+      final tip = centers.last;
+      _drawOvalBud(
+        canvas,
+        tip.translate(0, -h * 0.04),
+        tilt,
+        w * 0.055,
+        h * 0.045,
+        primaryBud,
+        budStroke,
+      );
+    }
+
+    drawSpike(
+      [
+        Offset(w * 0.41, h * 0.46),
+        Offset(w * 0.46, h * 0.36),
+        Offset(w * 0.51, h * 0.26),
+        Offset(w * 0.56, h * 0.17),
+      ],
+      0.42,
+      fillPrimary,
+    );
+    drawSpike(
+      [
+        Offset(w * 0.64, h * 0.52),
+        Offset(w * 0.71, h * 0.43),
+        Offset(w * 0.78, h * 0.34),
+      ],
+      0.68,
+      fillPrimary,
+    );
+  }
+
+  void _drawOvalBud(
+    Canvas canvas,
+    Offset center,
+    double angle,
+    double rx,
+    double ry,
+    Color fill,
+    Paint outline,
+  ) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    final rect = Rect.fromCenter(
+      center: Offset.zero,
+      width: rx * 2,
+      height: ry * 2,
+    );
+    canvas.drawOval(
+      rect,
+      Paint()
+        ..color = fill
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawOval(rect, outline);
+    canvas.restore();
+  }
+
+  /// Rose Garden: fine gold stems with delicate leaves and two small rosebuds.
+  void _paintRosebuds(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stemPaint = _goldStemPaint();
+
+    // Main stem & side stem.
+    final stem1 = Path()
+      ..moveTo(w * 0.16, h * 0.90)
+      ..cubicTo(w * 0.36, h * 0.72, w * 0.54, h * 0.46, w * 0.74, h * 0.24);
+    canvas.drawPath(stem1, stemPaint);
+
+    final stem2 = Path()
+      ..moveTo(w * 0.44, h * 0.62)
+      ..quadraticBezierTo(w * 0.30, h * 0.48, w * 0.28, h * 0.30);
+    canvas.drawPath(stem2, stemPaint);
+
     _drawLeaf(
       canvas,
-      Offset(w * 0.28, h * 0.74),
-      -0.85,
+      Offset(w * 0.32, h * 0.74),
+      -0.95,
       w * 0.14,
-      h * 0.08,
+      h * 0.075,
       fillSecondary,
       stemPaint,
     );
     _drawLeaf(
       canvas,
       Offset(w * 0.56, h * 0.48),
-      0.35,
-      w * 0.15,
-      h * 0.08,
-      fillPrimary,
-      stemPaint,
-    );
-    _drawLeaf(
-      canvas,
-      Offset(w * 0.70, h * 0.29),
-      -1.15,
-      w * 0.12,
-      h * 0.07,
+      0.30,
+      w * 0.14,
+      h * 0.075,
       fillSecondary,
       stemPaint,
     );
 
-    // Two small five-petal flowers in the two petal colours.
+    _drawRosebud(
+      canvas,
+      base: Offset(w * 0.74, h * 0.24),
+      angle: 0.45,
+      scale: math.min(w, h) * 0.26,
+      outerFill: fillPrimary,
+      innerFill: fillSecondary,
+      outline: accent,
+    );
+    _drawRosebud(
+      canvas,
+      base: Offset(w * 0.28, h * 0.30),
+      angle: -0.30,
+      scale: math.min(w, h) * 0.21,
+      outerFill: fillSecondary,
+      innerFill: fillPrimary,
+      outline: accent,
+    );
+  }
+
+  void _drawRosebud(
+    Canvas canvas, {
+    required Offset base,
+    required double angle,
+    required double scale,
+    required Color outerFill,
+    required Color innerFill,
+    required Color outline,
+  }) {
+    final stroke = Paint()
+      ..color = outline
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.save();
+    canvas.translate(base.dx, base.dy);
+    canvas.rotate(angle);
+
+    // Outer cupped rosebud body.
+    final outer = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(
+        -scale * 0.72,
+        -scale * 0.18,
+        -scale * 0.58,
+        -scale * 0.95,
+        0,
+        -scale * 1.05,
+      )
+      ..cubicTo(scale * 0.58, -scale * 0.95, scale * 0.72, -scale * 0.18, 0, 0)
+      ..close();
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..color = outerFill
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(outer, stroke);
+
+    // Inner overlapping petal fold.
+    final inner = Path()
+      ..moveTo(-scale * 0.26, -scale * 0.28)
+      ..quadraticBezierTo(0, -scale * 0.85, scale * 0.28, -scale * 0.38)
+      ..quadraticBezierTo(0, -scale * 0.52, -scale * 0.26, -scale * 0.28);
+    canvas.drawPath(
+      inner,
+      Paint()
+        ..color = innerFill
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(inner, stroke);
+
+    // Fine gold calyx sepals cupping the base.
+    canvas.drawLine(Offset(0, 0), Offset(-scale * 0.36, -scale * 0.30), stroke);
+    canvas.drawLine(Offset(0, 0), Offset(scale * 0.36, -scale * 0.30), stroke);
+    canvas.restore();
+  }
+
+  /// Morning Dove: fine gold stems with a cluster of forget-me-nots.
+  void _paintForgetMeNots(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stemPaint = _goldStemPaint();
+
+    // Branching delicate stems.
+    final mainStem = Path()
+      ..moveTo(w * 0.16, h * 0.88)
+      ..quadraticBezierTo(w * 0.38, h * 0.62, w * 0.64, h * 0.34);
+    canvas.drawPath(mainStem, stemPaint);
+
+    final twigLeft = Path()
+      ..moveTo(w * 0.40, h * 0.60)
+      ..quadraticBezierTo(w * 0.34, h * 0.44, w * 0.36, h * 0.28);
+    canvas.drawPath(twigLeft, stemPaint);
+
+    final twigRight = Path()
+      ..moveTo(w * 0.52, h * 0.48)
+      ..quadraticBezierTo(w * 0.68, h * 0.48, w * 0.80, h * 0.42);
+    canvas.drawPath(twigRight, stemPaint);
+
+    _drawLeaf(
+      canvas,
+      Offset(w * 0.28, h * 0.74),
+      -0.9,
+      w * 0.13,
+      h * 0.07,
+      fillPrimary,
+      stemPaint,
+    );
+
+    final unit = math.min(w, h);
+    // Cluster of four petite forget-me-not blossoms.
     _drawFivePetalFlower(
       canvas,
-      center: Offset(w * 0.78, h * 0.24),
-      petalRadius: math.min(w, h) * 0.13,
+      center: Offset(w * 0.64, h * 0.28),
+      petalRadius: unit * 0.115,
       petalFill: fillPrimary,
       outline: accent,
     );
     _drawFivePetalFlower(
       canvas,
-      center: Offset(w * 0.28, h * 0.32),
-      petalRadius: math.min(w, h) * 0.105,
+      center: Offset(w * 0.38, h * 0.26),
+      petalRadius: unit * 0.095,
+      petalFill: fillPrimary,
+      outline: accent,
+    );
+    _drawFivePetalFlower(
+      canvas,
+      center: Offset(w * 0.80, h * 0.42),
+      petalRadius: unit * 0.09,
       petalFill: fillSecondary,
       outline: accent,
     );
+    _drawFivePetalFlower(
+      canvas,
+      center: Offset(w * 0.56, h * 0.50),
+      petalRadius: unit * 0.085,
+      petalFill: fillPrimary,
+      outline: accent,
+    );
+  }
+
+  /// Honey & Cream: fine gold stems with two cheerful daisies.
+  void _paintDaisies(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stemPaint = _goldStemPaint();
+
+    final stem1 = Path()
+      ..moveTo(w * 0.18, h * 0.90)
+      ..quadraticBezierTo(w * 0.46, h * 0.66, w * 0.72, h * 0.26);
+    canvas.drawPath(stem1, stemPaint);
+
+    final stem2 = Path()
+      ..moveTo(w * 0.38, h * 0.72)
+      ..quadraticBezierTo(w * 0.28, h * 0.54, w * 0.28, h * 0.36);
+    canvas.drawPath(stem2, stemPaint);
+
+    _drawLeaf(
+      canvas,
+      Offset(w * 0.32, h * 0.78),
+      0.22,
+      w * 0.15,
+      h * 0.075,
+      fillPrimary,
+      stemPaint,
+    );
+
+    final unit = math.min(w, h);
+    _drawDaisy(
+      canvas,
+      center: Offset(w * 0.72, h * 0.28),
+      radius: unit * 0.22,
+      petalFill: fillSecondary,
+      centerFill: fillPrimary,
+      outline: accent,
+    );
+    _drawDaisy(
+      canvas,
+      center: Offset(w * 0.30, h * 0.38),
+      radius: unit * 0.165,
+      petalFill: fillSecondary,
+      centerFill: fillPrimary,
+      outline: accent,
+    );
+  }
+
+  void _drawDaisy(
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required Color petalFill,
+    required Color centerFill,
+    required Color outline,
+  }) {
+    final fillPaint = Paint()
+      ..color = petalFill
+      ..style = PaintingStyle.fill;
+    final strokePaint = Paint()
+      ..color = outline
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    const petalCount = 10;
+    for (var i = 0; i < petalCount; i++) {
+      final angle = (i * 2 * math.pi) / petalCount;
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(angle);
+      final petalRect = Rect.fromCenter(
+        center: Offset(radius * 0.62, 0),
+        width: radius * 0.74,
+        height: radius * 0.28,
+      );
+      canvas.drawOval(petalRect, fillPaint);
+      canvas.drawOval(petalRect, strokePaint);
+      canvas.restore();
+    }
+
+    canvas.drawCircle(
+      center,
+      radius * 0.30,
+      Paint()
+        ..color = centerFill
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawCircle(center, radius * 0.30, strokePaint);
+  }
+
+  /// Wisteria: arching fine gold branch with a hanging cascading cluster of
+  /// wisteria blossoms.
+  void _paintWisteriaCluster(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stemPaint = _goldStemPaint();
+    final petalStroke = _goldStemPaint(width: 1.0);
+
+    // Arching branch across the upper edge.
+    final branch = Path()
+      ..moveTo(w * 0.10, h * 0.20)
+      ..quadraticBezierTo(w * 0.48, h * 0.08, w * 0.90, h * 0.22);
+    canvas.drawPath(branch, stemPaint);
+
+    _drawLeaf(
+      canvas,
+      Offset(w * 0.24, h * 0.16),
+      -0.45,
+      w * 0.13,
+      h * 0.065,
+      fillSecondary,
+      stemPaint,
+    );
+    _drawLeaf(
+      canvas,
+      Offset(w * 0.72, h * 0.17),
+      0.35,
+      w * 0.13,
+      h * 0.065,
+      fillSecondary,
+      stemPaint,
+    );
+
+    // Drooping central raceme stem.
+    final raceme1 = Path()
+      ..moveTo(w * 0.52, h * 0.14)
+      ..quadraticBezierTo(w * 0.50, h * 0.48, w * 0.54, h * 0.86);
+    canvas.drawPath(raceme1, stemPaint);
+
+    // Shorter secondary drooping stem beside it.
+    final raceme2 = Path()
+      ..moveTo(w * 0.74, h * 0.18)
+      ..quadraticBezierTo(w * 0.76, h * 0.40, w * 0.74, h * 0.62);
+    canvas.drawPath(raceme2, stemPaint);
+
+    // Tapering tiers of hanging petals on the main cluster.
+    final tiers1 =
+        <({double y, int count, double spread, double rx, double ry})>[
+          (y: 0.24, count: 3, spread: 0.10, rx: 0.062, ry: 0.056),
+          (y: 0.36, count: 3, spread: 0.09, rx: 0.058, ry: 0.052),
+          (y: 0.49, count: 2, spread: 0.07, rx: 0.054, ry: 0.050),
+          (y: 0.62, count: 2, spread: 0.055, rx: 0.048, ry: 0.045),
+          (y: 0.74, count: 1, spread: 0.0, rx: 0.045, ry: 0.045),
+          (y: 0.84, count: 1, spread: 0.0, rx: 0.036, ry: 0.038),
+        ];
+    for (var t = 0; t < tiers1.length; t++) {
+      final tier = tiers1[t];
+      for (var j = 0; j < tier.count; j++) {
+        final offsetIndex = j - (tier.count - 1) / 2;
+        final cx = w * (0.52 + offsetIndex * tier.spread);
+        final cy = h * tier.y;
+        final color = (t + j).isEven ? fillPrimary : fillSecondary;
+        _drawOvalBud(
+          canvas,
+          Offset(cx, cy),
+          offsetIndex * 0.25,
+          w * tier.rx,
+          h * tier.ry,
+          color,
+          petalStroke,
+        );
+      }
+    }
+
+    // Smaller hanging cluster on the right.
+    final tiers2 =
+        <({double y, int count, double spread, double rx, double ry})>[
+          (y: 0.29, count: 2, spread: 0.07, rx: 0.05, ry: 0.046),
+          (y: 0.42, count: 2, spread: 0.055, rx: 0.045, ry: 0.042),
+          (y: 0.54, count: 1, spread: 0.0, rx: 0.04, ry: 0.04),
+        ];
+    for (var t = 0; t < tiers2.length; t++) {
+      final tier = tiers2[t];
+      for (var j = 0; j < tier.count; j++) {
+        final offsetIndex = j - (tier.count - 1) / 2;
+        final cx = w * (0.75 + offsetIndex * tier.spread);
+        final cy = h * tier.y;
+        final color = (t + j).isOdd ? fillPrimary : fillSecondary;
+        _drawOvalBud(
+          canvas,
+          Offset(cx, cy),
+          offsetIndex * 0.2,
+          w * tier.rx,
+          h * tier.ry,
+          color,
+          petalStroke,
+        );
+      }
+    }
   }
 
   void _drawLeaf(

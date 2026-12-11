@@ -31,8 +31,10 @@ class _LocalFileAssetBundle extends CachingAssetBundle {
 }
 
 Future<void> _tapContinue(WidgetTester tester) async {
-  final continueBtn = find.byKey(const Key('study_continue_button'));
-  await tester.scrollUntilVisible(continueBtn, 300);
+  final soWhatBtn = find.byKey(const Key('so_what_continue_button'));
+  final continueBtn = soWhatBtn.evaluate().isNotEmpty
+      ? soWhatBtn
+      : find.byKey(const Key('study_continue_button'));
   await tester.ensureVisible(continueBtn);
   await tester.pump();
   await tester.tap(continueBtn);
@@ -235,10 +237,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(scrollController.offset, greaterThan(offsetBeforeResume));
 
-      await _tapContinue(tester); // -> So what? (both questions)
+      await _tapContinue(tester); // -> So what? (first question only at first)
       expect(find.text('So what?'), findsOneWidget);
       expect(find.text(study2.soWhat[0]), findsOneWidget);
+      expect(find.text(study2.soWhat[1]), findsNothing);
+      expect(find.byKey(const Key('so_what_continue_button')), findsOneWidget);
+      expect(find.byKey(const Key('mark_as_done_button')), findsNothing);
+
+      await _tapContinue(tester); // -> reveals second So what? question
       expect(find.text(study2.soWhat[1]), findsOneWidget);
+      expect(find.byKey(const Key('so_what_continue_button')), findsNothing);
       expect(find.byKey(const Key('mark_as_done_button')), findsNothing);
 
       await _tapContinue(tester); // -> Mark as done
@@ -412,7 +420,7 @@ void main() {
       await tester.tap(find.byKey(const Key('open_study_error_test')));
       await tester.pumpAndSettle();
 
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 7; i++) {
         await _tapContinue(tester);
       }
 
@@ -521,7 +529,13 @@ void main() {
       expect(find.text('So what?'), findsOneWidget);
       expect(scrollController.offset, greaterThan(0));
 
-      // Final Continue switches pinned button to Mark as done inside the same bottom bar.
+      // Reveal second So what? question via in-card Continue, then final
+      // bottom Continue switches pinned button to Mark as done.
+      final soWhatContinue = find.byKey(const Key('so_what_continue_button'));
+      await tester.ensureVisible(soWhatContinue);
+      await tester.tap(soWhatContinue);
+      await tester.pumpAndSettle();
+
       await tester.tap(continueFinder);
       await tester.pumpAndSettle();
       expect(continueFinder, findsNothing);

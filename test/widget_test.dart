@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bible_study/main.dart';
+import 'package:bible_study/models/app_settings.dart';
 import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
@@ -162,12 +163,14 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.byType(EditableText), findsNothing);
 
-      // Walk through the 6 guided-pace Continue steps so all sections and
-      // Mark as done are revealed in order.
+      // Walk through the guided-pace Continue steps (including the in-card
+      // So what? Continue) so all sections and Mark as done are revealed.
       Future<void> revealAllGuidedSteps() async {
-        for (var step = 0; step < 6; step++) {
-          final continueBtn = find.byKey(const Key('study_continue_button'));
-          await tester.scrollUntilVisible(continueBtn, 300);
+        for (var step = 0; step < 7; step++) {
+          final soWhatBtn = find.byKey(const Key('so_what_continue_button'));
+          final continueBtn = soWhatBtn.evaluate().isNotEmpty
+              ? soWhatBtn
+              : find.byKey(const Key('study_continue_button'));
           await tester.ensureVisible(continueBtn);
           await tester.pump();
           await tester.tap(continueBtn);
@@ -472,7 +475,7 @@ void main() {
   testWidgets(
     'SplashFadeOverlay removes native splash after first frame, fades out over 500ms, and removes immediately when reduce motion is on',
     (WidgetTester tester) async {
-      // 1. Animations enabled: overlay renders #0C1C38 + 288x288 icon, removes
+      // 1. Animations enabled: overlay renders #FBF1D3 + 288x288 icon, removes
       // native splash on first frame, and fades out over 500 ms ease-out.
       var nativeSplashRemovedCalls = 0;
       await tester.pumpWidget(
@@ -488,7 +491,7 @@ void main() {
       final overlayBox = tester.widget<ColoredBox>(
         find.byKey(const Key('splash_fade_overlay')),
       );
-      expect(overlayBox.color, const Color(0xFF0C1C38));
+      expect(overlayBox.color, const Color(0xFFFBF1D3));
       final icon = tester.widget<Image>(
         find.byKey(const Key('splash_fade_icon')),
       );
@@ -641,7 +644,7 @@ void main() {
             disableAnimations: true,
           ),
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
             home: Scaffold(
               body: TodayScreen(
                 studies: studies,
@@ -685,7 +688,7 @@ void main() {
             disableAnimations: true,
           ),
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: AppTheme.light(colorTheme: AppColorTheme.shepherdsNavy),
             home: Scaffold(
               body: ProgressScreen(
                 studies: studies,
