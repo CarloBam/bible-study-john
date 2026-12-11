@@ -270,13 +270,22 @@ void main() {
         expect(previewBtn, findsOneWidget);
         expect(find.text('See the ending'), findsOneWidget);
 
-        // Tap "See the ending" -> opens full StudyFinishScreen with preview note, verse card, Up next, and working Share.
+        // Tap "See the ending" -> opens full StudyFinishScreen with preview note, verse card, Up next, and working Share (no progress bar/line).
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('study_bottom_action_bar')),
+            matching: previewBtn,
+          ),
+          findsOneWidget,
+        );
         await tester.tap(previewBtn);
         await tester.pumpAndSettle();
 
         expect(find.text('Day 10 done'), findsOneWidget);
         expect(find.byKey(const Key('finish_preview_note')), findsOneWidget);
         expect(find.text(StudyFinishScreen.previewMessage), findsOneWidget);
+        expect(find.byKey(const Key('finish_progress_bar')), findsNothing);
+        expect(find.byKey(const Key('finish_progress_text')), findsNothing);
         expect(find.byKey(const Key('carry_verse_card')), findsOneWidget);
         expect(find.byKey(const Key('finish_up_next')), findsOneWidget);
 
@@ -369,6 +378,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('finish_title')), findsOneWidget);
+        expect(find.byKey(const Key('finish_progress_bar')), findsOneWidget);
+        expect(find.text('1 of 25 done. 24 to go.'), findsOneWidget);
         expect(find.byKey(const Key('finish_preview_note')), findsNothing);
         expect(find.text(StudyFinishScreen.previewMessage), findsNothing);
         expect(repo.completeStudyCalls.length, 1);

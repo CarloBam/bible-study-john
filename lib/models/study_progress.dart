@@ -430,12 +430,14 @@ class StudyProgressController extends ChangeNotifier {
 
   bool _isBusy = false;
   bool _isLeavingGroup = false;
+  bool _pendingJoinWelcome = false;
   String? _errorMessage;
   String? _joinErrorMessage;
 
   MembershipLoadStatus get status => _status;
   bool get isBusy => _isBusy;
   bool get isSyncing => _isSyncing;
+  bool get hasPendingJoinWelcome => _pendingJoinWelcome;
   String? get errorMessage => _errorMessage;
   String? get joinErrorMessage => _joinErrorMessage;
   MemberProgressRecord? get member => _member;
@@ -638,12 +640,23 @@ class StudyProgressController extends ChangeNotifier {
     return e.code == 'unavailable' || e.code == 'deadline-exceeded';
   }
 
+  /// Marks the one-time post-join welcome screen as shown so it will not
+  /// reappear for this membership.
+  void consumeJoinWelcome() {
+    if (!_pendingJoinWelcome) {
+      return;
+    }
+    _pendingJoinWelcome = false;
+    notifyListeners();
+  }
+
   /// Loads the signed-in user's `members/{uid}` and `groups/{gid}` documents,
   /// restores any locally queued completions for [uid], and begins listening
   /// for progress and connectivity updates.
   Future<void> loadForUser(String uid) async {
     await _cancelSubscriptionAndTimer();
     _activeUid = uid;
+    _pendingJoinWelcome = false;
     _member = null;
     _group = null;
     _schedule = null;
@@ -722,6 +735,12 @@ class StudyProgressController extends ChangeNotifier {
       }
 
       await _loadGroupAndStartListening(uid, member);
+      if (_status == MembershipLoadStatus.ready &&
+          !isBeforeStart &&
+          !isClosed &&
+          completedCount == 0) {
+        _pendingJoinWelcome = true;
+      }
       return _status == MembershipLoadStatus.ready;
     } catch (_) {
       if (_activeUid == uid) {
@@ -789,6 +808,7 @@ class StudyProgressController extends ChangeNotifier {
       _dailyGroupCount = const DailyGroupCountState.loading();
       _joinErrorMessage = null;
       _errorMessage = null;
+      _pendingJoinWelcome = false;
       _status = MembershipLoadStatus.needsGroup;
       return true;
     } catch (_) {
@@ -1061,6 +1081,7 @@ class StudyProgressController extends ChangeNotifier {
     _dailyGroupCount = const DailyGroupCountState.loading();
     _isBusy = false;
     _isSyncing = false;
+    _pendingJoinWelcome = false;
     _errorMessage = null;
     _joinErrorMessage = null;
     _status = MembershipLoadStatus.signedOut;

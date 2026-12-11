@@ -57,15 +57,107 @@ void main() {
   ) async {
     final studies = _studies();
     await tester.pumpWidget(
-      _app(StudyFinishScreen(study: studies[4], nextStudy: studies[5])),
+      _app(
+        StudyFinishScreen(
+          study: studies[4],
+          nextStudy: studies[5],
+          completedCount: 5,
+        ),
+      ),
     );
     expect(find.text('Day 5 done'), findsOneWidget);
+    expect(find.byKey(const Key('finish_progress_bar')), findsOneWidget);
+    expect(find.text('5 of 25 done. 20 to go.'), findsOneWidget);
     expect(find.text('Thank you for making time today.'), findsOneWidget);
     expect(find.byKey(const Key('carry_verse_card')), findsOneWidget);
     expect(find.text('God Loved the World'), findsOneWidget);
     expect(find.byKey(const Key('finish_share_button')), findsOneWidget);
     expect(find.byKey(const Key('finish_done_button')), findsOneWidget);
   });
+
+  testWidgets(
+    'finish screen progress bar and line format normal, 5-or-fewer, 1-left, and hide in preview mode',
+    (tester) async {
+      final studies = _studies();
+
+      // Normal: 7 of 25 done. 18 to go.
+      await tester.pumpWidget(
+        _app(
+          StudyFinishScreen(
+            key: UniqueKey(),
+            study: studies[6],
+            nextStudy: studies[7],
+            completedCount: 7,
+          ),
+        ),
+      );
+      final titleY = tester
+          .getBottomLeft(find.byKey(const Key('finish_title')))
+          .dy;
+      final barFinder = find.byKey(const Key('finish_progress_bar'));
+      final textFinder = find.byKey(const Key('finish_progress_text'));
+      expect(barFinder, findsOneWidget);
+      expect(
+        tester.widget<LinearProgressIndicator>(barFinder).value,
+        closeTo(7 / 25, 0.001),
+      );
+      expect(tester.getTopLeft(barFinder).dy, greaterThanOrEqualTo(titleY));
+      expect(tester.widget<Text>(textFinder).data, '7 of 25 done. 18 to go.');
+
+      // 6 remaining is still normal format.
+      expect(
+        StudyFinishScreen.progressLine(completedCount: 19),
+        '19 of 25 done. 6 to go.',
+      );
+
+      // 5 or fewer left: "Only X days to go."
+      expect(
+        StudyFinishScreen.progressLine(completedCount: 20),
+        'Only 5 days to go.',
+      );
+      await tester.pumpWidget(
+        _app(
+          StudyFinishScreen(
+            key: UniqueKey(),
+            study: studies[21],
+            nextStudy: studies[22],
+            completedCount: 22,
+          ),
+        ),
+      );
+      expect(find.text('Only 3 days to go.'), findsOneWidget);
+
+      // 1 left: "Just one day left."
+      await tester.pumpWidget(
+        _app(
+          StudyFinishScreen(
+            key: UniqueKey(),
+            study: studies[23],
+            nextStudy: studies[24],
+            completedCount: 24,
+          ),
+        ),
+      );
+      expect(find.text('Just one day left.'), findsOneWidget);
+
+      // Review preview mode: no progress bar or line, only the preview note.
+      await tester.pumpWidget(
+        _app(
+          StudyFinishScreen(
+            key: UniqueKey(),
+            study: studies[9],
+            nextStudy: studies[10],
+            completedCount: 7,
+            isPreview: true,
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('finish_progress_bar')), findsNothing);
+      expect(find.byKey(const Key('finish_progress_text')), findsNothing);
+      expect(find.byKey(const Key('finish_preview_note')), findsOneWidget);
+      expect(find.text(StudyFinishScreen.previewMessage), findsOneWidget);
+    },
+  );
 
   testWidgets('offline finish says it is saved on this phone', (tester) async {
     final studies = _studies();

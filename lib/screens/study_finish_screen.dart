@@ -16,6 +16,8 @@ class StudyFinishScreen extends StatelessWidget {
     this.nextStudy,
     this.savedOffline = false,
     this.isPreview = false,
+    this.completedCount,
+    this.totalStudies = 25,
     this.sharer = const SystemVerseSharer(),
   });
 
@@ -24,10 +26,35 @@ class StudyFinishScreen extends StatelessWidget {
 
   static const String previewMessage = "Preview. This day isn't marked done.";
 
+  /// Plain-language progress line using the member's real completed count.
+  ///
+  /// - Normally: `"7 of 25 done. 18 to go."`
+  /// - 5 or fewer left: `"Only 3 days to go."`
+  /// - 1 left: `"Just one day left."`
+  static String progressLine({
+    required int completedCount,
+    int totalStudies = 25,
+  }) {
+    final clampedDone = completedCount.clamp(0, totalStudies);
+    final remaining = totalStudies - clampedDone;
+    if (remaining == 1) {
+      return 'Just one day left.';
+    }
+    if (remaining >= 2 && remaining <= 5) {
+      return 'Only $remaining days to go.';
+    }
+    if (remaining == 0) {
+      return '$totalStudies of $totalStudies done.';
+    }
+    return '$clampedDone of $totalStudies done. $remaining to go.';
+  }
+
   final Study study;
   final Study? nextStudy;
   final bool savedOffline;
   final bool isPreview;
+  final int? completedCount;
+  final int totalStudies;
   final VerseSharer sharer;
 
   @override
@@ -36,6 +63,14 @@ class StudyFinishScreen extends StatelessWidget {
     final palette = AppTheme.paletteOf(context);
     final done = TileStatusStyle.forStatus(context, StudyTileStatus.done);
     final hasVerse = study.verseText != null && study.verseRef != null;
+    final showProgress =
+        !isPreview &&
+        completedCount != null &&
+        completedCount! > 0 &&
+        totalStudies > 0;
+    final progressValue = showProgress
+        ? (completedCount! / totalStudies).clamp(0.0, 1.0)
+        : 0.0;
 
     return Scaffold(
       body: SafeArea(
@@ -72,6 +107,37 @@ class StudyFinishScreen extends StatelessWidget {
                   style: theme.textTheme.headlineMedium,
                 ),
               ),
+              if (showProgress) ...[
+                const SizedBox(height: 14),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        key: const Key('finish_progress_bar'),
+                        value: progressValue,
+                        minHeight: 6,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                        color: palette.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  progressLine(
+                    completedCount: completedCount!,
+                    totalStudies: totalStudies,
+                  ),
+                  key: const Key('finish_progress_text'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: palette.secondaryInk,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(
                 savedOffline

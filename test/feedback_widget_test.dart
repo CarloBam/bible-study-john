@@ -280,12 +280,18 @@ void main() {
       expect(find.text('Report a problem'), findsOneWidget);
       expect(tester.getSize(reportBtn).height, greaterThanOrEqualTo(48));
 
-      // Verify it sits below Mark as done.
-      final markDoneY = tester
-          .getTopLeft(find.byKey(const Key('mark_as_done_button')))
-          .dy;
+      // Verify it sits at the end of the scrollable content (below "So what?"),
+      // not inside the pinned bottom action bar.
+      final soWhatY = tester.getTopLeft(find.text('So what?')).dy;
       final reportY = tester.getTopLeft(reportBtn).dy;
-      expect(reportY, greaterThan(markDoneY));
+      expect(reportY, greaterThan(soWhatY));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('study_bottom_action_bar')),
+          matching: reportBtn,
+        ),
+        findsNothing,
+      );
 
       await tester.tap(reportBtn);
       await tester.pumpAndSettle();

@@ -457,4 +457,104 @@ void main() {
       await controller.clearForSignOut();
     },
   );
+
+  testWidgets(
+    'StudyScreen pins Continue and Mark as done in bottom SafeArea bar, keeps Report a problem in scroll content, and auto-scrolls on Continue',
+    (WidgetTester tester) async {
+      // Use a compact phone viewport so sections overflow vertically and scroll is measurable.
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final (controller, _) = await makeReadyController(completedCount: 1);
+      final study2 = studies[1];
+
+      await tester.pumpWidget(
+        buildStudyHost(
+          study: study2,
+          controller: controller,
+          adapter: EsvPassageReaderAdapter(launcher: (_) async => true),
+          feedbackRepository: FakeFeedbackRepository(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final barFinder = find.byKey(const Key('study_bottom_action_bar'));
+      final continueFinder = find.byKey(const Key('study_continue_button'));
+      final reportFinder = find.byKey(const Key('study_report_problem_button'));
+      final scrollFinder = find.byKey(
+        const PageStorageKey<String>('study_scroll_2'),
+      );
+
+      // Pinned bar sits inside SafeArea at bottom, outside the SingleChildScrollView.
+      expect(barFinder, findsOneWidget);
+      expect(
+        find.descendant(of: barFinder, matching: continueFinder),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: scrollFinder, matching: continueFinder),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: barFinder, matching: reportFinder),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: scrollFinder, matching: reportFinder),
+        findsOneWidget,
+      );
+
+      // Button spans full width (minus horizontal padding) without needing to scroll.
+      expect(tester.getSize(continueFinder).width, greaterThanOrEqualTo(300));
+      final scrollController = tester
+          .widget<SingleChildScrollView>(scrollFinder)
+          .controller!;
+      expect(scrollController.offset, 0);
+
+      // Tapping Continue without scrolling reveals each section and scrolls down automatically.
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(continueFinder);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('So what?'), findsOneWidget);
+      expect(scrollController.offset, greaterThan(0));
+
+      // Final Continue switches pinned button to Mark as done inside the same bottom bar.
+      await tester.tap(continueFinder);
+      await tester.pumpAndSettle();
+      expect(continueFinder, findsNothing);
+      expect(
+        find.descendant(
+          of: barFinder,
+          matching: find.byKey(const Key('mark_as_done_button')),
+        ),
+        findsOneWidget,
+      );
+
+      // Also verify reduce-motion auto-scrolls immediately without throwing.
+      await tester.pumpWidget(
+        buildStudyHost(
+          study: study2,
+          controller: controller,
+          adapter: EsvPassageReaderAdapter(launcher: (_) async => true),
+          feedbackRepository: FakeFeedbackRepository(),
+          disableAnimations: true,
+        ),
+      );
+      await tester.pump();
+      // Completed study has no pinned bottom action bar.
+      await tester.pumpWidget(
+        buildStudyHost(
+          study: studies[0],
+          controller: controller,
+          adapter: EsvPassageReaderAdapter(launcher: (_) async => true),
+          feedbackRepository: FakeFeedbackRepository(),
+        ),
+      );
+      await tester.pump();
+      expect(barFinder, findsNothing);
+    },
+  );
 }

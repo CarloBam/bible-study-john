@@ -682,6 +682,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(progress.status, MembershipLoadStatus.ready);
+      expect(
+        find.byKey(const Key('group_joined_welcome_screen')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Welcome to New Church Group. Day 1 is ready when you are.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('group_joined_start_day1_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Day 1 of 25'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
       expect(find.text('New Church Group'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,

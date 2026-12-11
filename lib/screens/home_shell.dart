@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/passage_reader.dart';
 import '../widgets/skeleton_placeholders.dart';
 import '../widgets/verse_share.dart';
+import 'group_joined_welcome_screen.dart';
 import 'journey_complete_screen.dart';
 import 'progress_screen.dart';
 import 'purpose_welcome_screen.dart';
@@ -121,6 +122,13 @@ class _HomeShellState extends State<HomeShell> {
     _selectTab(0);
   }
 
+  void _handleStartDay1AfterJoin() {
+    widget.progressController.consumeJoinWelcome();
+    if (widget.studies.isNotEmpty) {
+      _openStudy(widget.studies.first);
+    }
+  }
+
   void _openStudy(Study study) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).push<void>(
@@ -173,6 +181,12 @@ class _HomeShellState extends State<HomeShell> {
     }
     if (_welcomeSeen == false) {
       return PurposeWelcomeScreen(onBegin: _dismissWelcome);
+    }
+    if (widget.progressController.hasPendingJoinWelcome) {
+      return GroupJoinedWelcomeScreen(
+        groupName: widget.progressController.group?.name,
+        onStartDay1: _handleStartDay1AfterJoin,
+      );
     }
 
     return PopScope(

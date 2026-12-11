@@ -68,10 +68,7 @@ class _StudyScreenState extends State<StudyScreen> {
   @override
   void initState() {
     super.initState();
-    _sectionKeys = List<GlobalKey>.generate(
-      StudyScreen.totalGuidedSteps,
-      (_) => GlobalKey(),
-    );
+    _sectionKeys = List<GlobalKey>.generate(6, (_) => GlobalKey());
     _lifecycleListener = AppLifecycleListener(onResume: _handleAppResumed);
     if (widget.progressController.isCompleted(widget.study.study)) {
       _revealedSteps = StudyScreen.totalGuidedSteps;
@@ -89,6 +86,25 @@ class _StudyScreenState extends State<StudyScreen> {
     _awaitingEsvResume = true;
   }
 
+  void _scrollToSection(int index, {int durationMs = 350}) {
+    if (!mounted || index < 0 || index >= _sectionKeys.length) {
+      return;
+    }
+    final targetContext = _sectionKeys[index].currentContext;
+    if (targetContext == null) {
+      return;
+    }
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: reduceMotion
+          ? Duration.zero
+          : Duration(milliseconds: durationMs),
+      curve: Curves.easeOut,
+      alignment: 0.1,
+    );
+  }
+
   void _handleAppResumed() {
     if (!_awaitingEsvResume || !mounted) {
       return;
@@ -100,24 +116,8 @@ class _StudyScreenState extends State<StudyScreen> {
     final visibleSteps = isCompleted
         ? StudyScreen.totalGuidedSteps
         : _revealedSteps;
-    final newestIndex = (visibleSteps - 1).clamp(
-      0,
-      StudyScreen.totalGuidedSteps - 1,
-    );
-
-    final targetContext = _sectionKeys[newestIndex].currentContext;
-    if (targetContext == null) {
-      return;
-    }
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    Scrollable.ensureVisible(
-      targetContext,
-      duration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-      alignment: 0.1,
-    );
+    final newestIndex = (visibleSteps - 1).clamp(0, _sectionKeys.length - 1);
+    _scrollToSection(newestIndex, durationMs: 300);
   }
 
   void _handleContinue() {
@@ -127,6 +127,12 @@ class _StudyScreenState extends State<StudyScreen> {
     setState(() {
       _revealedSteps++;
     });
+    final revealedIndex = _revealedSteps - 1;
+    if (revealedIndex >= 1 && revealedIndex < _sectionKeys.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToSection(revealedIndex);
+      });
+    }
   }
 
   void _handlePreviewEnding() {
@@ -186,6 +192,8 @@ class _StudyScreenState extends State<StudyScreen> {
                     study: widget.study,
                     nextStudy: widget.nextStudy,
                     savedOffline: savedOffline,
+                    completedCount: widget.progressController.completedCount,
+                    totalStudies: widget.progressController.totalStudies,
                     sharer: widget.verseSharer,
                   ),
           ),
@@ -227,40 +235,67 @@ class _StudyScreenState extends State<StudyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
     final readingStyle = AppTheme.readingStyle(context);
     final doneStyle = TileStatusStyle.forStatus(context, StudyTileStatus.done);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Day ${widget.study.study} of ${widget.progressController.totalStudies}',
-        ),
-      ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: widget.progressController,
-          builder: (context, _) {
-            final isCompleted = widget.progressController.isCompleted(
-              widget.study.study,
-            );
-            final canMarkDone = widget.progressController.canMarkDone(
-              widget.study.study,
-            );
-            final canPreviewEnding =
-                !canMarkDone &&
-                !isCompleted &&
-                widget.progressController.allLessonsOpenForReading;
-            final isPaced = !isCompleted;
-            final visibleSteps = isPaced
-                ? _revealedSteps
-                : StudyScreen.totalGuidedSteps;
-            final animateSections = isPaced && !reduceMotion;
-            final showContinue =
-                isPaced && visibleSteps < StudyScreen.totalGuidedSteps;
+    return ListenableBuilder(
+      listenable: widget.progressController,
+      builder: (context, _) {
+        final isCompleted = widget.progressController.isCompleted(
+          widget.study.study,
+        );
+        final canMarkDone = widget.progressController.canMarkDone(
+          widget.study.study,
+        );
+        final canPreviewEnding =
+            !canMarkDone &&
+            !isCompleted &&
+            widget.progressController.allLessonsOpenForReading;
+        final isPaced = !isCompleted;
+        final visibleSteps = isPaced
+            ? _revealedSteps
+            : StudyScreen.totalGuidedSteps;
+        final animateSections = isPaced && !reduceMotion;
+        final showContinue =
+            isPaced && visibleSteps < StudyScreen.totalGuidedSteps;
 
-            return SingleChildScrollView(
+        Widget? pinnedActionButton;
+        if (showContinue) {
+          pinnedActionButton = FilledButton(
+            key: const Key('study_continue_button'),
+            onPressed: _handleContinue,
+            child: const Text('Continue'),
+          );
+        } else if (visibleSteps >= StudyScreen.totalGuidedSteps) {
+          if (canMarkDone) {
+            pinnedActionButton = FilledButton.icon(
+              key: const Key('mark_as_done_button'),
+              onPressed: _submitting ? null : _handleMarkAsDone,
+              icon: const Icon(Icons.check),
+              label: Text(_submitting ? 'Saving…' : 'Mark as done'),
+            );
+          } else if (canPreviewEnding) {
+            pinnedActionButton = FilledButton.icon(
+              key: const Key('preview_ending_button'),
+              onPressed: _handlePreviewEnding,
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: const Text('See the ending'),
+            );
+          }
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              'Day ${widget.study.study} of ${widget.progressController.totalStudies}',
+            ),
+          ),
+          body: SafeArea(
+            bottom: pinnedActionButton == null,
+            child: SingleChildScrollView(
               key: PageStorageKey<String>('study_scroll_${widget.study.study}'),
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -433,16 +468,6 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ],
 
-                  // Guided-pace Continue button below the newest section
-                  if (showContinue) ...[
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      key: const Key('study_continue_button'),
-                      onPressed: _handleContinue,
-                      child: const Text('Continue'),
-                    ),
-                  ],
-
                   // Carry this verse, shown inline when rereading a completed study
                   if (visibleSteps >= StudyScreen.totalGuidedSteps &&
                       !canMarkDone &&
@@ -464,46 +489,17 @@ class _StudyScreenState extends State<StudyScreen> {
                     ),
                   ],
 
-                  // 7. Mark as done (or See the ending in review mode, or Completed banner)
-                  if (visibleSteps >= StudyScreen.totalGuidedSteps) ...[
+                  // Completed confirmation when rereading
+                  if (visibleSteps >= StudyScreen.totalGuidedSteps &&
+                      isCompleted &&
+                      !canMarkDone) ...[
                     const SizedBox(height: 24),
-                    KeyedSubtree(
-                      key: _sectionKeys[6],
-                      child: canMarkDone
-                          ? _PacedSection(
-                              key: const ValueKey<String>('study_section_done'),
-                              animate: animateSections,
-                              child: FilledButton.icon(
-                                key: const Key('mark_as_done_button'),
-                                onPressed: _submitting
-                                    ? null
-                                    : _handleMarkAsDone,
-                                icon: const Icon(Icons.check),
-                                label: Text(
-                                  _submitting ? 'Saving…' : 'Mark as done',
-                                ),
-                              ),
-                            )
-                          : canPreviewEnding
-                          ? _PacedSection(
-                              key: const ValueKey<String>('study_section_done'),
-                              animate: animateSections,
-                              child: FilledButton.icon(
-                                key: const Key('preview_ending_button'),
-                                onPressed: _handlePreviewEnding,
-                                icon: const Icon(Icons.arrow_forward_rounded),
-                                label: const Text('See the ending'),
-                              ),
-                            )
-                          : isCompleted
-                          ? _StatusBanner(
-                              icon: Icons.check_circle,
-                              text: 'Study completed',
-                              background: doneStyle.background,
-                              foreground: doneStyle.foreground,
-                              border: doneStyle.border,
-                            )
-                          : const SizedBox.shrink(),
+                    _StatusBanner(
+                      icon: Icons.check_circle,
+                      text: 'Study completed',
+                      background: doneStyle.background,
+                      foreground: doneStyle.foreground,
+                      border: doneStyle.border,
                     ),
                   ],
 
@@ -526,10 +522,34 @@ class _StudyScreenState extends State<StudyScreen> {
                   ),
                 ],
               ),
-            );
-          },
-        ),
-      ),
+            ),
+          ),
+          bottomNavigationBar: pinnedActionButton == null
+              ? null
+              : DecoratedBox(
+                  key: const Key('study_bottom_action_bar'),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: theme.colorScheme.outlineVariant,
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: pinnedActionButton,
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
     );
   }
 }
