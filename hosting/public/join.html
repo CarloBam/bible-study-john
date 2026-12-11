@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-  <meta name="theme-color" content="#0c1c38">
+  <meta name="theme-color" content="#FBF1D3">
 </head>
 <body class="join-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -27,59 +27,97 @@
   <main id="main">
     <h1>Join the Bible Study: John early access</h1>
     <p class="join-intro">
-      A 25-day journey through the Gospel of John. It takes about 5 minutes to get started. You need an Android phone and a Google account.
+      Thank you for helping! It takes about 3 minutes. You need an Android phone and a Google account. Please keep the app installed for at least 14 days, so Google can approve it for everyone.
+    </p>
+    <p class="join-progress-bar">
+      <span id="step-progress-summary">4 quick steps below</span>
+      <button type="button" id="reset-steps-btn" class="reset-steps-link">Start again</button>
     </p>
 
-    <section class="card step-card">
-      <span class="step-badge">Step 1 of 4</span>
+    <section class="card step-card is-next" data-step="1">
+      <div class="step-header-row">
+        <span class="step-badge">Step 1 of 4</span>
+        <span class="step-done-tag" aria-live="polite">&#10003; Done</span>
+      </div>
       <h2>Step 1. Join the testers group</h2>
+      <div class="step-tip">
+        <p><strong>Which Google account?</strong> Open the Play Store on your phone and tap your profile picture. Use that same account for every step.</p>
+      </div>
       <a
         class="button button-primary step-button"
         href="https://groups.google.com/g/bible-study-john-testers"
         target="_blank"
         rel="noopener noreferrer"
+        data-step-action="1"
       >Join the group</a>
       <p class="step-help">
         Make sure you're signed in with the Google account you use on your phone, then tap "Join group".
       </p>
     </section>
 
-    <section class="card step-card">
-      <span class="step-badge">Step 2 of 4</span>
+    <section class="card step-card" data-step="2">
+      <div class="step-header-row">
+        <span class="step-badge">Step 2 of 4</span>
+        <span class="step-done-tag" aria-live="polite">&#10003; Done</span>
+      </div>
       <h2>Step 2. Become a tester</h2>
       <a
         class="button button-primary step-button"
         href="https://play.google.com/apps/testing/com.kovalabs.biblestudy"
         target="_blank"
         rel="noopener noreferrer"
+        data-step-action="2"
       >Become a tester</a>
       <p class="step-help">
         Tap "Become a tester". If it says the app isn't available, wait a minute after joining the group and try again.
       </p>
     </section>
 
-    <section class="card step-card">
-      <span class="step-badge">Step 3 of 4</span>
+    <section class="card step-card" data-step="3">
+      <div class="step-header-row">
+        <span class="step-badge">Step 3 of 4</span>
+        <span class="step-done-tag" aria-live="polite">&#10003; Done</span>
+      </div>
       <h2>Step 3. Install the app</h2>
       <a
         class="button button-primary step-button"
-        href="https://play.google.com/store/apps/details?id=com.kovalabs.biblestudy"
+        href="https://play.google.com/store/apps/details?id=com.kovalabs.biblestudy&amp;referrer=invite%3DTesters.GRACE25"
         target="_blank"
         rel="noopener noreferrer"
+        data-step-action="3"
       >Install from Google Play</a>
       <p class="step-help">
         It can take a few minutes to appear. Searching the Play Store won't find it yet, so please use this button.
       </p>
     </section>
 
-    <section class="card step-card">
-      <span class="step-badge">Step 4 of 4</span>
+    <section class="card step-card" data-step="4">
+      <div class="step-header-row">
+        <span class="step-badge">Step 4 of 4</span>
+        <span class="step-done-tag" aria-live="polite">&#10003; Done</span>
+      </div>
       <h2>Step 4. Sign in and join</h2>
       <div class="group-code-box" id="group-code">Testers.GRACE25</div>
-      <button type="button" id="copy-code-btn" class="button button-primary step-button">Copy code</button>
+      <button type="button" id="copy-code-btn" class="button button-primary step-button" data-step-action="4">Copy code</button>
       <p class="step-help">
-        Open the app, sign in with the same Google account, then tap Copy code above and paste it into the app. Capital letters matter if you type it.
+        Open the app and sign in with the same Google account. If you installed with the button above, your code is already filled in. If not, tap Copy code and paste it.
       </p>
+    </section>
+
+    <section class="card trouble-card" aria-labelledby="trouble-heading">
+      <h2 id="trouble-heading">Having trouble?</h2>
+      <details class="trouble-item">
+        <summary>It says the app isn't available</summary>
+        <p>Wait 2 minutes after joining the group, and check you're using the same Google account.</p>
+      </details>
+      <details class="trouble-item">
+        <summary>I joined with the wrong account</summary>
+        <p>Join the group again with the right account, then tap Become a tester.</p>
+      </details>
+      <details class="trouble-item">
+        <summary>Still stuck</summary>
+        <p>Email <a href="mailto:kovalabs.apps@gmail.com">kovalabs.apps@gmail.com</a> and we'll help you get set up.</p>
+      </details>
     </section>
 
     <div class="callout">
@@ -95,19 +133,6 @@
       <a href="/delete-account">Delete Account</a>
     </p>
   </footer>
-  <script>
-    (function () {
-      var btn = document.getElementById('copy-code-btn');
-      var codeEl = document.getElementById('group-code');
-      if (!btn || !codeEl) return;
-      btn.addEventListener('click', function () {
-        var code = codeEl.textContent.trim();
-        if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-        navigator.clipboard.writeText(code).then(function () {
-          btn.textContent = 'Copied';
-        }).catch(function () {});
-      });
-    })();
-  </script>
+  <script src="/join.js" defer></script>
 </body>
 </html>

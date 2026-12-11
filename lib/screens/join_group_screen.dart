@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/auth_consent_controller.dart';
 import '../models/study_progress.dart';
+import '../services/install_referrer_service.dart';
 import '../theme/app_theme.dart';
 
 /// Prompts a newly signed-in user to paste their single `groupId.secret`
@@ -12,10 +15,28 @@ class JoinGroupScreen extends StatefulWidget {
     super.key,
     required this.progressController,
     required this.authConsentController,
+    this.initialInviteCode,
+    this.installReferrerService,
+    this.clipboardReader,
   });
 
   final StudyProgressController progressController;
   final AuthConsentController authConsentController;
+
+  /// Optional invite code already resolved from the Google Play install
+  /// referrer. Pre-fills the field without auto-joining.
+  final String? initialInviteCode;
+
+  /// Optional referrer service used when [initialInviteCode] is not passed
+  /// directly (for example in standalone widget tests).
+  final InstallReferrerService? installReferrerService;
+
+  /// Optional clipboard reader override for deterministic tests. Only called
+  /// when the user taps the Paste button.
+  final Future<String?> Function()? clipboardReader;
+
+  static const String prefilledMessage =
+      'Your group code is filled in. Tap Join.';
 
   @override
   State<JoinGroupScreen> createState() => _JoinGroupScreenState();
@@ -24,11 +45,86 @@ class JoinGroupScreen extends StatefulWidget {
 class _JoinGroupScreenState extends State<JoinGroupScreen> {
   final TextEditingController _codeController = TextEditingController();
   bool _allowPop = false;
+  bool _prefilledFromReferrer = false;
 
   @override
   void initState() {
     super.initState();
+    _applyPrefilledCode(widget.initialInviteCode);
     _codeController.addListener(_onCodeChanged);
+    if (widget.initialInviteCode == null &&
+        widget.installReferrerService != null) {
+      unawaited(_loadReferrerCode());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant JoinGroupScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialInviteCode != widget.initialInviteCode &&
+        _codeController.text.trim().isEmpty) {
+      _applyPrefilledCode(widget.initialInviteCode);
+    }
+  }
+
+  void _applyPrefilledCode(String? rawCode) {
+    if (rawCode == null) {
+      return;
+    }
+    final parsed = InviteCodeParts.tryParse(rawCode);
+    if (parsed == null) {
+      return;
+    }
+    final formatted = '${parsed.groupId}.${parsed.secret}';
+    _codeController.text = formatted;
+    _codeController.selection = TextSelection.collapsed(
+      offset: formatted.length,
+    );
+    _prefilledFromReferrer = true;
+  }
+
+  Future<void> _loadReferrerCode() async {
+    final service = widget.installReferrerService;
+    if (service == null) {
+      return;
+    }
+    final code = await InstallReferrerStore.loadOrFetchInviteCode(
+      service: service,
+    );
+    if (!mounted || code == null || _codeController.text.trim().isNotEmpty) {
+      return;
+    }
+    setState(() {
+      _applyPrefilledCode(code);
+    });
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    String? raw;
+    try {
+      if (widget.clipboardReader != null) {
+        raw = await widget.clipboardReader!();
+      } else {
+        final data = await Clipboard.getData(Clipboard.kTextPlain);
+        raw = data?.text;
+      }
+    } catch (_) {
+      return;
+    }
+    if (!mounted || raw == null) {
+      return;
+    }
+    final cleaned = InviteCodeParts.cleanRawInput(raw);
+    if (cleaned.isEmpty) {
+      return;
+    }
+    setState(() {
+      _prefilledFromReferrer = false;
+      _codeController.text = cleaned;
+      _codeController.selection = TextSelection.collapsed(
+        offset: cleaned.length,
+      );
+    });
   }
 
   @override
@@ -167,8 +263,47 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
                                   horizontal: 16,
                                   vertical: 16,
                                 ),
+                                suffixIcon: Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: TextButton(
+                                    key: const Key('paste_invite_code_button'),
+                                    onPressed: busy
+                                        ? null
+                                        : _pasteFromClipboard,
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(48, 48),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                    ),
+                                    child: const Text('Paste'),
+                                  ),
+                                ),
                               ),
                             ),
+                            if (_prefilledFromReferrer &&
+                                progress.joinErrorMessage == null) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                key: const Key('join_prefilled_notice'),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: palette.primaryContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: palette.subtleBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  JoinGroupScreen.prefilledMessage,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: palette.onPrimaryContainer,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (progress.joinErrorMessage != null) ...[
                               const SizedBox(height: 14),
                               Container(

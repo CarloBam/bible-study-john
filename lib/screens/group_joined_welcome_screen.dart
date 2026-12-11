@@ -10,10 +10,21 @@ class GroupJoinedWelcomeScreen extends StatelessWidget {
     super.key,
     required this.groupName,
     required this.onStartDay1,
+    this.groupId,
   });
 
   final String? groupName;
+  final String? groupId;
   final VoidCallback onStartDay1;
+
+  static const String testerWelcomeNote =
+      'Thank you for being an early tester. Please keep the app installed for at least 14 days. If anything looks wrong, use Report a problem in Settings.';
+
+  bool get isTestersGroup {
+    final normalizedId = groupId?.trim().toLowerCase() ?? '';
+    final normalizedName = groupName?.trim().toLowerCase() ?? '';
+    return normalizedId == 'testers' || normalizedName == 'testers';
+  }
 
   String get _welcomeMessage {
     final trimmed = groupName?.trim() ?? '';
@@ -74,6 +85,25 @@ class GroupJoinedWelcomeScreen extends StatelessWidget {
                   color: palette.secondaryInk,
                 ),
               ),
+              if (isTestersGroup) ...[
+                const SizedBox(height: 20),
+                Container(
+                  key: const Key('group_joined_tester_note'),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: palette.primaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: palette.subtleBorder, width: 1),
+                  ),
+                  child: Text(
+                    testerWelcomeNote,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: palette.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 32),
               FilledButton(
                 key: const Key('group_joined_start_day1_button'),

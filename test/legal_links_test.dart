@@ -91,13 +91,24 @@ void main() {
   });
 
   group('Hosting static pages & firebase.json', () {
-    test('firebase.json configures Hosting cleanUrls while preserving Firestore and emulators', () {
+    test('firebase.json configures Hosting cleanUrls, strict self CSP, and preserves Firestore and emulators', () {
       final config = jsonDecode(
         File('firebase.json').readAsStringSync(),
       ) as Map<String, dynamic>;
       final hosting = config['hosting'] as Map<String, dynamic>;
       expect(hosting['public'], 'hosting/public');
       expect(hosting['cleanUrls'], isTrue);
+      final headersList = hosting['headers'] as List<dynamic>;
+      final globalHeaders =
+          (headersList.first as Map<String, dynamic>)['headers']
+              as List<dynamic>;
+      final cspEntry = globalHeaders.cast<Map<String, dynamic>>().firstWhere(
+        (h) => h['key'] == 'Content-Security-Policy',
+      );
+      final csp = cspEntry['value'] as String;
+      expect(csp, contains("script-src 'self'"));
+      expect(csp, isNot(contains('unsafe-inline')));
+      expect(csp, isNot(contains('sha256-')));
       expect(
         (config['firestore'] as Map<String, dynamic>)['rules'],
         'firestore.rules',
@@ -113,6 +124,7 @@ void main() {
         for (final filePath in [
           'hosting/public/index.html',
           'hosting/public/join.html',
+          'hosting/public/join.js',
           'hosting/public/privacy.html',
           'hosting/public/terms.html',
           'hosting/public/delete-account.html',
@@ -213,10 +225,17 @@ void main() {
         expect(
           joinPage,
           contains(
-            'A 25-day journey through the Gospel of John. It takes about 5 minutes to get started. You need an Android phone and a Google account.',
+            'Thank you for helping! It takes about 3 minutes. You need an Android phone and a Google account. Please keep the app installed for at least 14 days, so Google can approve it for everyone.',
           ),
         );
-        expect(joinPage, isNot(contains('A free 25-day journey')));
+        expect(joinPage, contains('Which Google account?'));
+        expect(
+          joinPage,
+          contains(
+            'Open the Play Store on your phone and tap your profile picture. Use that same account for every step.',
+          ),
+        );
+        expect(joinPage, contains('Start again'));
         expect(
           joinPage,
           contains('https://groups.google.com/g/bible-study-john-testers'),
@@ -231,7 +250,7 @@ void main() {
         expect(
           joinPage,
           contains(
-            'https://play.google.com/store/apps/details?id=com.kovalabs.biblestudy',
+            'https://play.google.com/store/apps/details?id=com.kovalabs.biblestudy&amp;referrer=invite%3DTesters.GRACE25',
           ),
         );
         expect(joinPage, contains('Step 1. Join the testers group'));
@@ -240,31 +259,45 @@ void main() {
         expect(joinPage, contains('Step 4. Sign in and join'));
         expect(joinPage, contains('Testers.GRACE25'));
         expect(joinPage, contains('Copy code'));
-        expect(joinPage, contains('navigator.clipboard.writeText'));
-        expect(joinPage, contains("'Copied'"));
         expect(
           joinPage,
           contains(
-            'Open the app, sign in with the same Google account, then tap Copy code above and paste it into the app. Capital letters matter if you type it.',
+            'Open the app and sign in with the same Google account. If you installed with the button above, your code is already filled in. If not, tap Copy code and paste it.',
           ),
         );
+        expect(joinPage, contains('Having trouble?'));
+        expect(joinPage, contains('<details'));
+        expect(joinPage, contains("It says the app isn't available"));
+        expect(joinPage, contains('I joined with the wrong account'));
+        expect(joinPage, contains('Still stuck'));
         expect(joinPage, contains('Using an iPhone?'));
         expect(joinPage, contains("isn't available on iPhone yet."));
         expect(joinPage, contains(publicSupportEmail));
         expect(joinPage, contains('href="/privacy"'));
         expect(joinPage, contains('href="/terms"'));
-        // Allow exactly one inline clipboard script; forbid external scripts and tracking.
+        // Allow only the single local deferred /join.js script; forbid inline scripts, inline styles, and external scripts.
         expect(RegExp(r'<script\b').allMatches(joinPage).length, 1);
-        expect(joinPage, isNot(contains(RegExp(r'<script[^>]+src='))));
+        expect(joinPage, contains('<script src="/join.js" defer></script>'));
+        expect(joinPage, isNot(contains(RegExp(r'\sstyle='))));
         expect(joinPage, isNot(contains('fonts.googleapis')));
         expect(joinPage, isNot(contains('gtag')));
         expect(joinPage, isNot(contains('Carlo')));
         expect(joinPage, isNot(contains('—')));
         expect(joinPage, isNot(contains('&mdash;')));
 
+        final joinScript = File('hosting/public/join.js').readAsStringSync();
+        expect(joinScript, contains('localStorage'));
+        expect(joinScript, contains('try'));
+        expect(joinScript, contains('catch'));
+        expect(joinScript, contains('navigator.clipboard.writeText'));
+        expect(joinScript, contains("'Copied'"));
+        expect(joinScript, isNot(contains('Carlo')));
+        expect(joinScript, isNot(contains('—')));
+
         for (final otherPath in [
           'hosting/public/index.html',
           'hosting/public/join.html',
+          'hosting/public/join.js',
           'hosting/public/404.html',
           'hosting/public/styles.css',
         ]) {

@@ -23,6 +23,7 @@ import 'services/app_config_repository.dart';
 import 'services/auth_service.dart';
 import 'services/consent_repository.dart';
 import 'services/feedback_repository.dart';
+import 'services/install_referrer_service.dart';
 import 'services/legal_links.dart';
 import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
@@ -81,6 +82,7 @@ class BibleStudyApp extends StatefulWidget {
     this.verseSharer = const SystemVerseSharer(),
     this.appSharer,
     this.mailtoLauncher,
+    this.installReferrerService,
   });
 
   final StudyRepository studyRepository;
@@ -104,6 +106,7 @@ class BibleStudyApp extends StatefulWidget {
   final VerseSharer verseSharer;
   final Future<void> Function(String text)? appSharer;
   final Future<bool> Function(Uri uri)? mailtoLauncher;
+  final InstallReferrerService? installReferrerService;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -124,11 +127,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   late final LegalLinkLauncher _legalLinkLauncher;
   late final FeedbackRepository _feedbackRepository;
   late final AppConfigRepository _appConfigRepository;
+  late final InstallReferrerService _installReferrerService;
   late final ValueNotifier<int> _openTodaySignal;
   late final AppLifecycleListener _lifecycleListener;
   late Future<List<Study>> _studiesFuture;
 
   RemoteAppConfig? _remoteAppConfig;
+  String? _prefilledInviteCode;
   bool _remoteNoticeDismissed = false;
   bool _launchGreetingPlayed = false;
   AuthGateStatus? _lastAuthStatus;
@@ -181,6 +186,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         widget.feedbackRepository ?? FirestoreFeedbackRepository();
     _appConfigRepository =
         widget.appConfigRepository ?? FirestoreAppConfigRepository();
+    _installReferrerService =
+        widget.installReferrerService ??
+        const PlayStoreInstallReferrerService();
     _openTodaySignal = ValueNotifier<int>(0);
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleAppResumed,
@@ -193,6 +201,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   Future<void> _bootstrap() async {
     final configFuture = _loadRemoteAppConfig();
+    final referrerFuture = _loadInstallReferrer();
     final launchedFromReminder = await _settingsController.initialize(
       onReminderTap: _openTodayFromReminder,
       remainingActiveDays: _progressController.remainingActiveDays,
@@ -205,9 +214,22 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     );
     await _authConsentController.initialize();
     await configFuture;
+    await referrerFuture;
     if (launchedFromReminder && mounted) {
       _openTodayFromReminder();
     }
+  }
+
+  Future<void> _loadInstallReferrer() async {
+    final code = await InstallReferrerStore.loadOrFetchInviteCode(
+      service: _installReferrerService,
+    );
+    if (!mounted || code == null) {
+      return;
+    }
+    setState(() {
+      _prefilledInviteCode = code;
+    });
   }
 
   Future<void> _loadRemoteAppConfig() async {
@@ -271,6 +293,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     }
     if (_lastMembershipStatus != MembershipLoadStatus.ready &&
         nextStatus == MembershipLoadStatus.ready) {
+      if (_prefilledInviteCode != null) {
+        _prefilledInviteCode = null;
+        unawaited(InstallReferrerStore.clearSavedInviteCode());
+      }
       // Once the group's closesAt is loaded, refresh reminder bounds cleanly.
       unawaited(
         _settingsController.refreshOnResume(
@@ -361,6 +387,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             key: ValueKey<String>('join_${uid ?? 'none'}'),
             progressController: _progressController,
             authConsentController: auth,
+            initialInviteCode: _prefilledInviteCode,
           ),
           MembershipLoadStatus.ready => FutureBuilder<List<Study>>(
             future: _studiesFuture,

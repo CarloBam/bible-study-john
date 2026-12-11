@@ -234,6 +234,7 @@ class _HomeShellState extends State<HomeShell> {
     }
     if (widget.progressController.hasPendingJoinWelcome) {
       return GroupJoinedWelcomeScreen(
+        groupId: widget.progressController.group?.id,
         groupName: widget.progressController.group?.name,
         onStartDay1: _handleStartDay1AfterJoin,
       );
