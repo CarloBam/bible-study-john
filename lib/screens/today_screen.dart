@@ -290,8 +290,8 @@ class _TodayHeader extends StatefulWidget {
 
 class _TodayHeaderState extends State<_TodayHeader>
     with SingleTickerProviderStateMixin {
-  static const Duration _scriptWriteDuration = Duration(milliseconds: 2400);
-  static const Duration _strongRiseDuration = Duration(milliseconds: 1000);
+  static const Duration _scriptWriteDuration = Duration(milliseconds: 5000);
+  static const Duration _strongRiseDuration = Duration(milliseconds: 1500);
   static const double _inkFeatherWidth = 0.22;
 
   static const _weekdays = [
@@ -353,7 +353,7 @@ class _TodayHeaderState extends State<_TodayHeader>
     _controller = controller;
     _curve = CurvedAnimation(
       parent: controller,
-      curve: _animatingScript ? Curves.easeInOutCubic : Curves.easeOutCubic,
+      curve: _animatingScript ? Curves.easeInOut : Curves.easeOutCubic,
     );
     controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
