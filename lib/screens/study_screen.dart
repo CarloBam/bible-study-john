@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../services/feedback_repository.dart';
@@ -27,6 +28,8 @@ class StudyScreen extends StatefulWidget {
     required this.feedbackRepository,
     this.nextStudy,
     this.allStudies,
+    this.settingsController,
+    this.timePickerBuilder,
     this.verseSharer = const SystemVerseSharer(),
   });
 
@@ -47,6 +50,9 @@ class StudyScreen extends StatefulWidget {
   /// when the final day is completed.
   final List<Study>? allStudies;
 
+  final LocalSettingsController? settingsController;
+  final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
+  timePickerBuilder;
   final VerseSharer verseSharer;
 
   @override
@@ -194,6 +200,10 @@ class _StudyScreenState extends State<StudyScreen> {
                     savedOffline: savedOffline,
                     completedCount: widget.progressController.completedCount,
                     totalStudies: widget.progressController.totalStudies,
+                    remainingActiveDays:
+                        widget.progressController.remainingActiveDays,
+                    settingsController: widget.settingsController,
+                    timePickerBuilder: widget.timePickerBuilder,
                     sharer: widget.verseSharer,
                   ),
           ),

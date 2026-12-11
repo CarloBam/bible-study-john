@@ -22,6 +22,7 @@ class LocalSettingsController extends ChangeNotifier {
   static const String warmCreamKey = 'app_warm_cream_background';
   static const String showGroupActivityKey = 'app_show_group_activity';
   static const String firstLaunchWelcomeSeenKey = 'first_launch_welcome_seen';
+  static const String finishReminderOfferSeenKey = 'finish_reminder_offer_seen';
   static const String reminderEnabledKey = 'reminder_enabled';
   static const String reminderHourKey = 'reminder_hour';
   static const String reminderMinuteKey = 'reminder_minute';
@@ -39,6 +40,7 @@ class LocalSettingsController extends ChangeNotifier {
   bool _warmCreamBackground = true;
   bool _showGroupActivity = true;
   bool _firstLaunchWelcomeSeen = false;
+  bool _finishReminderOfferSeen = false;
   bool _reminderEnabled = false;
   ReminderTime _reminderTime = ReminderTime.defaultTime;
   bool _permissionDenied = false;
@@ -59,6 +61,8 @@ class LocalSettingsController extends ChangeNotifier {
   bool get showGroupActivity => _showGroupActivity;
 
   bool get firstLaunchWelcomeSeen => _firstLaunchWelcomeSeen;
+
+  bool get finishReminderOfferSeen => _finishReminderOfferSeen;
 
   bool get reminderEnabled => _reminderEnabled;
 
@@ -96,6 +100,8 @@ class LocalSettingsController extends ChangeNotifier {
     _warmCreamBackground = prefs.getBool(warmCreamKey) ?? true;
     _showGroupActivity = prefs.getBool(showGroupActivityKey) ?? true;
     _firstLaunchWelcomeSeen = prefs.getBool(firstLaunchWelcomeSeenKey) ?? false;
+    _finishReminderOfferSeen =
+        prefs.getBool(finishReminderOfferSeenKey) ?? false;
     _reminderEnabled = prefs.getBool(reminderEnabledKey) ?? false;
 
     final savedHour = prefs.getInt(reminderHourKey);
@@ -186,6 +192,16 @@ class LocalSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(firstLaunchWelcomeSeenKey, true);
+  }
+
+  Future<void> markFinishReminderOfferSeen() async {
+    if (_finishReminderOfferSeen) {
+      return;
+    }
+    _finishReminderOfferSeen = true;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(finishReminderOfferSeenKey, true);
   }
 
   Future<ReminderEnableResult> setReminderEnabled(

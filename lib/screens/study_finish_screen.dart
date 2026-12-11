@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../models/app_settings.dart';
+import '../models/local_settings_controller.dart';
 import '../models/study.dart';
 import '../models/study_progress.dart';
 import '../theme/app_theme.dart';
@@ -9,7 +13,7 @@ import '../widgets/verse_share.dart';
 
 /// A quiet close after "Mark as done": a word of thanks, the verse to carry,
 /// what comes next, and a way to share the verse.
-class StudyFinishScreen extends StatelessWidget {
+class StudyFinishScreen extends StatefulWidget {
   const StudyFinishScreen({
     super.key,
     required this.study,
@@ -18,6 +22,9 @@ class StudyFinishScreen extends StatelessWidget {
     this.isPreview = false,
     this.completedCount,
     this.totalStudies = 25,
+    this.remainingActiveDays = 0,
+    this.settingsController,
+    this.timePickerBuilder,
     this.sharer = const SystemVerseSharer(),
   });
 
@@ -25,6 +32,9 @@ class StudyFinishScreen extends StatelessWidget {
       "Saved on this phone. It will sync when you're back online.";
 
   static const String previewMessage = "Preview. This day isn't marked done.";
+
+  static const String reminderOfferMessage =
+      'Would a daily reminder help? You can change this anytime in Settings.';
 
   /// Plain-language progress line using the member's real completed count.
   ///
@@ -55,21 +65,146 @@ class StudyFinishScreen extends StatelessWidget {
   final bool isPreview;
   final int? completedCount;
   final int totalStudies;
+  final int remainingActiveDays;
+  final LocalSettingsController? settingsController;
+  final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initial)?
+  timePickerBuilder;
   final VerseSharer sharer;
+
+  @override
+  State<StudyFinishScreen> createState() => _StudyFinishScreenState();
+}
+
+class _StudyFinishScreenState extends State<StudyFinishScreen> {
+  bool _showReminderOffer = false;
+  bool _settingUpReminder = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = widget.settingsController;
+    final shouldOffer =
+        !widget.isPreview &&
+        widget.completedCount == 1 &&
+        settings != null &&
+        settings.remindersSupported &&
+        !settings.reminderEnabled &&
+        !settings.finishReminderOfferSeen &&
+        widget.remainingActiveDays > 0;
+    _showReminderOffer = shouldOffer;
+    if (shouldOffer) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(settings.markFinishReminderOfferSeen());
+      });
+    }
+  }
+
+  Future<TimeOfDay?> _pickTime(TimeOfDay initial) {
+    final override = widget.timePickerBuilder;
+    if (override != null) {
+      return override(context, initial);
+    }
+    return showTimePicker(
+      context: context,
+      initialTime: initial,
+      helpText: 'Select daily reminder time',
+    );
+  }
+
+  Future<void> _handleAcceptReminder() async {
+    final settings = widget.settingsController;
+    if (settings == null || _settingUpReminder) {
+      return;
+    }
+    setState(() => _settingUpReminder = true);
+    try {
+      final result = await settings.setReminderEnabled(
+        true,
+        remainingActiveDays: widget.remainingActiveDays,
+      );
+      if (!mounted) {
+        return;
+      }
+
+      if (result == ReminderEnableResult.closed) {
+        setState(() => _showReminderOffer = false);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Reminders are unavailable because this study group has closed.',
+              ),
+            ),
+          );
+        return;
+      }
+
+      if (result == ReminderEnableResult.permissionDenied) {
+        setState(() => _showReminderOffer = false);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Notifications are off. You can turn on reminders anytime in Settings.',
+              ),
+            ),
+          );
+        return;
+      }
+
+      if (result != ReminderEnableResult.enabled) {
+        setState(() => _showReminderOffer = false);
+        return;
+      }
+
+      final picked = await _pickTime(settings.reminderTime.toTimeOfDay());
+      if (!mounted) {
+        return;
+      }
+      if (picked != null) {
+        final chosen = ReminderTime.fromTimeOfDay(picked);
+        await settings.setReminderTime(
+          chosen,
+          remainingActiveDays: widget.remainingActiveDays,
+        );
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() => _showReminderOffer = false);
+      final formatted = settings.reminderTime.format24Hour();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Daily reminder set for around $formatted.')),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _settingUpReminder = false);
+      }
+    }
+  }
+
+  void _handleDismissReminder() {
+    setState(() => _showReminderOffer = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.paletteOf(context);
     final done = TileStatusStyle.forStatus(context, StudyTileStatus.done);
-    final hasVerse = study.verseText != null && study.verseRef != null;
+    final hasVerse =
+        widget.study.verseText != null && widget.study.verseRef != null;
     final showProgress =
-        !isPreview &&
-        completedCount != null &&
-        completedCount! > 0 &&
-        totalStudies > 0;
+        !widget.isPreview &&
+        widget.completedCount != null &&
+        widget.completedCount! > 0 &&
+        widget.totalStudies > 0;
     final progressValue = showProgress
-        ? (completedCount! / totalStudies).clamp(0.0, 1.0)
+        ? (widget.completedCount! / widget.totalStudies).clamp(0.0, 1.0)
         : 0.0;
 
     return Scaffold(
@@ -101,7 +236,7 @@ class StudyFinishScreen extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  'Day ${study.study} done',
+                  'Day ${widget.study.study} done',
                   key: const Key('finish_title'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineMedium,
@@ -127,9 +262,9 @@ class StudyFinishScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  progressLine(
-                    completedCount: completedCount!,
-                    totalStudies: totalStudies,
+                  StudyFinishScreen.progressLine(
+                    completedCount: widget.completedCount!,
+                    totalStudies: widget.totalStudies,
                   ),
                   key: const Key('finish_progress_text'),
                   textAlign: TextAlign.center,
@@ -140,8 +275,8 @@ class StudyFinishScreen extends StatelessWidget {
               ],
               const SizedBox(height: 8),
               Text(
-                savedOffline
-                    ? offlineMessage
+                widget.savedOffline
+                    ? StudyFinishScreen.offlineMessage
                     : 'Thank you for making time today.',
                 key: const Key('finish_message'),
                 textAlign: TextAlign.center,
@@ -149,15 +284,65 @@ class StudyFinishScreen extends StatelessWidget {
                   color: palette.secondaryInk,
                 ),
               ),
-              if (isPreview) ...[
+              if (widget.isPreview) ...[
                 const SizedBox(height: 12),
                 const PreviewEndingNote(key: Key('finish_preview_note')),
               ],
+              if (_showReminderOffer) ...[
+                const SizedBox(height: 20),
+                SoftCard(
+                  key: const Key('finish_reminder_offer_card'),
+                  color: palette.isDark
+                      ? theme.colorScheme.surfaceContainerHigh
+                      : palette.primaryContainer.withValues(alpha: 0.45),
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.notifications_none_rounded,
+                              size: 22,
+                              color: palette.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              StudyFinishScreen.reminderOfferMessage,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.tonal(
+                        key: const Key('finish_reminder_accept_button'),
+                        onPressed: _settingUpReminder
+                            ? null
+                            : _handleAcceptReminder,
+                        child: const Text('Yes, remind me'),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        key: const Key('finish_reminder_dismiss_button'),
+                        onPressed: _settingUpReminder
+                            ? null
+                            : _handleDismissReminder,
+                        child: const Text('Not now'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (hasVerse) ...[
                 const SizedBox(height: 24),
-                CarryVerseCard(study: study),
+                CarryVerseCard(study: widget.study),
               ],
-              if (nextStudy != null) ...[
+              if (widget.nextStudy != null) ...[
                 const SizedBox(height: 14),
                 SoftCard(
                   key: const Key('finish_up_next'),
@@ -174,7 +359,7 @@ class StudyFinishScreen extends StatelessWidget {
                           ),
                           alignment: Alignment.center,
                           child: Icon(
-                            studyMotifIcon(nextStudy!.motif),
+                            studyMotifIcon(widget.nextStudy!.motif),
                             size: 24,
                             color: palette.primary,
                           ),
@@ -186,14 +371,14 @@ class StudyFinishScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Up next · Day ${nextStudy!.study}',
+                              'Up next · Day ${widget.nextStudy!.study}',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: palette.secondaryInk,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              nextStudy!.title,
+                              widget.nextStudy!.title,
                               style: theme.textTheme.titleMedium,
                             ),
                           ],
@@ -209,8 +394,8 @@ class StudyFinishScreen extends StatelessWidget {
                   key: const Key('finish_share_button'),
                   onPressed: () => VerseShareScreen.open(
                     context,
-                    study: study,
-                    sharer: sharer,
+                    study: widget.study,
+                    sharer: widget.sharer,
                   ),
                   icon: const Icon(Icons.ios_share_rounded),
                   label: const Text('Share verse'),

@@ -142,6 +142,8 @@ class _HomeShellState extends State<HomeShell> {
               ? widget.studies[study.study]
               : null,
           allStudies: widget.studies,
+          settingsController: widget.settingsController,
+          timePickerBuilder: widget.timePickerBuilder,
           verseSharer: widget.verseSharer,
         ),
       ),

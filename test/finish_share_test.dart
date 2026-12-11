@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:bible_study/models/app_settings.dart';
+import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
 import 'package:bible_study/screens/study_finish_screen.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'local_settings_test.dart';
 import 'study_progress_test.dart';
 
 class _NoopFeedbackRepository implements FeedbackRepository {
@@ -306,5 +309,320 @@ void main() {
       await tester.pumpWidget(_app(VerseShareScreen(study: study)));
       expect(tester.takeException(), isNull, reason: 'Day ${study.study}');
     }
+  });
+
+  group('Finish screen first-study reminder offer', () {
+    Future<LocalSettingsController> makeSettings({
+      bool supported = true,
+      bool permissionGranted = true,
+      bool alreadyEnabled = false,
+      bool offerAlreadySeen = false,
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        if (alreadyEnabled) LocalSettingsController.reminderEnabledKey: true,
+        if (offerAlreadySeen)
+          LocalSettingsController.finishReminderOfferSeenKey: true,
+      });
+      final service = FakeReminderService(
+        supported: supported,
+        permissionGrantResult: permissionGranted,
+        notificationsEnabled: permissionGranted,
+      );
+      final settings = LocalSettingsController(reminderService: service);
+      await settings.initialize(onReminderTap: () {}, remainingActiveDays: 20);
+      return settings;
+    }
+
+    testWidgets(
+      'shows once after first study when reminders are off; Yes, remind me runs permission and time setup',
+      (tester) async {
+        final studies = _studies();
+        SharedPreferences.setMockInitialValues({});
+        final service = FakeReminderService(
+          supported: true,
+          permissionGrantResult: true,
+        );
+        final settings = LocalSettingsController(reminderService: service);
+        addTearDown(settings.dispose);
+        await settings.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 20,
+        );
+
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              study: studies[0],
+              nextStudy: studies[1],
+              completedCount: 1,
+              remainingActiveDays: 20,
+              settingsController: settings,
+              timePickerBuilder: (_, initial) async =>
+                  const TimeOfDay(hour: 8, minute: 30),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Would a daily reminder help? You can change this anytime in Settings.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Yes, remind me'), findsOneWidget);
+        expect(find.text('Not now'), findsOneWidget);
+
+        final acceptBtn = find.byKey(
+          const Key('finish_reminder_accept_button'),
+        );
+        await tester.ensureVisible(acceptBtn);
+        await tester.tap(acceptBtn);
+        await tester.pumpAndSettle();
+
+        expect(service.requestPermissionCalls, 1);
+        expect(settings.reminderEnabled, isTrue);
+        expect(settings.reminderTime, const ReminderTime(hour: 8, minute: 30));
+        expect(
+          service.scheduledCalls.last.time,
+          const ReminderTime(hour: 8, minute: 30),
+        );
+        expect(service.scheduledCalls.last.remainingActiveDays, 20);
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+        expect(
+          find.text('Daily reminder set for around 08:30.'),
+          findsOneWidget,
+        );
+        expect(settings.finishReminderOfferSeen, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Not now dismisses without scheduling and offer never appears a second time',
+      (tester) async {
+        final studies = _studies();
+        SharedPreferences.setMockInitialValues({});
+        final service = FakeReminderService(supported: true);
+        final settings = LocalSettingsController(reminderService: service);
+        addTearDown(settings.dispose);
+        await settings.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 20,
+        );
+
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              key: UniqueKey(),
+              study: studies[0],
+              nextStudy: studies[1],
+              completedCount: 1,
+              remainingActiveDays: 20,
+              settingsController: settings,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsOneWidget,
+        );
+        final dismissBtn = find.byKey(
+          const Key('finish_reminder_dismiss_button'),
+        );
+        await tester.ensureVisible(dismissBtn);
+        await tester.tap(dismissBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+        expect(service.requestPermissionCalls, 0);
+        expect(service.scheduledCalls, isEmpty);
+        expect(settings.reminderEnabled, isFalse);
+
+        // Fresh controller loaded from persisted prefs still remembers it was shown.
+        final settings2 = LocalSettingsController(reminderService: service);
+        addTearDown(settings2.dispose);
+        await settings2.initialize(
+          onReminderTap: () {},
+          remainingActiveDays: 20,
+        );
+        expect(settings2.finishReminderOfferSeen, isTrue);
+
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              key: UniqueKey(),
+              study: studies[0],
+              nextStudy: studies[1],
+              completedCount: 1,
+              remainingActiveDays: 20,
+              settingsController: settings2,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'hidden on 2nd study, when reminders are already on, when unsupported, and in review preview mode',
+      (tester) async {
+        final studies = _studies();
+
+        // 1. 2nd study (completedCount == 2) -> hidden, and does not consume flag.
+        final settingsForSecond = await makeSettings();
+        addTearDown(settingsForSecond.dispose);
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              key: UniqueKey(),
+              study: studies[1],
+              nextStudy: studies[2],
+              completedCount: 2,
+              remainingActiveDays: 20,
+              settingsController: settingsForSecond,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+        expect(settingsForSecond.finishReminderOfferSeen, isFalse);
+
+        // 2. Reminders already enabled -> hidden.
+        final settingsEnabled = await makeSettings(alreadyEnabled: true);
+        addTearDown(settingsEnabled.dispose);
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              key: UniqueKey(),
+              study: studies[0],
+              nextStudy: studies[1],
+              completedCount: 1,
+              remainingActiveDays: 20,
+              settingsController: settingsEnabled,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+
+        // 3. Platform does not support reminders (e.g. web) -> hidden.
+        final settingsUnsupported = await makeSettings(supported: false);
+        addTearDown(settingsUnsupported.dispose);
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              key: UniqueKey(),
+              study: studies[0],
+              nextStudy: studies[1],
+              completedCount: 1,
+              remainingActiveDays: 20,
+              settingsController: settingsUnsupported,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+
+        // 4. Review preview mode -> hidden, and never marks offer seen.
+        final settingsPreview = await makeSettings();
+        addTearDown(settingsPreview.dispose);
+        await tester.pumpWidget(
+          _app(
+            StudyFinishScreen(
+              key: UniqueKey(),
+              study: studies[0],
+              nextStudy: studies[1],
+              completedCount: 1,
+              isPreview: true,
+              remainingActiveDays: 20,
+              settingsController: settingsPreview,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('finish_preview_note')), findsOneWidget);
+        expect(settingsPreview.finishReminderOfferSeen, isFalse);
+      },
+    );
+
+    testWidgets(
+      'reminder offer handles permission denial cleanly and renders without overflow at 200% scale on 320x568 in dark mode',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final studies = _studies();
+        final settings = await makeSettings(permissionGranted: false);
+        addTearDown(settings.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark(textSize: AppTextSize.large),
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: StudyFinishScreen(
+                study: studies[0],
+                nextStudy: studies[1],
+                completedCount: 1,
+                remainingActiveDays: 20,
+                settingsController: settings,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final acceptBtn = find.byKey(
+          const Key('finish_reminder_accept_button'),
+        );
+        await tester.ensureVisible(acceptBtn);
+        await tester.tap(acceptBtn);
+        await tester.pumpAndSettle();
+
+        expect(settings.reminderEnabled, isFalse);
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
+        expect(
+          find.text(
+            'Notifications are off. You can turn on reminders anytime in Settings.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

@@ -286,6 +286,10 @@ void main() {
         expect(find.text(StudyFinishScreen.previewMessage), findsOneWidget);
         expect(find.byKey(const Key('finish_progress_bar')), findsNothing);
         expect(find.byKey(const Key('finish_progress_text')), findsNothing);
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsNothing,
+        );
         expect(find.byKey(const Key('carry_verse_card')), findsOneWidget);
         expect(find.byKey(const Key('finish_up_next')), findsOneWidget);
 
@@ -380,6 +384,10 @@ void main() {
         expect(find.byKey(const Key('finish_title')), findsOneWidget);
         expect(find.byKey(const Key('finish_progress_bar')), findsOneWidget);
         expect(find.text('1 of 25 done. 24 to go.'), findsOneWidget);
+        expect(
+          find.byKey(const Key('finish_reminder_offer_card')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('finish_preview_note')), findsNothing);
         expect(find.text(StudyFinishScreen.previewMessage), findsNothing);
         expect(repo.completeStudyCalls.length, 1);
