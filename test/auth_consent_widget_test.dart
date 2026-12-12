@@ -537,4 +537,83 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Sign-in screen shows privacy note with tappable Privacy Policy and Terms of Use links',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      final authService = FakeAuthService();
+      final consentRepo = FakeConsentRepository(policyVersion: '1.0');
+      final settings = LocalSettingsController(
+        reminderService: FakeReminderService(supported: false),
+      );
+      final clock = FixedStudyClock(DateTime.utc(2026, 6, 3));
+      final repo = FakeMembershipRepository.day3Sample(
+        uid: 'uid-links',
+        clock: clock,
+      );
+      final progress = StudyProgressController(
+        repository: repo,
+        clock: clock,
+        scheduleMidnightTimer: false,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(progress.dispose);
+      addTearDown(repo.dispose);
+
+      // Offline launcher so tapping opens the in-app PolicyDocumentScreen fallback.
+      final offlineLauncher = LegalLinkLauncher(
+        reachabilityChecker: (_) async => false,
+        launcher: (_) async => false,
+      );
+
+      await tester.pumpWidget(
+        BibleStudyApp(
+          studyRepository: testRepository,
+          progressController: progress,
+          settingsController: settings,
+          authService: authService,
+          consentRepository: consentRepo,
+          legalLinkLauncher: offlineLauncher,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
+      expect(find.byKey(const Key('sign_in_privacy_note')), findsOneWidget);
+      expect(
+        find.textContaining("Next, you'll review and agree to our"),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('sign_in_privacy_link')), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(find.byKey(const Key('sign_in_terms_link')), findsOneWidget);
+      expect(find.text('Terms of Use'), findsOneWidget);
+
+      // Tap Privacy Policy -> opens Privacy Policy document and returns cleanly.
+      await tester.ensureVisible(find.byKey(const Key('sign_in_privacy_link')));
+      await tester.tap(find.byKey(const Key('sign_in_privacy_link')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('https://bible-study-john.web.app/privacy'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Tap Terms of Use -> opens Terms of Use document and returns cleanly.
+      await tester.ensureVisible(find.byKey(const Key('sign_in_terms_link')));
+      await tester.tap(find.byKey(const Key('sign_in_terms_link')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('https://bible-study-john.web.app/terms'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
+    },
+  );
 }

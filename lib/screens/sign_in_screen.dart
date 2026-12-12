@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/auth_consent_controller.dart';
 import '../theme/app_theme.dart';
+import 'policy_document_screen.dart';
 
 /// Combined welcome and Google-only sign-in screen shown to signed-out users.
 ///
@@ -9,11 +10,16 @@ import '../theme/app_theme.dart';
 /// action, keeping the separate explicit Consent screen right after sign-in
 /// for accounts that have not yet agreed to the current policy version.
 class SignInScreen extends StatelessWidget {
-  const SignInScreen({super.key, required this.controller});
+  const SignInScreen({
+    super.key,
+    required this.controller,
+    this.legalLinkLauncher,
+  });
 
   static const String iconAssetPath = 'assets/icon/splash_icon.png';
 
   final AuthConsentController controller;
+  final LegalLinkLauncher? legalLinkLauncher;
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +165,79 @@ class SignInScreen extends StatelessWidget {
                                 ? 'Signing in…'
                                 : 'Sign in with Google',
                           ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text.rich(
+                          TextSpan(
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: palette.secondaryInk,
+                            ),
+                            children: [
+                              const TextSpan(
+                                text: "Next, you'll review and agree to our ",
+                              ),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.baseline,
+                                baseline: TextBaseline.alphabetic,
+                                child: Semantics(
+                                  link: true,
+                                  child: InkWell(
+                                    key: const Key('sign_in_privacy_link'),
+                                    borderRadius: BorderRadius.circular(4),
+                                    onTap: () => PolicyDocumentScreen.open(
+                                      context,
+                                      type: PolicyDocumentType.privacy,
+                                      policyVersion:
+                                          controller.currentPolicyVersion,
+                                      launcher: legalLinkLauncher,
+                                    ),
+                                    child: Text(
+                                      'Privacy Policy',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: palette.primary,
+                                            decoration:
+                                                TextDecoration.underline,
+                                            decorationColor: palette.primary,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const TextSpan(text: ' and '),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.baseline,
+                                baseline: TextBaseline.alphabetic,
+                                child: Semantics(
+                                  link: true,
+                                  child: InkWell(
+                                    key: const Key('sign_in_terms_link'),
+                                    borderRadius: BorderRadius.circular(4),
+                                    onTap: () => PolicyDocumentScreen.open(
+                                      context,
+                                      type: PolicyDocumentType.terms,
+                                      policyVersion:
+                                          controller.currentPolicyVersion,
+                                      launcher: legalLinkLauncher,
+                                    ),
+                                    child: Text(
+                                      'Terms of Use',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: palette.primary,
+                                            decoration:
+                                                TextDecoration.underline,
+                                            decorationColor: palette.primary,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const TextSpan(text: '.'),
+                            ],
+                          ),
+                          key: const Key('sign_in_privacy_note'),
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
