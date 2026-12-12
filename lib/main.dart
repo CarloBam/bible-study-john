@@ -567,7 +567,10 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             controller: auth,
             legalLinkLauncher: _legalLinkLauncher,
           ),
-          AuthGateStatus.needsSignIn => SignInScreen(controller: auth),
+          AuthGateStatus.needsSignIn => SignInScreen(
+            controller: auth,
+            legalLinkLauncher: _legalLinkLauncher,
+          ),
           AuthGateStatus.ready => _buildAuthenticatedArea(auth),
         };
       },
