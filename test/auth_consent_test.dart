@@ -138,7 +138,7 @@ void main() {
 
   group('AuthConsentController', () {
     test(
-      'signed-out flow requires Consent -> Sign-in -> users/{uid} write',
+      'signed-out flow requires Sign-in -> Consent -> users/{uid} write',
       () async {
         const accountA = AuthUser(
           uid: 'uid-a',
@@ -157,13 +157,8 @@ void main() {
         addTearDown(controller.dispose);
 
         await controller.initialize();
-        expect(controller.status, AuthGateStatus.needsConsent);
-        expect(controller.currentPolicyVersion, '1.0');
-
-        // Accept consent while signed out -> moves to Google sign-in.
-        await controller.acceptConsent();
         expect(controller.status, AuthGateStatus.needsSignIn);
-        expect(repo.savedWrites, isEmpty);
+        expect(controller.currentPolicyVersion, '1.0');
 
         // Cancelled Google sign-in stays on sign-in with message and no write.
         await controller.signInWithGoogle();
@@ -171,9 +166,15 @@ void main() {
         expect(controller.signInNotice, isNotNull);
         expect(repo.savedWrites, isEmpty);
 
-        // Successful Google sign-in writes users/{uid} and unlocks Today.
+        // Successful Google sign-in for a new user moves to separate explicit Consent.
         auth.nextOutcome = const SignInSuccess(accountA);
         await controller.signInWithGoogle();
+        expect(controller.status, AuthGateStatus.needsConsent);
+        expect(controller.currentUser, accountA);
+        expect(repo.savedWrites, isEmpty);
+
+        // Accepting consent writes users/{uid} and unlocks Today.
+        await controller.acceptConsent();
         expect(controller.status, AuthGateStatus.ready);
         expect(controller.currentUser, accountA);
         expect(repo.savedWrites, [(uid: 'uid-a', policyVersion: '1.0')]);
@@ -196,9 +197,10 @@ void main() {
       addTearDown(controller.dispose);
 
       await controller.initialize();
-      await controller.acceptConsent();
       await controller.signInWithGoogle();
+      expect(controller.status, AuthGateStatus.needsConsent);
 
+      await controller.acceptConsent();
       expect(controller.status, AuthGateStatus.needsConsent);
       expect(controller.errorMessage, isNotNull);
       expect(repo.savedWrites, isEmpty);
@@ -274,18 +276,18 @@ void main() {
       expect(clearedCount, 1);
       expect(auth.signOutCalls, 1);
       expect(controller.currentUser, isNull);
-      expect(controller.status, AuthGateStatus.needsConsent);
+      expect(controller.status, AuthGateStatus.needsSignIn);
 
-      // Attempting sign-in without fresh consent stays blocked at needsConsent.
+      // Account B signs in -> must still explicitly consent because Account A's
+      // consent is never carried across accounts.
       auth.nextOutcome = const SignInSuccess(accountB);
       await controller.signInWithGoogle();
       expect(controller.status, AuthGateStatus.needsConsent);
-      expect(auth.signInCalls, 0);
+      expect(controller.currentUser, accountB);
+      expect(repo.records['uid-b'], isNull);
 
-      // Account B explicitly accepts consent and signs in -> writes users/uid-b.
+      // Account B explicitly accepts consent -> writes users/uid-b.
       await controller.acceptConsent();
-      expect(controller.status, AuthGateStatus.needsSignIn);
-      await controller.signInWithGoogle();
       expect(controller.status, AuthGateStatus.ready);
       expect(controller.currentUser, accountB);
       expect(repo.records['uid-b']?.policyVersion, '1.0');
@@ -356,15 +358,16 @@ void main() {
       expect(deletedUidCallback, 'uid-a');
       expect(clearedCount, 1);
       expect(controller.currentUser, isNull);
-      expect(controller.status, AuthGateStatus.needsConsent);
+      expect(controller.status, AuthGateStatus.needsSignIn);
       expect(
         controller.accountDeletedNotice,
         AuthConsentController.deletedConfirmationMessage,
       );
 
       // Rejoining later is never blocked.
-      await controller.acceptConsent();
       await controller.signInWithGoogle();
+      expect(controller.status, AuthGateStatus.needsConsent);
+      await controller.acceptConsent();
       expect(controller.status, AuthGateStatus.ready);
       expect(controller.accountDeletedNotice, isNull);
     });
@@ -405,7 +408,7 @@ void main() {
       expect(auth.deleteCalls, 2);
       expect(auth.signOutCalls, 1);
       expect(controller.currentUser, isNull);
-      expect(controller.status, AuthGateStatus.needsConsent);
+      expect(controller.status, AuthGateStatus.needsSignIn);
       expect(
         controller.accountDeletedNotice,
         AuthConsentController.deletedConfirmationMessage,
@@ -473,7 +476,7 @@ void main() {
       expect(await controller.deleteAccount(), isTrue);
       expect(repo.deletedUids, ['uid-a']);
       expect(auth.deleteCalls, 1);
-      expect(controller.status, AuthGateStatus.needsConsent);
+      expect(controller.status, AuthGateStatus.needsSignIn);
     });
   });
 }

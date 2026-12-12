@@ -7,8 +7,8 @@ import 'package:bible_study/models/auth_models.dart';
 import 'package:bible_study/models/local_settings_controller.dart';
 import 'package:bible_study/models/study.dart';
 import 'package:bible_study/models/study_progress.dart';
+import 'package:bible_study/screens/group_joined_welcome_screen.dart';
 import 'package:bible_study/screens/journey_complete_screen.dart';
-import 'package:bible_study/screens/purpose_welcome_screen.dart';
 import 'package:bible_study/screens/study_screen.dart';
 import 'package:bible_study/theme/app_theme.dart';
 import 'package:bible_study/widgets/passage_reader.dart';
@@ -92,9 +92,9 @@ void main() {
     });
   });
 
-  group('Task 1: One-time PurposeWelcomeScreen', () {
+  group('Task 1: One-time combined Welcome screen', () {
     testWidgets(
-      'new member joins group -> sees Welcome once -> Begin dismisses -> never shown again',
+      'new member joins group -> sees one combined Welcome screen -> Start Day 1 opens Day 1 -> never shown again',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         const account = AuthUser(
@@ -148,7 +148,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Joins group first -> does NOT see welcome before joining.
-        expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsNothing,
+        );
         await tester.enterText(
           find.byKey(const Key('invite_code_field')),
           'pilot-1.valid-secret',
@@ -156,9 +159,19 @@ void main() {
         await tester.tap(find.byKey(const Key('join_group_button')));
         await tester.pumpAndSettle();
 
-        // First arrival at Today shows PurposeWelcomeScreen.
-        expect(find.byKey(const Key('purpose_welcome_screen')), findsOneWidget);
-        expect(find.text('Why John wrote this book'), findsOneWidget);
+        // First arrival shows ONE combined welcome screen ("You're in" + John 20:31 + "Start Day 1").
+        expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsOneWidget,
+        );
+        expect(find.text("You're in"), findsOneWidget);
+        expect(
+          find.text(
+            'Welcome to Church Group Pilot. Day 1 is ready when you are.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text(JOHN_20_31.text), findsOneWidget);
         expect(find.text('John 20:31 · ESV'), findsOneWidget);
         expect(
@@ -167,23 +180,14 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(find.text('Begin'), findsNothing);
 
-        final beginBtn = find.byKey(const Key('purpose_welcome_begin_button'));
-        expect(beginBtn, findsOneWidget);
-        await tester.ensureVisible(beginBtn);
-        await tester.tap(beginBtn);
-        await tester.pumpAndSettle();
-
-        // Right after joining, shows the one-time "You're in" welcome screen.
-        expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
-        expect(
-          find.byKey(const Key('group_joined_welcome_screen')),
-          findsOneWidget,
+        final startDay1Btn = find.byKey(
+          const Key('group_joined_start_day1_button'),
         );
-        expect(find.text("You're in"), findsOneWidget);
-        await tester.tap(
-          find.byKey(const Key('group_joined_start_day1_button')),
-        );
+        expect(startDay1Btn, findsOneWidget);
+        await tester.ensureVisible(startDay1Btn);
+        await tester.tap(startDay1Btn);
         await tester.pumpAndSettle();
         expect(find.text('Day 1 of 25'), findsOneWidget);
 
@@ -199,9 +203,9 @@ void main() {
           'Day 1 of 25',
         );
         final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getBool(PurposeWelcomeScreen.seenPrefKey), isTrue);
+        expect(prefs.getBool(GroupJoinedWelcomeScreen.seenPrefKey), isTrue);
 
-        // Reopening the app never shows PurposeWelcomeScreen again.
+        // Reopening the app never shows the welcome screen again.
         final progress2 = StudyProgressController(
           repository: repo,
           clock: clock,
@@ -228,7 +232,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsNothing,
+        );
         expect(
           tester.widget<Text>(find.byKey(const Key('today_day_label'))).data,
           'Day 1 of 25',
@@ -237,7 +244,7 @@ void main() {
     );
 
     testWidgets(
-      'existing member already in a group sees Welcome once on first open of this version',
+      'existing member already in a group sees combined Welcome once on first open of this version',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         const account = AuthUser(
@@ -290,13 +297,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('purpose_welcome_screen')), findsOneWidget);
-        final beginBtn = find.byKey(const Key('purpose_welcome_begin_button'));
-        await tester.ensureVisible(beginBtn);
-        await tester.tap(beginBtn);
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsOneWidget,
+        );
+        expect(find.text(JOHN_20_31.text), findsOneWidget);
+        final startBtn = find.byKey(
+          const Key('group_joined_start_day1_button'),
+        );
+        await tester.ensureVisible(startBtn);
+        await tester.tap(startBtn);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('purpose_welcome_screen')), findsNothing);
+        expect(
+          find.byKey(const Key('group_joined_welcome_screen')),
+          findsNothing,
+        );
         expect(find.text('Day 2 of 25'), findsOneWidget);
       },
     );
@@ -684,7 +700,11 @@ void main() {
                   size: Size(320, 568),
                   textScaler: TextScaler.linear(2.0),
                 ),
-                child: PurposeWelcomeScreen(onBegin: () {}),
+                child: GroupJoinedWelcomeScreen(
+                  groupId: 'Testers',
+                  groupName: 'Testers',
+                  onStartDay1: () {},
+                ),
               ),
             ),
           );

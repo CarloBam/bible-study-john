@@ -7,7 +7,7 @@ import '../services/connectivity_monitor.dart';
 import '../services/consent_repository.dart';
 import 'auth_models.dart';
 
-/// Manages the Consent -> Google sign-in -> Membership/Today launch gate,
+/// Manages the Google sign-in -> Consent -> Membership/Today launch gate,
 /// policy version verification on launch and resume, immediate in-app account
 /// deletion, and strict per-account isolation.
 class AuthConsentController extends ChangeNotifier {
@@ -38,7 +38,6 @@ class AuthConsentController extends ChangeNotifier {
   AuthUser? _currentUser;
   String? _currentPolicyVersion;
   String? _storedPolicyVersion;
-  String? _pendingConsentVersion;
   bool _isBusy = false;
   String? _errorMessage;
   String? _signInNotice;
@@ -69,7 +68,6 @@ class AuthConsentController extends ChangeNotifier {
     _errorMessage = null;
     _signInNotice = null;
     _accountDeletedNotice = null;
-    _pendingConsentVersion = null;
     notifyListeners();
 
     try {
@@ -81,7 +79,7 @@ class AuthConsentController extends ChangeNotifier {
 
       if (user == null) {
         _storedPolicyVersion = null;
-        _status = AuthGateStatus.needsConsent;
+        _status = AuthGateStatus.needsSignIn;
         notifyListeners();
         return;
       }
@@ -99,12 +97,10 @@ class AuthConsentController extends ChangeNotifier {
     }
   }
 
-  /// Records acceptance of the current policy version.
+  /// Records acceptance of the current policy version for the signed-in user.
   ///
-  /// - When signed out: holds a single-use pending acceptance in memory and
-  ///   advances to Google sign-in.
-  /// - When already signed in (stale/missing consent): writes `users/{uid}`
-  ///   with server timestamp and gates access on that write succeeding.
+  /// Writes `users/{uid}` with server timestamp and gates access on that write
+  /// succeeding.
   Future<void> acceptConsent() async {
     final policyVersion = _currentPolicyVersion;
     if (policyVersion == null || _isBusy) {
@@ -117,7 +113,6 @@ class AuthConsentController extends ChangeNotifier {
 
     final user = _currentUser;
     if (user == null) {
-      _pendingConsentVersion = policyVersion;
       _status = AuthGateStatus.needsSignIn;
       notifyListeners();
       return;
@@ -132,7 +127,6 @@ class AuthConsentController extends ChangeNotifier {
       );
       await _recordSignedInUid(user.uid);
       _storedPolicyVersion = policyVersion;
-      _pendingConsentVersion = null;
       _status = AuthGateStatus.ready;
     } catch (_) {
       _errorMessage = 'Could not save your consent right now. Check your connection and try again.';
@@ -143,33 +137,13 @@ class AuthConsentController extends ChangeNotifier {
     }
   }
 
-  /// Returns from the Google sign-in screen to Consent, clearing any pending
-  /// acceptance so the user must explicitly agree again.
-  void returnToConsent() {
-    if (_isBusy) {
-      return;
-    }
-    _pendingConsentVersion = null;
-    _errorMessage = null;
-    _signInNotice = null;
-    _status = _currentPolicyVersion == null
-        ? AuthGateStatus.policyLoadError
-        : AuthGateStatus.needsConsent;
-    notifyListeners();
-  }
-
-  /// Runs Google sign-in, binds pending consent to the selected account by
-  /// writing `users/{uid}`, and gates access on that write.
+  /// Runs Google sign-in, enforces per-account isolation, and verifies whether
+  /// the signed-in account has already accepted the current policy version.
+  ///
+  /// New accounts (or accounts with stale consent) are sent to the separate
+  /// explicit Consent screen before any group or membership access is allowed.
   Future<void> signInWithGoogle() async {
     if (_isBusy) {
-      return;
-    }
-
-    final pendingVersion = _pendingConsentVersion;
-    if (pendingVersion == null || pendingVersion != _currentPolicyVersion) {
-      _pendingConsentVersion = null;
-      _status = AuthGateStatus.needsConsent;
-      notifyListeners();
       return;
     }
 
@@ -192,39 +166,17 @@ class AuthConsentController extends ChangeNotifier {
           await _enforceAccountIsolation(user.uid);
           _currentUser = user;
 
-          // Pending acceptance is single-use and never reused across accounts.
-          _pendingConsentVersion = null;
-
-          // Re-verify the latest policy version before binding acceptance.
           final latestVersion = await consentRepository
               .fetchCurrentPolicyVersion();
           _currentPolicyVersion = latestVersion;
-
-          if (latestVersion != pendingVersion) {
-            _storedPolicyVersion = null;
-            _errorMessage = 'Our Privacy Policy or Terms changed while you were signing in. Please review and agree to the latest version.';
-            _status = AuthGateStatus.needsConsent;
-            return;
-          }
-
-          try {
-            await consentRepository.saveUserConsent(
-              uid: user.uid,
-              policyVersion: latestVersion,
-            );
-            await _recordSignedInUid(user.uid);
-            _storedPolicyVersion = latestVersion;
-            _status = AuthGateStatus.ready;
-          } catch (_) {
-            _storedPolicyVersion = null;
-            _errorMessage = 'Signed in, but we could not save your consent. Check your connection and tap Continue to try again.';
-            _status = AuthGateStatus.needsConsent;
-          }
+          await _verifySignedInUserConsent(user.uid, latestVersion);
       }
     } catch (_) {
       _errorMessage =
           'Could not complete sign-in. Check your connection and try again.';
-      _status = AuthGateStatus.needsSignIn;
+      _status = _currentUser == null
+          ? AuthGateStatus.needsSignIn
+          : AuthGateStatus.needsConsent;
     } finally {
       _isBusy = false;
       notifyListeners();
@@ -309,7 +261,6 @@ class AuthConsentController extends ChangeNotifier {
       }
 
       // 3. Clear local user-specific data, cancel reminders, and sign out of Google.
-      _pendingConsentVersion = null;
       _storedPolicyVersion = null;
       _currentUser = null;
 
@@ -327,7 +278,7 @@ class AuthConsentController extends ChangeNotifier {
       _accountDeletedNotice = deletedConfirmationMessage;
       _status = _currentPolicyVersion == null
           ? AuthGateStatus.policyLoadError
-          : AuthGateStatus.needsConsent;
+          : AuthGateStatus.needsSignIn;
       return true;
     } on FirebaseException catch (e) {
       debugPrint('[deleteAccount] path=firestore_exception code=${e.code}');
@@ -385,7 +336,6 @@ class AuthConsentController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _pendingConsentVersion = null;
       _storedPolicyVersion = null;
       _currentUser = null;
 
@@ -396,7 +346,7 @@ class AuthConsentController extends ChangeNotifier {
       await authService.signOut();
       _status = _currentPolicyVersion == null
           ? AuthGateStatus.policyLoadError
-          : AuthGateStatus.needsConsent;
+          : AuthGateStatus.needsSignIn;
     } finally {
       _isBusy = false;
       notifyListeners();
@@ -415,7 +365,6 @@ class AuthConsentController extends ChangeNotifier {
       await _recordSignedInUid(uid);
       _status = AuthGateStatus.ready;
     } else {
-      _pendingConsentVersion = null;
       _status = AuthGateStatus.needsConsent;
     }
     notifyListeners();
