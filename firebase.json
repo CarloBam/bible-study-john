@@ -67,18 +67,13 @@
     },
     {
       "site": "johnstudy",
-      "public": "hosting/short",
+      "public": "hosting/public",
+      "cleanUrls": true,
+      "trailingSlash": false,
       "ignore": [
         "firebase.json",
         "**/.*",
         "**/node_modules/**"
-      ],
-      "redirects": [
-        {
-          "source": "**",
-          "destination": "https://bible-study-john.web.app/join",
-          "type": 301
-        }
       ],
       "headers": [
         {

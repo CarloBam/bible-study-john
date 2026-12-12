@@ -91,7 +91,7 @@ void main() {
   });
 
   group('Hosting static pages & firebase.json', () {
-    test('firebase.json configures policy site and short-link redirect site with strict security headers while preserving Firestore and emulators', () {
+    test('firebase.json configures both bible-study-john and johnstudy to serve hosting/public identically with strict security headers while preserving Firestore and emulators', () {
       final config = jsonDecode(
         File('firebase.json').readAsStringSync(),
       ) as Map<String, dynamic>;
@@ -103,6 +103,7 @@ void main() {
       );
       expect(policySite['public'], 'hosting/public');
       expect(policySite['cleanUrls'], isTrue);
+      expect(policySite['trailingSlash'], isFalse);
       final headersList = policySite['headers'] as List<dynamic>;
       final globalHeaders =
           (headersList.first as Map<String, dynamic>)['headers']
@@ -115,27 +116,16 @@ void main() {
       expect(csp, isNot(contains('unsafe-inline')));
       expect(csp, isNot(contains('sha256-')));
 
-      final shortSite = hostingSites.firstWhere(
+      final mainSite = hostingSites.firstWhere(
         (site) => site['site'] == 'johnstudy',
       );
-      expect(shortSite['public'], 'hosting/short');
-      final redirects = (shortSite['redirects'] as List<dynamic>)
-          .cast<Map<String, dynamic>>();
-      expect(redirects, hasLength(1));
-      expect(redirects.first['source'], '**');
-      expect(
-        redirects.first['destination'],
-        'https://bible-study-john.web.app/join',
-      );
-      expect(redirects.first['type'], 301);
-      expect(shortSite['headers'], policySite['headers']);
-
-      final shortFallback = File('hosting/short/index.html');
-      expect(shortFallback.existsSync(), isTrue);
-      final shortHtml = shortFallback.readAsStringSync();
-      expect(shortHtml, contains('https://bible-study-john.web.app/join'));
-      expect(shortHtml, isNot(contains('Carlo')));
-      expect(shortHtml, isNot(contains('—')));
+      expect(mainSite['public'], 'hosting/public');
+      expect(mainSite['cleanUrls'], isTrue);
+      expect(mainSite['trailingSlash'], isFalse);
+      expect(mainSite['ignore'], policySite['ignore']);
+      expect(mainSite['headers'], policySite['headers']);
+      expect(mainSite.containsKey('redirects'), isFalse);
+      expect(Directory('hosting/short').existsSync(), isFalse);
 
       expect(
         (config['firestore'] as Map<String, dynamic>)['rules'],
@@ -331,19 +321,27 @@ void main() {
         expect(styles.toLowerCase(), isNot(contains('#0c1c38')));
         expect(styles.toLowerCase(), isNot(contains('#16305a')));
 
-        for (final htmlPath in [
-          'hosting/public/index.html',
-          'hosting/public/join.html',
-          'hosting/public/privacy.html',
-          'hosting/public/terms.html',
-          'hosting/public/delete-account.html',
-          'hosting/public/404.html',
-        ]) {
+        final canonicalExpected = <String, String>{
+          'hosting/public/index.html': 'https://johnstudy.web.app/',
+          'hosting/public/join.html': 'https://johnstudy.web.app/join',
+          'hosting/public/privacy.html': 'https://johnstudy.web.app/privacy',
+          'hosting/public/terms.html': 'https://johnstudy.web.app/terms',
+          'hosting/public/delete-account.html':
+              'https://johnstudy.web.app/delete-account',
+          'hosting/public/404.html': 'https://johnstudy.web.app/404',
+        };
+        for (final entry in canonicalExpected.entries) {
+          final htmlPath = entry.key;
           final html = File(htmlPath).readAsStringSync();
           expect(
             html,
             contains('<meta name="theme-color" content="#FBF1D3">'),
             reason: htmlPath,
+          );
+          expect(
+            html,
+            contains('<link rel="canonical" href="${entry.value}">'),
+            reason: 'Missing canonical link in $htmlPath',
           );
           expect(
             html,

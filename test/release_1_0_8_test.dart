@@ -73,7 +73,7 @@ void main() {
       () {
         expect(
           RemoteAppConfig.empty.effectiveShareUrl,
-          'https://bible-study-john.web.app/join',
+          'https://johnstudy.web.app/join',
         );
         final withCustom = RemoteAppConfig.fromMap({
           'shareUrl': 'https://example.org/join-john',
@@ -83,10 +83,7 @@ void main() {
         final withInvalid = RemoteAppConfig.fromMap({
           'shareUrl': 'javascript:alert(1)',
         });
-        expect(
-          withInvalid.effectiveShareUrl,
-          'https://bible-study-john.web.app/join',
-        );
+        expect(withInvalid.effectiveShareUrl, 'https://johnstudy.web.app/join');
       },
     );
   });
@@ -737,7 +734,7 @@ void main() {
       (WidgetTester tester) async {
         final shared = await openSettingsAndShare(tester, config: null);
         expect(shared, [
-          "I've been doing a 25-day Bible study on the Gospel of John. You can join here: https://bible-study-john.web.app/join",
+          "I've been doing a 25-day Bible study on the Gospel of John. You can join here: https://johnstudy.web.app/join",
         ]);
       },
     );

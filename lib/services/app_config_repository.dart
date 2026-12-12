@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 const int currentAppBuildNumber = 9;
 
 /// Default link included when sharing the app if `config/app.shareUrl` is absent.
-const String defaultAppShareUrl = 'https://bible-study-john.web.app/join';
+const String defaultAppShareUrl = 'https://johnstudy.web.app/join';
 
 /// Google Play Store listing URL for Android update prompts.
 final Uri playStoreListingUri = Uri.parse(
