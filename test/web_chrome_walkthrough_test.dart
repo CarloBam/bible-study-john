@@ -117,15 +117,11 @@ void main() {
         expect(find.byKey(const Key('web_phone_frame_backdrop')), findsNothing);
       }
 
-      // 1. First-launch welcome -> Consent -> Google Sign-in.
-      expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
-        findsOneWidget,
-      );
+      // 1. Combined Welcome + Google Sign-in -> explicit Consent.
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
       expect(find.text('Welcome to Bible Study: John'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const Key('first_launch_get_started_button')),
-      );
+      expect(find.text('Sign in with Google'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('google_sign_in_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('A quick note on your privacy'), findsOneWidget);
@@ -138,10 +134,6 @@ void main() {
       await tester.tap(consentContinue);
       await tester.pumpAndSettle();
 
-      expect(find.text('Sign in with Google'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('google_sign_in_button')));
-      await tester.pumpAndSettle();
-
       // 2. Join group.
       expect(find.text('Enter your invite code'), findsOneWidget);
       await tester.enterText(
@@ -151,20 +143,16 @@ void main() {
       await tester.tap(find.byKey(const Key('join_group_button')));
       await tester.pumpAndSettle();
 
-      // 3. One-time Welcome page -> Begin -> You're in welcome -> Start Day 1.
-      expect(find.byKey(const Key('purpose_welcome_screen')), findsOneWidget);
-      final beginBtn = find.byKey(const Key('purpose_welcome_begin_button'));
-      await tester.ensureVisible(beginBtn);
-      await tester.tap(beginBtn);
-      await tester.pumpAndSettle();
-
+      // 3. Combined Welcome ("You're in" + John 20:31) -> Start Day 1.
       expect(
         find.byKey(const Key('group_joined_welcome_screen')),
         findsOneWidget,
       );
-      await tester.tap(
-        find.byKey(const Key('group_joined_start_day1_button')),
+      final startDay1Btn = find.byKey(
+        const Key('group_joined_start_day1_button'),
       );
+      await tester.ensureVisible(startDay1Btn);
+      await tester.tap(startDay1Btn);
       await tester.pumpAndSettle();
 
       // 4. Full lesson (Day 1): thread badge sheet + guided pace -> Mark as done.

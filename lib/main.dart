@@ -15,7 +15,6 @@ import 'models/local_settings_controller.dart';
 import 'models/study.dart';
 import 'models/study_progress.dart';
 import 'screens/consent_screen.dart';
-import 'screens/first_launch_welcome_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/join_group_screen.dart';
 import 'screens/remote_notice_screen.dart';
@@ -24,6 +23,7 @@ import 'services/app_config_repository.dart';
 import 'services/auth_service.dart';
 import 'services/consent_repository.dart';
 import 'services/feedback_repository.dart';
+import 'services/install_referrer_service.dart';
 import 'services/legal_links.dart';
 import 'services/membership_repository.dart';
 import 'theme/app_theme.dart';
@@ -93,6 +93,7 @@ class BibleStudyApp extends StatefulWidget {
     this.verseSharer = const SystemVerseSharer(),
     this.appSharer,
     this.mailtoLauncher,
+    this.installReferrerService,
   });
 
   final StudyRepository studyRepository;
@@ -116,6 +117,7 @@ class BibleStudyApp extends StatefulWidget {
   final VerseSharer verseSharer;
   final Future<void> Function(String text)? appSharer;
   final Future<bool> Function(Uri uri)? mailtoLauncher;
+  final InstallReferrerService? installReferrerService;
 
   @override
   State<BibleStudyApp> createState() => _BibleStudyAppState();
@@ -136,11 +138,16 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
   late final LegalLinkLauncher _legalLinkLauncher;
   late final FeedbackRepository _feedbackRepository;
   late final AppConfigRepository _appConfigRepository;
+  late final InstallReferrerService _installReferrerService;
   late final ValueNotifier<int> _openTodaySignal;
   late final AppLifecycleListener _lifecycleListener;
   late Future<List<Study>> _studiesFuture;
 
   RemoteAppConfig? _remoteAppConfig;
+  String? _prefilledInviteCode;
+  bool _referrerLoaded = false;
+  bool _autoJoinAttempted = false;
+  bool _isAutoJoining = false;
   bool _remoteNoticeDismissed = false;
   bool _launchGreetingPlayed = false;
   AuthGateStatus? _lastAuthStatus;
@@ -193,6 +200,9 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         widget.feedbackRepository ?? FirestoreFeedbackRepository();
     _appConfigRepository =
         widget.appConfigRepository ?? FirestoreAppConfigRepository();
+    _installReferrerService =
+        widget.installReferrerService ??
+        const PlayStoreInstallReferrerService();
     _openTodaySignal = ValueNotifier<int>(0);
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleAppResumed,
@@ -205,6 +215,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   Future<void> _bootstrap() async {
     final configFuture = _loadRemoteAppConfig();
+    final referrerFuture = _loadInstallReferrer();
     final launchedFromReminder = await _settingsController.initialize(
       onReminderTap: _openTodayFromReminder,
       remainingActiveDays: _progressController.remainingActiveDays,
@@ -217,9 +228,60 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
     );
     await _authConsentController.initialize();
     await configFuture;
+    await referrerFuture;
     if (launchedFromReminder && mounted) {
       _openTodayFromReminder();
     }
+  }
+
+  Future<void> _loadInstallReferrer() async {
+    final code = await InstallReferrerStore.loadOrFetchInviteCode(
+      service: _installReferrerService,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _referrerLoaded = true;
+      if (code != null) {
+        _prefilledInviteCode = code;
+      }
+    });
+    _maybeAutoJoinWithReferrer();
+  }
+
+  void _maybeAutoJoinWithReferrer() {
+    if (!mounted || !_referrerLoaded || _autoJoinAttempted || _isAutoJoining) {
+      return;
+    }
+    final code = _prefilledInviteCode;
+    if (code == null || code.isEmpty) {
+      return;
+    }
+    if (_authConsentController.status != AuthGateStatus.ready ||
+        _progressController.status != MembershipLoadStatus.needsGroup ||
+        _progressController.isBusy) {
+      return;
+    }
+    _autoJoinAttempted = true;
+    setState(() {
+      _isAutoJoining = true;
+    });
+    unawaited(_runAutoJoinWithReferrer(code));
+  }
+
+  Future<void> _runAutoJoinWithReferrer(String code) async {
+    final joined = await _progressController.joinGroupWithCode(code);
+    if (!mounted) {
+      return;
+    }
+    if (joined) {
+      _prefilledInviteCode = null;
+      unawaited(InstallReferrerStore.clearSavedInviteCode());
+    }
+    setState(() {
+      _isAutoJoining = false;
+    });
   }
 
   Future<void> _loadRemoteAppConfig() async {
@@ -247,6 +309,7 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
 
   Future<void> _clearAccountState() async {
     _loadedProgressUid = null;
+    _isAutoJoining = false;
     await _progressController.clearForSignOut();
     await _settingsController.cancelAllReminders();
   }
@@ -281,8 +344,16 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
         nextStatus == MembershipLoadStatus.needsGroup) {
       _scaffoldMessengerKey.currentState?.clearSnackBars();
     }
+    if (nextStatus == MembershipLoadStatus.needsGroup) {
+      _maybeAutoJoinWithReferrer();
+    }
     if (_lastMembershipStatus != MembershipLoadStatus.ready &&
         nextStatus == MembershipLoadStatus.ready) {
+      _isAutoJoining = false;
+      if (_prefilledInviteCode != null) {
+        _prefilledInviteCode = null;
+        unawaited(InstallReferrerStore.clearSavedInviteCode());
+      }
       // Once the group's closesAt is loaded, refresh reminder bounds cleanly.
       unawaited(
         _settingsController.refreshOnResume(
@@ -369,11 +440,15 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
                 : auth.initialize,
             onSignOut: auth.signOut,
           ),
-          MembershipLoadStatus.needsGroup => JoinGroupScreen(
-            key: ValueKey<String>('join_${uid ?? 'none'}'),
-            progressController: _progressController,
-            authConsentController: auth,
-          ),
+          MembershipLoadStatus.needsGroup =>
+            _isAutoJoining
+                ? const _AutoJoiningGroupScreen()
+                : JoinGroupScreen(
+                    key: ValueKey<String>('join_${uid ?? 'none'}'),
+                    progressController: _progressController,
+                    authConsentController: auth,
+                    initialInviteCode: _prefilledInviteCode,
+                  ),
           MembershipLoadStatus.ready => FutureBuilder<List<Study>>(
             future: _studiesFuture,
             builder: (context, snapshot) {
@@ -497,22 +572,13 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
             onRetry: auth.initialize,
             onSignOut: auth.signOut,
           ),
-          AuthGateStatus.needsConsent =>
-            (!_settingsController.firstLaunchWelcomeSeen &&
-                    auth.currentUser == null &&
-                    !auth.isPolicyUpdatePrompt &&
-                    auth.accountDeletedNotice == null)
-                ? FirstLaunchWelcomeScreen(
-                    onGetStarted:
-                        _settingsController.markFirstLaunchWelcomeSeen,
-                  )
-                : ConsentScreen(
-                    key: ValueKey<String>(
-                      'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
-                    ),
-                    controller: auth,
-                    legalLinkLauncher: _legalLinkLauncher,
-                  ),
+          AuthGateStatus.needsConsent => ConsentScreen(
+            key: ValueKey<String>(
+              'consent_${auth.currentUser?.uid ?? 'signed_out'}_${auth.currentPolicyVersion}',
+            ),
+            controller: auth,
+            legalLinkLauncher: _legalLinkLauncher,
+          ),
           AuthGateStatus.needsSignIn => SignInScreen(controller: auth),
           AuthGateStatus.ready => _buildAuthenticatedArea(auth),
         };
@@ -550,6 +616,42 @@ class _BibleStudyAppState extends State<BibleStudyApp> {
           home: _buildRootHome(),
         );
       },
+    );
+  }
+}
+
+class _AutoJoiningGroupScreen extends StatelessWidget {
+  const _AutoJoiningGroupScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppTheme.paletteOf(context);
+    return Scaffold(
+      key: const Key('auto_joining_group_screen'),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(
+                  semanticsLabel: 'Joining John Study Group',
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Joining John Study Group...',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: palette.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

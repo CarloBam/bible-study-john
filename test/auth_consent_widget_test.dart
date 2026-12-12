@@ -41,7 +41,7 @@ void main() {
   });
 
   testWidgets(
-    'Full consent flow: plain-language summary (no Analytics), offline Privacy/Terms fallbacks, unticked checkbox -> Google sign-in cancel/retry -> Today',
+    'Full auth & consent flow: combined Welcome + Sign in (cancel/retry) -> separate explicit Consent (plain-language summary, no Analytics, offline Privacy/Terms fallbacks, unticked checkbox) -> Today',
     (WidgetTester tester) async {
       const accountA = AuthUser(
         uid: 'uid-a',
@@ -92,9 +92,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Fresh install starts on FirstLaunchWelcomeScreen before Consent.
+      // Fresh signed-out launch starts directly on combined Welcome + Sign in
+      // (no separate "Get started" step).
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
       expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
+        find.byKey(const Key('first_launch_welcome_icon')),
         findsOneWidget,
       );
       expect(find.text('Welcome to Bible Study: John'), findsOneWidget);
@@ -104,9 +106,21 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(
-        find.byKey(const Key('first_launch_get_started_button')),
-      );
+      expect(find.text('Get started'), findsNothing);
+
+      // Cancel Google sign-in -> stays on Sign-in with clear message and no consent writes.
+      final googleButton = find.byKey(const Key('google_sign_in_button'));
+      expect(find.text('Sign in with Google'), findsOneWidget);
+      await tester.ensureVisible(googleButton);
+      await tester.tap(googleButton);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sign_in_cancelled_notice')), findsOneWidget);
+      expect(consentRepo.savedWrites, isEmpty);
+
+      // Succeed Google sign-in -> advances to separate explicit Consent screen.
+      authService.nextOutcome = const SignInSuccess(accountA);
+      await tester.ensureVisible(googleButton);
+      await tester.tap(googleButton);
       await tester.pumpAndSettle();
 
       // Moves to Consent screen with softened tone, plain-language summary, and no Analytics.
@@ -171,22 +185,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(continueFinder).onPressed, isNotNull);
 
-      // Continue advances to Google sign-in.
+      // Continue writes users/uid-a and lands on Today.
       await tester.ensureVisible(continueFinder);
       await tester.tap(continueFinder);
-      await tester.pumpAndSettle();
-      expect(find.text('Sign in with Google'), findsOneWidget);
-
-      // Cancel Google sign-in -> stays on Sign-in with clear message.
-      final googleButton = find.byKey(const Key('google_sign_in_button'));
-      await tester.tap(googleButton);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('sign_in_cancelled_notice')), findsOneWidget);
-      expect(consentRepo.savedWrites, isEmpty);
-
-      // Succeed Google sign-in -> writes users/uid-a and lands on Today.
-      authService.nextOutcome = const SignInSuccess(accountA);
-      await tester.tap(googleButton);
       await tester.pumpAndSettle();
 
       expect(consentRepo.savedWrites, [(uid: 'uid-a', policyVersion: '1.0')]);
@@ -292,15 +293,17 @@ void main() {
       await tester.tap(signOutButton);
       await tester.pumpAndSettle();
 
-      // Progress cleared, reminders cancelled & disabled, back on unticked Consent
-      // (and first-launch welcome is NOT shown again).
+      // Progress cleared, reminders cancelled & disabled, back on combined
+      // Welcome + Sign-in screen.
       expect(progress.completedCount, 0);
       expect(settings.reminderEnabled, isFalse);
       expect(reminderService.cancelCalls, greaterThanOrEqualTo(1));
-      expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
+
+      // Account B signs in -> gets fresh unticked Consent screen -> agrees ->
+      // starts cleanly on Today with Day 1 and reminders off.
+      await tester.tap(find.byKey(const Key('google_sign_in_button')));
+      await tester.pumpAndSettle();
       expect(find.text('A quick note on your privacy'), findsOneWidget);
 
       final continueButton = find.byKey(const Key('consent_continue_button'));
@@ -308,15 +311,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
 
-      // Account B agrees & signs in -> starts cleanly on Today with Day 1 and reminders off.
       await tester.ensureVisible(find.byKey(const Key('consent_checkbox')));
       await tester.tap(find.byKey(const Key('consent_checkbox')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(continueButton);
       await tester.tap(continueButton);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('google_sign_in_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Day 3 of 25'), findsOneWidget);
@@ -399,7 +398,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final authService = FakeAuthService(nextOutcome: const SignInCancelled());
+      const accountA = AuthUser(uid: 'uid-a', email: 'a@example.com');
+      final authService = FakeAuthService(
+        nextOutcome: const SignInSuccess(accountA),
+      );
       final consentRepo = FakeConsentRepository(policyVersion: '1.0');
       final settings = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
@@ -439,19 +441,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // Welcome screen renders cleanly at 200% scale on 320x568.
-      expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
-        findsOneWidget,
-      );
-      final getStartedFinder = find.byKey(
-        const Key('first_launch_get_started_button'),
-      );
-      await tester.scrollUntilVisible(getStartedFinder, 200);
-      await tester.tap(getStartedFinder);
+      // Combined Welcome + Sign-in screen renders cleanly at 200% scale on 320x568.
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
+      final signInFinder = find.byKey(const Key('google_sign_in_button'));
+      await tester.scrollUntilVisible(signInFinder, 200);
+      await tester.tap(signInFinder);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // Explicit Consent screen renders cleanly at 200% scale on 320x568.
+      expect(find.text('A quick note on your privacy'), findsOneWidget);
       final checkboxFinder = find.byKey(const Key('consent_checkbox'));
       await tester.scrollUntilVisible(checkboxFinder, 200);
       await tester.tap(checkboxFinder);
@@ -461,17 +460,23 @@ void main() {
       await tester.scrollUntilVisible(continueFinder, 200);
       await tester.tap(continueFinder);
       await tester.pumpAndSettle();
-      expect(find.text('Sign in with Google'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'First-launch welcome screen shows once per install before privacy screen, then never again',
+    'Combined Welcome + Sign in has no separate Get started step and transitions directly to explicit Consent',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
 
-      final authService1 = FakeAuthService();
+      const account = AuthUser(
+        uid: 'uid-welcome',
+        displayName: 'Welcome Reader',
+        email: 'welcome@example.com',
+      );
+      final authService1 = FakeAuthService(
+        nextOutcome: const SignInSuccess(account),
+      );
       final consentRepo1 = FakeConsentRepository(policyVersion: '1.0');
       final settings1 = LocalSettingsController(
         reminderService: FakeReminderService(supported: false),
@@ -490,7 +495,7 @@ void main() {
       addTearDown(progress1.dispose);
       addTearDown(repo1.dispose);
 
-      // First launch: shows warm welcome screen with icon, title, intro, and Get started.
+      // First launch shows the warm welcome intro and Sign in with Google on one screen.
       await tester.pumpWidget(
         BibleStudyApp(
           key: const ValueKey<String>('launch_1'),
@@ -503,10 +508,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('sign_in_screen')), findsOneWidget);
       expect(
         find.byKey(const Key('first_launch_welcome_icon')),
         findsOneWidget,
@@ -518,18 +520,14 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text('Get started'), findsNothing);
       expect(find.text('A quick note on your privacy'), findsNothing);
 
-      // Tapping Get started saves the flag and moves to the softened privacy screen.
-      await tester.tap(
-        find.byKey(const Key('first_launch_get_started_button')),
-      );
+      // Tapping Sign in with Google moves straight to the explicit Consent screen.
+      await tester.tap(find.byKey(const Key('google_sign_in_button')));
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('sign_in_screen')), findsNothing);
       expect(find.text('A quick note on your privacy'), findsOneWidget);
       expect(
         find.text(
@@ -537,47 +535,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getBool(LocalSettingsController.firstLaunchWelcomeSeenKey),
-        isTrue,
-      );
-
-      // Second launch (fresh app + fresh controllers, same SharedPreferences):
-      // skips welcome screen and opens straight on the privacy screen.
-      final settings2 = LocalSettingsController(
-        reminderService: FakeReminderService(supported: false),
-      );
-      final repo2 = FakeMembershipRepository.day3Sample(
-        uid: 'uid-welcome',
-        clock: clock,
-      );
-      final progress2 = StudyProgressController(
-        repository: repo2,
-        clock: clock,
-        scheduleMidnightTimer: false,
-      );
-      addTearDown(settings2.dispose);
-      addTearDown(progress2.dispose);
-      addTearDown(repo2.dispose);
-
-      await tester.pumpWidget(
-        BibleStudyApp(
-          key: const ValueKey<String>('launch_2'),
-          studyRepository: testRepository,
-          progressController: progress2,
-          settingsController: settings2,
-          authService: FakeAuthService(),
-          consentRepository: FakeConsentRepository(policyVersion: '1.0'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('first_launch_welcome_screen')),
-        findsNothing,
-      );
-      expect(find.text('A quick note on your privacy'), findsOneWidget);
     },
   );
 }

@@ -159,10 +159,43 @@ class InviteCodeParts {
   final String groupId;
   final String secret;
 
-  /// Parses `groupId.secret`. Returns `null` if malformed or containing path
+  static const Set<String> _surroundingQuotes = {
+    '"',
+    "'",
+    '“',
+    '”',
+    '‘',
+    '’',
+    '`',
+  };
+
+  /// Trims leading/trailing whitespace and strips surrounding straight or
+  /// curly quotation marks from a pasted invite code.
+  static String cleanRawInput(String raw) {
+    var cleaned = raw.trim();
+    while (cleaned.isNotEmpty) {
+      final first = cleaned[0];
+      final last = cleaned[cleaned.length - 1];
+      final stripStart = _surroundingQuotes.contains(first);
+      final stripEnd = _surroundingQuotes.contains(last);
+      if (!stripStart && !stripEnd) {
+        break;
+      }
+      final startIndex = stripStart ? 1 : 0;
+      final endIndex = stripEnd ? cleaned.length - 1 : cleaned.length;
+      if (startIndex >= endIndex) {
+        return '';
+      }
+      cleaned = cleaned.substring(startIndex, endIndex).trim();
+    }
+    return cleaned;
+  }
+
+  /// Parses `groupId.secret`. Trims whitespace and strips surrounding quotes
+  /// before validating. Returns `null` if malformed or containing path
   /// separators or whitespace.
   static InviteCodeParts? tryParse(String raw) {
-    final trimmed = raw.trim();
+    final trimmed = cleanRawInput(raw);
     final dotIndex = trimmed.indexOf('.');
     if (dotIndex <= 0 || dotIndex >= trimmed.length - 1) {
       return null;

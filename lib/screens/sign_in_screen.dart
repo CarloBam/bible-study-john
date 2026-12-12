@@ -3,9 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../models/auth_consent_controller.dart';
 import '../theme/app_theme.dart';
 
-/// Google-only sign-in screen shown immediately after Consent is accepted.
+/// Combined welcome and Google-only sign-in screen shown to signed-out users.
+///
+/// Displays the warm first-run introduction alongside the Sign in with Google
+/// action, keeping the separate explicit Consent screen right after sign-in
+/// for accounts that have not yet agreed to the current policy version.
 class SignInScreen extends StatelessWidget {
   const SignInScreen({super.key, required this.controller});
+
+  static const String iconAssetPath = 'assets/icon/splash_icon.png';
 
   final AuthConsentController controller;
 
@@ -19,97 +25,146 @@ class SignInScreen extends StatelessWidget {
         final readingStyle = AppTheme.readingStyle(context);
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Sign in')),
+          key: const Key('sign_in_screen'),
           body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Sign in with Google',
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Use your Google account to save your agreement and open your 25-day Gospel of John study.',
-                            style: readingStyle,
-                          ),
-                          if (controller.signInNotice != null) ...[
-                            const SizedBox(height: 16),
-                            Container(
-                              key: const Key('sign_in_cancelled_notice'),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: palette.primaryContainer,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: palette.primary,
-                                  width: 1.5,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 64).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: ExcludeSemantics(
+                            child: Image.asset(
+                              iconAssetPath,
+                              key: const Key('first_launch_welcome_icon'),
+                              width: 144,
+                              height: 144,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 96,
+                                height: 96,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: palette.primaryContainer,
                                 ),
-                              ),
-                              child: Text(
-                                controller.signInNotice!,
-                                style: theme.textTheme.bodyMedium?.copyWith(
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.auto_stories_rounded,
+                                  size: 48,
                                   color: palette.onPrimaryContainer,
                                 ),
                               ),
                             ),
-                          ],
-                          if (controller.errorMessage != null) ...[
-                            const SizedBox(height: 16),
-                            Container(
-                              key: const Key('sign_in_error_notice'),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: palette.errorContainer,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: palette.error,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Text(
-                                controller.errorMessage!,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: palette.onErrorContainer,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 24),
-                          FilledButton.icon(
-                            key: const Key('google_sign_in_button'),
-                            onPressed: controller.isBusy
-                                ? null
-                                : controller.signInWithGoogle,
-                            icon: const Icon(Icons.login),
-                            label: Text(
-                              controller.isBusy
-                                  ? 'Signing in…'
-                                  : 'Continue with Google',
-                            ),
                           ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            key: const Key('back_to_consent_button'),
-                            onPressed: controller.isBusy
-                                ? null
-                                : controller.returnToConsent,
-                            child: const Text('Back to consent'),
+                        ),
+                        const SizedBox(height: 24),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Welcome to Bible Study: John',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineMedium,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          "Thank you for joining. Over 25 days you'll pray, read and reflect through the Gospel of John, one short study at a time.",
+                          textAlign: TextAlign.center,
+                          style: readingStyle.copyWith(
+                            color: palette.secondaryInk,
+                          ),
+                        ),
+                        if (controller.accountDeletedNotice != null) ...[
+                          const SizedBox(height: 20),
+                          Container(
+                            key: const Key('account_deleted_notice'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: palette.primaryContainer,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: palette.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              controller.accountDeletedNotice!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: palette.onPrimaryContainer,
+                              ),
+                            ),
                           ),
                         ],
-                      ),
+                        if (controller.signInNotice != null) ...[
+                          const SizedBox(height: 20),
+                          Container(
+                            key: const Key('sign_in_cancelled_notice'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: palette.primaryContainer,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: palette.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              controller.signInNotice!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: palette.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (controller.errorMessage != null) ...[
+                          const SizedBox(height: 20),
+                          Container(
+                            key: const Key('sign_in_error_notice'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: palette.errorContainer,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: palette.error,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              controller.errorMessage!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: palette.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 32),
+                        FilledButton.icon(
+                          key: const Key('google_sign_in_button'),
+                          onPressed: controller.isBusy
+                              ? null
+                              : controller.signInWithGoogle,
+                          icon: const Icon(Icons.login),
+                          label: Text(
+                            controller.isBusy
+                                ? 'Signing in…'
+                                : 'Sign in with Google',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         );

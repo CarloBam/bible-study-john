@@ -17,7 +17,6 @@ import '../widgets/verse_share.dart';
 import 'group_joined_welcome_screen.dart';
 import 'journey_complete_screen.dart';
 import 'progress_screen.dart';
-import 'purpose_welcome_screen.dart';
 import 'settings_screen.dart';
 import 'study_screen.dart';
 import 'today_screen.dart';
@@ -102,7 +101,7 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _loadWelcomeSeen() async {
     final prefs = await SharedPreferences.getInstance();
-    final seen = prefs.getBool(PurposeWelcomeScreen.seenPrefKey) ?? false;
+    final seen = prefs.getBool(GroupJoinedWelcomeScreen.seenPrefKey) ?? false;
     if (!mounted) {
       return;
     }
@@ -111,15 +110,23 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
-  Future<void> _dismissWelcome() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(PurposeWelcomeScreen.seenPrefKey, true);
-    if (!mounted) {
-      return;
+  Future<void> _handleCompleteWelcome() async {
+    final shouldOpenDay1 =
+        widget.progressController.hasPendingJoinWelcome ||
+        widget.progressController.completedCount == 0;
+    if (_welcomeSeen != true) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(GroupJoinedWelcomeScreen.seenPrefKey, true);
+      if (mounted) {
+        setState(() {
+          _welcomeSeen = true;
+        });
+      }
     }
-    setState(() {
-      _welcomeSeen = true;
-    });
+    widget.progressController.consumeJoinWelcome();
+    if (shouldOpenDay1 && mounted && widget.studies.isNotEmpty) {
+      _openStudy(widget.studies.first);
+    }
   }
 
   @override
@@ -150,13 +157,6 @@ class _HomeShellState extends State<HomeShell> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).popUntil((route) => route.isFirst);
     _selectTab(0);
-  }
-
-  void _handleStartDay1AfterJoin() {
-    widget.progressController.consumeJoinWelcome();
-    if (widget.studies.isNotEmpty) {
-      _openStudy(widget.studies.first);
-    }
   }
 
   void _openStudy(Study study) {
@@ -229,13 +229,12 @@ class _HomeShellState extends State<HomeShell> {
         body: const SafeArea(child: TodayLoadingSkeleton()),
       );
     }
-    if (_welcomeSeen == false) {
-      return PurposeWelcomeScreen(onBegin: _dismissWelcome);
-    }
-    if (widget.progressController.hasPendingJoinWelcome) {
+    if (_welcomeSeen == false ||
+        widget.progressController.hasPendingJoinWelcome) {
       return GroupJoinedWelcomeScreen(
+        groupId: widget.progressController.group?.id,
         groupName: widget.progressController.group?.name,
-        onStartDay1: _handleStartDay1AfterJoin,
+        onStartDay1: _handleCompleteWelcome,
       );
     }
 

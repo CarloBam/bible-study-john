@@ -96,6 +96,8 @@ class FakeMembershipRepository implements MembershipRepository {
   bool dailyCountUnavailable = false;
   int leaveGroupCalls = 0;
   Object? leaveError;
+  int joinGroupCalls = 0;
+  Completer<void>? joinCompleter;
 
   /// Helper matching the M1/M2/M3 Group Day 3 test scenario: Group started
   /// 2026-06-01 (midnight SAST = 2026-05-31T22:00Z), closes 2026-07-15,
@@ -265,6 +267,10 @@ class FakeMembershipRepository implements MembershipRepository {
     required String groupId,
     required String joinCode,
   }) async {
+    joinGroupCalls++;
+    if (joinCompleter != null && !joinCompleter!.isCompleted) {
+      await joinCompleter!.future;
+    }
     final now = serverClock.nowUtc();
     final invite = invites[joinCode];
     final group = groups[groupId];
