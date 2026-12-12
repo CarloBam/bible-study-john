@@ -256,13 +256,9 @@ void main() {
             'Thank you for helping! It takes about 3 minutes. You need an Android phone and a Google account. Please keep the app installed for at least 14 days, so Google can approve it for everyone.',
           ),
         );
-        expect(joinPage, contains('Which Google account?'));
-        expect(
-          joinPage,
-          contains(
-            'Open the Play Store on your phone and tap your profile picture. Use that same account for every step.',
-          ),
-        );
+        expect(joinPage, isNot(contains('Which Google account?')));
+        expect(joinPage, isNot(contains('step-tip')));
+        expect(joinPage, isNot(contains('warning-callout')));
         expect(joinPage, contains('Start again'));
         expect(
           joinPage,
@@ -321,6 +317,40 @@ void main() {
         expect(joinScript, contains("'Copied'"));
         expect(joinScript, isNot(contains('Carlo')));
         expect(joinScript, isNot(contains('—')));
+
+        final styles = File('hosting/public/styles.css').readAsStringSync();
+        expect(styles, contains('#F7EFE1'));
+        expect(styles, contains('#FBF1D3'));
+        expect(styles, contains('#FFFDF8'));
+        expect(styles, contains('#83354E'));
+        expect(styles, contains('#F9E4EA'));
+        expect(styles, contains('#521B2E'));
+        expect(styles, contains('#181C22'));
+        expect(styles, contains('#414A57'));
+        expect(styles, isNot(contains('step-tip')));
+        expect(styles.toLowerCase(), isNot(contains('#0c1c38')));
+        expect(styles.toLowerCase(), isNot(contains('#16305a')));
+
+        for (final htmlPath in [
+          'hosting/public/index.html',
+          'hosting/public/join.html',
+          'hosting/public/privacy.html',
+          'hosting/public/terms.html',
+          'hosting/public/delete-account.html',
+          'hosting/public/404.html',
+        ]) {
+          final html = File(htmlPath).readAsStringSync();
+          expect(
+            html,
+            contains('<meta name="theme-color" content="#FBF1D3">'),
+            reason: htmlPath,
+          );
+          expect(
+            html,
+            isNot(contains(RegExp(r'\sstyle='))),
+            reason: 'Inline style in $htmlPath',
+          );
+        }
 
         for (final otherPath in [
           'hosting/public/index.html',
