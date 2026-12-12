@@ -91,14 +91,19 @@ void main() {
   });
 
   group('Hosting static pages & firebase.json', () {
-    test('firebase.json configures Hosting cleanUrls, strict self CSP, and preserves Firestore and emulators', () {
+    test('firebase.json configures policy site and short-link redirect site with strict security headers while preserving Firestore and emulators', () {
       final config = jsonDecode(
         File('firebase.json').readAsStringSync(),
       ) as Map<String, dynamic>;
-      final hosting = config['hosting'] as Map<String, dynamic>;
-      expect(hosting['public'], 'hosting/public');
-      expect(hosting['cleanUrls'], isTrue);
-      final headersList = hosting['headers'] as List<dynamic>;
+      final hostingSites = (config['hosting'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+
+      final policySite = hostingSites.firstWhere(
+        (site) => site['site'] == 'bible-study-john',
+      );
+      expect(policySite['public'], 'hosting/public');
+      expect(policySite['cleanUrls'], isTrue);
+      final headersList = policySite['headers'] as List<dynamic>;
       final globalHeaders =
           (headersList.first as Map<String, dynamic>)['headers']
               as List<dynamic>;
@@ -109,6 +114,29 @@ void main() {
       expect(csp, contains("script-src 'self'"));
       expect(csp, isNot(contains('unsafe-inline')));
       expect(csp, isNot(contains('sha256-')));
+
+      final shortSite = hostingSites.firstWhere(
+        (site) => site['site'] == 'johnstudy',
+      );
+      expect(shortSite['public'], 'hosting/short');
+      final redirects = (shortSite['redirects'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(redirects, hasLength(1));
+      expect(redirects.first['source'], '**');
+      expect(
+        redirects.first['destination'],
+        'https://bible-study-john.web.app/join',
+      );
+      expect(redirects.first['type'], 301);
+      expect(shortSite['headers'], policySite['headers']);
+
+      final shortFallback = File('hosting/short/index.html');
+      expect(shortFallback.existsSync(), isTrue);
+      final shortHtml = shortFallback.readAsStringSync();
+      expect(shortHtml, contains('https://bible-study-john.web.app/join'));
+      expect(shortHtml, isNot(contains('Carlo')));
+      expect(shortHtml, isNot(contains('—')));
+
       expect(
         (config['firestore'] as Map<String, dynamic>)['rules'],
         'firestore.rules',
